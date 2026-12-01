@@ -1,0 +1,114 @@
+package id.sendrift.com.features.transfer.data
+
+import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.coroutines.mapToList
+import id.sendrift.com.core.database.SendriftDatabase
+import id.sendrift.com.core.database.Transfer_history
+import id.sendrift.com.features.transfer.domain.DeviceOS
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+
+enum class TransferRecordStatus {
+    COMPLETED,
+    FAILED,
+    CANCELLED,
+}
+
+data class TransferHistoryRecord(
+    val id: String,
+    val sessionId: String,
+    val peerId: String,
+    val peerName: String,
+    val peerOs: DeviceOS,
+    val fileName: String,
+    val mimeType: String,
+    val sizeBytes: Long,
+    val status: TransferRecordStatus,
+    val isIncoming: Boolean,
+    val durationMs: Long,
+    val createdAt: Long,
+)
+
+interface TransferHistoryRepository {
+    fun observeAll(): Flow<List<TransferHistoryRecord>>
+
+    fun observeByStatus(status: TransferRecordStatus): Flow<List<TransferHistoryRecord>>
+
+    fun search(query: String): Flow<List<TransferHistoryRecord>>
+
+    suspend fun save(record: TransferHistoryRecord)
+
+    suspend fun deleteById(id: String)
+}
+
+class SqlDelightTransferHistoryRepository(
+    database: SendriftDatabase,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.Default,
+) : TransferHistoryRepository {
+    private val queries = database.sendriftDatabaseQueries
+
+    override fun observeAll(): Flow<List<TransferHistoryRecord>> =
+        queries
+            .selectAll()
+            .asFlow()
+            .mapToList(ioDispatcher)
+            .map { rows -> rows.map { it.toDomain() } }
+
+    override fun observeByStatus(status: TransferRecordStatus): Flow<List<TransferHistoryRecord>> =
+        queries
+            .selectByStatus(status.name)
+            .asFlow()
+            .mapToList(ioDispatcher)
+            .map { rows -> rows.map { it.toDomain() } }
+
+    override fun search(query: String): Flow<List<TransferHistoryRecord>> =
+        queries
+            .searchByPeerOrFile(query)
+            .asFlow()
+            .mapToList(ioDispatcher)
+            .map { rows -> rows.map { it.toDomain() } }
+
+    override suspend fun save(record: TransferHistoryRecord) =
+        withContext(ioDispatcher) {
+            queries.insertOrReplace(
+                id = record.id,
+                session_id = record.sessionId,
+                peer_id = record.peerId,
+                peer_name = record.peerName,
+                peer_os = record.peerOs.name,
+                file_name = record.fileName,
+                mime_type = record.mimeType,
+                size_bytes = record.sizeBytes,
+                status = record.status.name,
+                is_incoming = if (record.isIncoming) 1L else 0L,
+                duration_ms = record.durationMs,
+                created_at = record.createdAt,
+            )
+        }
+
+    override suspend fun deleteById(id: String) =
+        withContext(ioDispatcher) {
+            queries.deleteById(id)
+        }
+}
+
+private fun Transfer_history.toDomain(): TransferHistoryRecord =
+    TransferHistoryRecord(
+        id = id,
+        sessionId = session_id,
+        peerId = peer_id,
+        peerName = peer_name,
+        peerOs = DeviceOS.entries.firstOrNull { it.name == peer_os } ?: DeviceOS.ANDROID,
+        fileName = file_name,
+        mimeType = mime_type,
+        sizeBytes = size_bytes,
+        status =
+            TransferRecordStatus.entries.firstOrNull { it.name == status }
+                ?: TransferRecordStatus.COMPLETED,
+        isIncoming = is_incoming == 1L,
+        durationMs = duration_ms,
+        createdAt = created_at,
+    )

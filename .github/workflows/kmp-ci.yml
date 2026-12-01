@@ -1,0 +1,108 @@
+name: KMP CI
+
+# Runs on Pull Requests and manual dispatch.
+on:
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-and-common-quality:
+    name: Kotlin Quality, Tests & Android Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run ktlintCheck
+        run: ./gradlew ktlintCheck --no-daemon
+
+      - name: Run shared commonTest suite (Android host)
+        run: ./gradlew :shared:testAndroidHostTest --no-daemon
+
+      - name: Run Android Lint (warnings as errors)
+        run: ./gradlew :androidApp:lintDebug --no-daemon
+
+      - name: Build Android Debug & Release APKs
+        run: ./gradlew :androidApp:assembleDebug :androidApp:assembleRelease --no-daemon
+
+      - name: Upload Android Lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-lint-report
+          path: androidApp/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
+
+  ios-build-and-tests:
+    name: iOS KMP Tests & SwiftUI Build
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Select Xcode developer directory
+        run: |
+          if [ -d "/Applications/Xcode.app/Contents/Developer" ]; then
+            sudo xcode-select -s "/Applications/Xcode.app/Contents/Developer"
+          else
+            XCODE_APP=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1)
+            if [ -z "$XCODE_APP" ]; then
+              echo "No Xcode installation found in /Applications" >&2
+              exit 1
+            fi
+            sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          fi
+          xcodebuild -version
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run shared commonTest suite (iOS Simulator arm64)
+        run: ./gradlew :shared:iosSimulatorArm64Test --no-daemon
+
+      - name: Build iOS SwiftUI app for iOS Simulator
+        run: |
+          xcodebuild \
+            -project iosApp/iosApp.xcodeproj \
+            -scheme iosApp \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+  kmp-ci-gate:
+    name: KMP CI Gate
+    needs:
+      - android-and-common-quality
+      - ios-build-and-tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm all KMP CI checks passed
+        run: echo "All Kotlin, Android, and iOS checks passed with zero errors and warnings."

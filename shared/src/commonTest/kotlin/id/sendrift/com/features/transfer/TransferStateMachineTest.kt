@@ -1,0 +1,567 @@
+package id.sendrift.com.features.transfer
+
+import id.sendrift.com.features.transfer.data.ChunkedLoopbackTransport
+import id.sendrift.com.features.transfer.data.TransferHistoryRecord
+import id.sendrift.com.features.transfer.data.TransferHistoryRepository
+import id.sendrift.com.features.transfer.data.TransferRecordStatus
+import id.sendrift.com.features.transfer.domain.ChunkProgress
+import id.sendrift.com.features.transfer.domain.ChunkStreamTransport
+import id.sendrift.com.features.transfer.domain.DeviceOS
+import id.sendrift.com.features.transfer.domain.DiscoveryStatus
+import id.sendrift.com.features.transfer.domain.IncomingServerEvent
+import id.sendrift.com.features.transfer.domain.LocalDiscoveryDriver
+import id.sendrift.com.features.transfer.domain.OutgoingTransferEvent
+import id.sendrift.com.features.transfer.domain.PeerDevice
+import id.sendrift.com.features.transfer.domain.PeerOfferOutcome
+import id.sendrift.com.features.transfer.domain.PeerSessionTransport
+import id.sendrift.com.features.transfer.domain.TransferIntent
+import id.sendrift.com.features.transfer.domain.TransferItem
+import id.sendrift.com.features.transfer.domain.TransferSession
+import id.sendrift.com.features.transfer.domain.TransferState
+import id.sendrift.com.features.transfer.presentation.TransferStateMachine
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class TransferStateMachineTest {
+    private val samplePeer =
+        PeerDevice(
+            id = "p1",
+            name = "MacBook Air",
+            os = DeviceOS.MACOS,
+            host = "192.168.1.10",
+            port = 53317,
+            isTrusted = true,
+        )
+    private val sampleItem =
+        TransferItem(
+            id = "f1",
+            fileName = "photo.jpg",
+            mimeType = "image/jpeg",
+            sizeBytes = 1_000L,
+        )
+
+    private class FakeDiscovery(
+        private val peers: List<PeerDevice>,
+    ) : LocalDiscoveryDriver {
+        var startCount = 0
+        var stopCount = 0
+
+        override fun discoverPeers(): Flow<List<PeerDevice>> {
+            startCount++
+            return flowOf(peers)
+        }
+
+        override suspend fun stop() {
+            stopCount++
+        }
+    }
+
+    private class FakeTransport(
+        private val updates: List<ChunkProgress> = listOf(ChunkProgress("f1", 1_000L, 42.5)),
+        private val failure: Throwable? = null,
+    ) : ChunkStreamTransport {
+        override fun sendSession(
+            session: TransferSession,
+            chunkSizeBytes: Int,
+        ): Flow<ChunkProgress> =
+            flow {
+                for (update in updates) {
+                    emit(update)
+                }
+                if (failure != null) throw failure
+            }
+
+        override suspend fun pause(sessionId: String) = Unit
+
+        override suspend fun cancel(sessionId: String) = Unit
+    }
+
+    private class FakePeerSessionTransport(
+        private val outgoingEvents: suspend (TransferSession) -> List<OutgoingTransferEvent> = { emptyList() },
+    ) : PeerSessionTransport {
+        val incomingEvents = MutableSharedFlow<IncomingServerEvent>(extraBufferCapacity = 16)
+        val responses = mutableListOf<Triple<String, Boolean, Boolean>>()
+        val cancelled = mutableListOf<String>()
+        var serverStarted = false
+
+        override fun observeIncomingEvents(): Flow<IncomingServerEvent> = incomingEvents
+
+        override suspend fun startServer(preferredPort: Int): Int {
+            serverStarted = true
+            return preferredPort
+        }
+
+        override suspend fun stopServer() {
+            serverStarted = false
+        }
+
+        override fun sendOfferAndStream(
+            session: TransferSession,
+            verificationCode: String,
+            approvalTimeoutMs: Long,
+            chunkSizeBytes: Int,
+        ): Flow<OutgoingTransferEvent> =
+            flow {
+                for (event in outgoingEvents(session)) {
+                    emit(event)
+                }
+            }
+
+        override suspend fun respondToOffer(
+            sessionId: String,
+            accept: Boolean,
+            busy: Boolean,
+            reason: String?,
+        ) {
+            responses.add(Triple(sessionId, accept, busy))
+        }
+
+        override suspend fun cancelSession(
+            sessionId: String,
+            reason: String?,
+        ) {
+            cancelled.add(sessionId)
+        }
+    }
+
+    private class RecordingHistoryRepository : TransferHistoryRepository {
+        val saved = MutableStateFlow<List<TransferHistoryRecord>>(emptyList())
+
+        override fun observeAll(): Flow<List<TransferHistoryRecord>> = saved
+
+        override fun observeByStatus(status: TransferRecordStatus): Flow<List<TransferHistoryRecord>> =
+            saved.map { list -> list.filter { it.status == status } }
+
+        override fun search(query: String): Flow<List<TransferHistoryRecord>> = saved
+
+        override suspend fun save(record: TransferHistoryRecord) {
+            saved.value = saved.value + record
+        }
+
+        override suspend fun deleteById(id: String) {
+            saved.value = saved.value.filterNot { it.id == id }
+        }
+    }
+
+    @Test
+    fun `discovery emits peers and outgoing transfer completes and persists history`() =
+        runTest {
+            val scope = TestScope(StandardTestDispatcher(testScheduler))
+            val history = RecordingHistoryRepository()
+            var now = 1_000L
+            val machine =
+                TransferStateMachine(
+                    discoveryDriver = FakeDiscovery(listOf(samplePeer)),
+                    transport = FakeTransport(),
+                    scope = scope,
+                    historyRepository = history,
+                    clockMs = { now.also { now += 250L } },
+                )
+
+            machine.dispatch(TransferIntent.StartDiscovery)
+            scope.advanceUntilIdle()
+
+            val discovering = assertIs<TransferState.Discovering>(machine.state.value)
+            assertEquals(1, discovering.peers.size)
+
+            machine.dispatch(TransferIntent.SelectPeerAndSend(samplePeer, listOf(sampleItem)))
+            scope.advanceUntilIdle()
+
+            val completed = assertIs<TransferState.Completed>(machine.state.value)
+            assertEquals(
+                1f,
+                completed.session.items
+                    .first()
+                    .progress,
+            )
+            assertEquals(1, history.saved.value.size)
+            assertEquals(
+                TransferRecordStatus.COMPLETED,
+                history.saved.value
+                    .single()
+                    .status,
+            )
+        }
+
+    @Test
+    fun `foreground auto-discovery starts scanning and respects manual pause`() =
+        runTest {
+            val scope = TestScope(StandardTestDispatcher(testScheduler))
+            val discovery = FakeDiscovery(listOf(samplePeer))
+            val peerTransport = FakePeerSessionTransport()
+            val machine =
+                TransferStateMachine(
+                    discoveryDriver = discovery,
+                    transport = FakeTransport(),
+                    scope = scope,
+                    peerSessionTransport = peerTransport,
+                )
+
+            machine.dispatch(TransferIntent.SetForeground(true))
+            scope.advanceUntilIdle()
+
+            assertTrue(peerTransport.serverStarted)
+            val scanning = assertIs<DiscoveryStatus.Scanning>(machine.discoveryStatus.value)
+            assertEquals(listOf(samplePeer), scanning.peers)
+
+            // Manual pause prevents foreground re-entry from auto-starting until user resumes
+            machine.dispatch(TransferIntent.StopDiscovery)
+            scope.advanceUntilIdle()
+            assertIs<DiscoveryStatus.Idle>(machine.discoveryStatus.value)
+
+            machine.dispatch(TransferIntent.SetForeground(false))
+            scope.advanceUntilIdle()
+            machine.dispatch(TransferIntent.SetForeground(true))
+            scope.advanceUntilIdle()
+            assertIs<DiscoveryStatus.Idle>(machine.discoveryStatus.value)
+
+            machine.dispatch(TransferIntent.RefreshDiscovery)
+            scope.advanceUntilIdle()
+            assertIs<DiscoveryStatus.Scanning>(machine.discoveryStatus.value)
+        }
+
+    @Test
+    fun `two-way confirmation on sender and receiver succeeds when accepted`() =
+        runTest {
+            val scope = TestScope(StandardTestDispatcher(testScheduler))
+            val history = RecordingHistoryRepository()
+            var now = 2_000L
+            val peerTransport =
+                FakePeerSessionTransport(
+                    outgoingEvents = { session ->
+                        listOf(
+                            OutgoingTransferEvent.WaitingForApproval,
+                            OutgoingTransferEvent.PeerAccepted,
+                            OutgoingTransferEvent.Progress(ChunkProgress(sampleItem.id, 1_000L, 80.0)),
+                            OutgoingTransferEvent.Completed(
+                                session.items.map { it.copy(bytesTransferred = it.sizeBytes) },
+                            ),
+                        )
+                    },
+                )
+            val machine =
+                TransferStateMachine(
+                    discoveryDriver = FakeDiscovery(listOf(samplePeer)),
+                    transport = FakeTransport(),
+                    scope = scope,
+                    historyRepository = history,
+                    clockMs = { now.also { now += 100L } },
+                    peerSessionTransport = peerTransport,
+                )
+
+            machine.dispatch(TransferIntent.PrepareOutgoingTransfer(samplePeer, listOf(sampleItem)))
+            val confirming = assertIs<TransferState.ConfirmingSend>(machine.state.value)
+
+            machine.dispatch(TransferIntent.ConfirmOutgoingTransfer(confirming.session.sessionId))
+            scope.advanceUntilIdle()
+
+            val completed = assertIs<TransferState.Completed>(machine.state.value)
+            assertEquals(
+                1f,
+                completed.session.items
+                    .single()
+                    .progress,
+            )
+            assertEquals(
+                TransferRecordStatus.COMPLETED,
+                history.saved.value
+                    .single()
+                    .status,
+            )
+        }
+
+    @Test
+    fun `sender confirmation cancel returns to idle without sending offer`() =
+        runTest {
+            val scope = TestScope(StandardTestDispatcher(testScheduler))
+            val history = RecordingHistoryRepository()
+            val machine =
+                TransferStateMachine(
+                    discoveryDriver = FakeDiscovery(emptyList()),
+                    transport = FakeTransport(),
+                    scope = scope,
+                    historyRepository = history,
+                )
+
+            machine.dispatch(TransferIntent.PrepareOutgoingTransfer(samplePeer, listOf(sampleItem)))
+            val confirming = assertIs<TransferState.ConfirmingSend>(machine.state.value)
+
+            machine.dispatch(TransferIntent.CancelOutgoingConfirmation(confirming.session.sessionId))
+            assertIs<TransferState.Idle>(machine.state.value)
+            assertTrue(history.saved.value.isEmpty())
+        }
+
+    @Test
+    fun `receiver decline returns sender to idle with message and cancelled history`() =
+        runTest {
+            val scope = TestScope(StandardTestDispatcher(testScheduler))
+            val history = RecordingHistoryRepository()
+            var now = 5_000L
+            val peerTransport =
+                FakePeerSessionTransport(
+                    outgoingEvents = {
+                        listOf(
+                            OutgoingTransferEvent.WaitingForApproval,
+                            OutgoingTransferEvent.Terminated(
+                                PeerOfferOutcome.Declined("Declined by recipient"),
+                            ),
+                        )
+                    },
+                )
+            val machine =
+                TransferStateMachine(
+                    discoveryDriver = FakeDiscovery(emptyList()),
+                    transport = FakeTransport(),
+                    scope = scope,
+                    historyRepository = history,
+                    clockMs = { now.also { now += 100L } },
+                    peerSessionTransport = peerTransport,
+                )
+
+            machine.dispatch(TransferIntent.PrepareOutgoingTransfer(samplePeer, listOf(sampleItem)))
+            val confirming = assertIs<TransferState.ConfirmingSend>(machine.state.value)
+            machine.dispatch(TransferIntent.ConfirmOutgoingTransfer(confirming.session.sessionId))
+            scope.advanceUntilIdle()
+
+            assertIs<TransferState.Idle>(machine.state.value)
+            assertEquals("Declined by recipient", machine.messages.first())
+            assertEquals(
+                TransferRecordStatus.CANCELLED,
+                history.saved.value
+                    .single()
+                    .status,
+            )
+        }
+
+    @Test
+    fun `live receiver prompts awaiting approval and auto-replies busy for concurrent offers`() =
+        runTest {
+            val scope = TestScope(StandardTestDispatcher(testScheduler))
+            val history = RecordingHistoryRepository()
+            val peerTransport = FakePeerSessionTransport()
+            val machine =
+                TransferStateMachine(
+                    discoveryDriver = FakeDiscovery(emptyList()),
+                    transport = FakeTransport(),
+                    scope = scope,
+                    historyRepository = history,
+                    clockMs = { 10_000L },
+                    peerSessionTransport = peerTransport,
+                )
+
+            machine.dispatch(TransferIntent.SetForeground(true))
+            scope.runCurrent()
+
+            val incoming1 = TransferSession("rx-live-1", samplePeer, listOf(sampleItem), isIncoming = true)
+            peerTransport.incomingEvents.emit(
+                IncomingServerEvent.OfferReceived(incoming1, "1234", 55_000L),
+            )
+            scope.runCurrent()
+
+            val awaiting = assertIs<TransferState.AwaitingApproval>(machine.state.value)
+            assertEquals("1234", awaiting.verificationCode)
+
+            // Concurrent second offer should receive automatic BUSY reply
+            val incoming2 = TransferSession("rx-live-2", samplePeer, listOf(sampleItem), isIncoming = true)
+            peerTransport.incomingEvents.emit(
+                IncomingServerEvent.OfferReceived(incoming2, "9999", 55_000L),
+            )
+            scope.runCurrent()
+            assertTrue(peerTransport.responses.any { it.first == "rx-live-2" && !it.second && it.third })
+
+            machine.dispatch(TransferIntent.AcceptTransfer("rx-live-1"))
+            scope.runCurrent()
+            assertTrue(peerTransport.responses.any { it.first == "rx-live-1" && it.second && !it.third })
+            assertIs<TransferState.Transferring>(machine.state.value)
+
+            peerTransport.incomingEvents.emit(
+                IncomingServerEvent.ReceiveCompleted(
+                    sessionId = "rx-live-1",
+                    savedItems = listOf(sampleItem.copy(bytesTransferred = 1_000L, localUri = "file:///tmp/photo.jpg")),
+                ),
+            )
+            scope.runCurrent()
+            assertIs<TransferState.Completed>(machine.state.value)
+            assertEquals(
+                TransferRecordStatus.COMPLETED,
+                history.saved.value
+                    .single()
+                    .status,
+            )
+        }
+
+    @Test
+    fun `live receiver times out awaiting approval and notifies sender`() =
+        runTest {
+            val scope = TestScope(StandardTestDispatcher(testScheduler))
+            val history = RecordingHistoryRepository()
+            val peerTransport = FakePeerSessionTransport()
+            val machine =
+                TransferStateMachine(
+                    discoveryDriver = FakeDiscovery(emptyList()),
+                    transport = FakeTransport(),
+                    scope = scope,
+                    historyRepository = history,
+                    clockMs = { 10_000L },
+                    peerSessionTransport = peerTransport,
+                    approvalTimeoutMs = 5_000L,
+                )
+
+            machine.dispatch(TransferIntent.SetForeground(true))
+            scope.runCurrent()
+
+            val incoming = TransferSession("rx-timeout", samplePeer, listOf(sampleItem), isIncoming = true)
+            peerTransport.incomingEvents.emit(
+                IncomingServerEvent.OfferReceived(incoming, "4321", 15_000L),
+            )
+            scope.runCurrent()
+            assertIs<TransferState.AwaitingApproval>(machine.state.value)
+
+            scope.advanceUntilIdle()
+            assertIs<TransferState.Idle>(machine.state.value)
+            assertTrue(peerTransport.responses.any { it.first == "rx-timeout" && !it.second && !it.third })
+            assertEquals(
+                TransferRecordStatus.CANCELLED,
+                history.saved.value
+                    .single()
+                    .status,
+            )
+        }
+
+    @Test
+    fun `pause and cancel return expected states`() =
+        runTest {
+            val scope = TestScope(StandardTestDispatcher(testScheduler))
+            val history = RecordingHistoryRepository()
+            val partialTransport = FakeTransport(updates = listOf(ChunkProgress("f1", 500L, 20.0)))
+            val machine =
+                TransferStateMachine(
+                    discoveryDriver = FakeDiscovery(emptyList()),
+                    transport = partialTransport,
+                    scope = scope,
+                    historyRepository = history,
+                )
+
+            machine.dispatch(TransferIntent.SelectPeerAndSend(samplePeer, listOf(sampleItem)))
+            scope.advanceUntilIdle()
+            assertIs<TransferState.Transferring>(machine.state.value)
+
+            val sessionId = (machine.state.value as TransferState.Transferring).session.sessionId
+            machine.dispatch(TransferIntent.PauseTransfer(sessionId))
+            assertIs<TransferState.Paused>(machine.state.value)
+
+            machine.dispatch(TransferIntent.CancelTransfer(sessionId))
+            scope.advanceUntilIdle()
+            assertIs<TransferState.Idle>(machine.state.value)
+            assertEquals(
+                TransferRecordStatus.CANCELLED,
+                history.saved.value
+                    .single()
+                    .status,
+            )
+        }
+
+    @Test
+    fun `incoming request awaits approval then completes on accept`() =
+        runTest {
+            val scope = TestScope(StandardTestDispatcher(testScheduler))
+            val incomingSession =
+                TransferSession(
+                    sessionId = "rx-1",
+                    peer = samplePeer,
+                    items = listOf(sampleItem),
+                    isIncoming = true,
+                )
+            val machine = TransferStateMachine(FakeDiscovery(emptyList()), FakeTransport(), scope)
+
+            machine.dispatch(TransferIntent.ReceiveIncomingRequest(incomingSession))
+            assertIs<TransferState.AwaitingApproval>(machine.state.value)
+
+            machine.dispatch(TransferIntent.AcceptTransfer("rx-1"))
+            scope.advanceUntilIdle()
+            assertIs<TransferState.Completed>(machine.state.value)
+        }
+
+    @Test
+    fun `transport failure transitions to retryable error and records failed history`() =
+        runTest {
+            val scope = TestScope(StandardTestDispatcher(testScheduler))
+            val history = RecordingHistoryRepository()
+            val failingTransport =
+                FakeTransport(
+                    updates = listOf(ChunkProgress("f1", 300L, 12.0)),
+                    failure = IllegalStateException("Socket closed"),
+                )
+            val machine =
+                TransferStateMachine(
+                    discoveryDriver = FakeDiscovery(emptyList()),
+                    transport = failingTransport,
+                    scope = scope,
+                    historyRepository = history,
+                )
+
+            machine.dispatch(TransferIntent.SelectPeerAndSend(samplePeer, listOf(sampleItem)))
+            scope.advanceUntilIdle()
+
+            val error = assertIs<TransferState.Error>(machine.state.value)
+            assertTrue(error.retryable)
+            assertEquals("Socket closed", error.message)
+            assertEquals(
+                TransferRecordStatus.FAILED,
+                history.saved.value
+                    .single()
+                    .status,
+            )
+        }
+
+    @Test
+    fun `chunked loopback transport streams payload in fixed chunks`() =
+        runTest {
+            val transport = ChunkedLoopbackTransport(tickDelayMs = 0L)
+            val item = sampleItem.copy(sizeBytes = 150_000L)
+            val session = TransferSession("tx-loop", samplePeer, listOf(item), isIncoming = false)
+
+            val updates = transport.sendSession(session, chunkSizeBytes = 65_536).toList()
+
+            assertEquals(3, updates.size)
+            assertEquals(65_536L, updates[0].bytesTransferred)
+            assertEquals(131_072L, updates[1].bytesTransferred)
+            assertEquals(150_000L, updates[2].bytesTransferred)
+        }
+
+    @Test
+    fun `chunked loopback transport throttles emissions for bulk streams`() =
+        runTest {
+            val transport =
+                ChunkedLoopbackTransport(
+                    tickDelayMs = 50L,
+                    bulkStreamingThresholdBytes = 1_000_000L,
+                    bulkProgressEmitIntervalChunks = 8,
+                )
+            val totalSize = 65_536L * 20L
+            val item = sampleItem.copy(sizeBytes = totalSize)
+            val session = TransferSession("tx-bulk", samplePeer, listOf(item), isIncoming = false)
+
+            val updates = transport.sendSession(session, chunkSizeBytes = 65_536).toList()
+
+            assertEquals(3, updates.size) // chunk 8, chunk 16, and completion at chunk 20
+            assertEquals(totalSize, updates.last().bytesTransferred)
+        }
+}

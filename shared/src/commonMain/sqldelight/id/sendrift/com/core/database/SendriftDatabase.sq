@@ -1,0 +1,103 @@
+CREATE TABLE transfer_history (
+    id TEXT NOT NULL PRIMARY KEY,
+    session_id TEXT NOT NULL,
+    peer_id TEXT NOT NULL,
+    peer_name TEXT NOT NULL,
+    peer_os TEXT NOT NULL,
+    file_name TEXT NOT NULL,
+    mime_type TEXT NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    is_incoming INTEGER NOT NULL DEFAULT 0,
+    duration_ms INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+);
+
+CREATE INDEX idx_transfer_history_created_at ON transfer_history(created_at DESC);
+CREATE INDEX idx_transfer_history_status ON transfer_history(status);
+
+selectAll:
+SELECT *
+FROM transfer_history
+ORDER BY created_at DESC;
+
+selectByStatus:
+SELECT *
+FROM transfer_history
+WHERE status = :status
+ORDER BY created_at DESC;
+
+searchByPeerOrFile:
+SELECT *
+FROM transfer_history
+WHERE peer_name LIKE '%' || :query || '%'
+   OR file_name LIKE '%' || :query || '%'
+ORDER BY created_at DESC;
+
+insertOrReplace:
+INSERT OR REPLACE INTO transfer_history (
+    id,
+    session_id,
+    peer_id,
+    peer_name,
+    peer_os,
+    file_name,
+    mime_type,
+    size_bytes,
+    status,
+    is_incoming,
+    duration_ms,
+    created_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+deleteById:
+DELETE FROM transfer_history WHERE id = :id;
+
+clearAll:
+DELETE FROM transfer_history;
+
+countAll:
+SELECT COUNT(*) FROM transfer_history;
+
+CREATE TABLE pending_sync_ops (
+    operation_id TEXT NOT NULL PRIMARY KEY,
+    record_id TEXT NOT NULL,
+    operation_type TEXT NOT NULL,
+    payload_json TEXT,
+    client_updated_at INTEGER NOT NULL,
+    retry_count INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT
+);
+
+CREATE INDEX idx_pending_sync_ops_updated_at ON pending_sync_ops(client_updated_at ASC);
+
+selectPendingSyncOps:
+SELECT *
+FROM pending_sync_ops
+ORDER BY client_updated_at ASC;
+
+enqueueSyncOp:
+INSERT OR REPLACE INTO pending_sync_ops (
+    operation_id,
+    record_id,
+    operation_type,
+    payload_json,
+    client_updated_at,
+    retry_count,
+    last_error
+) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+deleteSyncOp:
+DELETE FROM pending_sync_ops WHERE operation_id = :operationId;
+
+deleteSyncOpsByRecordId:
+DELETE FROM pending_sync_ops WHERE record_id = :recordId;
+
+markSyncOpFailed:
+UPDATE pending_sync_ops
+SET retry_count = retry_count + 1,
+    last_error = :lastError
+WHERE operation_id = :operationId;
+
+countPendingSyncOps:
+SELECT COUNT(*) FROM pending_sync_ops;

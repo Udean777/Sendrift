@@ -1,0 +1,52 @@
+# Gradle & Kotlin
+.gradle/
+.kotlin/
+build/
+**/build/
+!src/**/build/
+*.hprof
+hs_err_pid*.log
+replay_pid*.log
+
+# Android & Signing
+local.properties
+*.apk
+*.ap_
+*.aab
+*.keystore
+*.jks
+keystore.properties
+signing.properties
+google-services.json
+captures/
+.externalNativeBuild/
+.cxx/
+
+# IDE
+.idea/
+*.iml
+
+# iOS & Xcode
+xcuserdata/
+**/xcuserdata/
+DerivedData/
+*.ipa
+*.dSYM.zip
+*.dSYM
+*.xcodeproj/*
+!*.xcodeproj/project.pbxproj
+!*.xcodeproj/xcshareddata/
+!*.xcodeproj/project.xcworkspace/
+!*.xcworkspace/contents.xcworkspacedata
+**/xcshareddata/WorkspaceSettings.xcsettings
+iosApp/Configuration/Local.xcconfig
+.swiftpm/
+
+# OS & Environment
+.DS_Store
+.AppleDouble
+.LSOverride
+.env
+.env.*
+*.log
+node_modules/
