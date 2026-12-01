@@ -689,6 +689,8 @@ class TransferStateMachine(
                     isIncoming = session.isIncoming,
                     durationMs = durationMs,
                     createdAt = timestamp,
+                    itemKind = item.kind,
+                    textContent = item.textContent,
                 )
             if (syncEngine != null) {
                 syncEngine.saveOptimistically(record)

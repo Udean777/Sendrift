@@ -3,6 +3,7 @@ package id.sendrift.com.core.network
 import id.sendrift.com.features.transfer.data.TransferHistoryRecord
 import id.sendrift.com.features.transfer.data.TransferRecordStatus
 import id.sendrift.com.features.transfer.domain.DeviceOS
+import id.sendrift.com.features.transfer.domain.TransferItemKind
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
@@ -37,6 +38,8 @@ data class TransferHistoryDto(
     val durationMs: Long,
     val createdAt: Long,
     val updatedAt: Long = createdAt,
+    val itemKind: String = TransferItemKind.FILE.name,
+    val textContent: String? = null,
 ) {
     fun toDomain(): TransferHistoryRecord =
         TransferHistoryRecord(
@@ -54,6 +57,10 @@ data class TransferHistoryDto(
             isIncoming = isIncoming,
             durationMs = durationMs,
             createdAt = createdAt,
+            itemKind =
+                TransferItemKind.entries.firstOrNull { it.name == itemKind }
+                    ?: TransferItemKind.FILE,
+            textContent = textContent,
         )
 }
 
@@ -72,6 +79,8 @@ fun TransferHistoryRecord.toDto(updatedAt: Long = createdAt): TransferHistoryDto
         durationMs = durationMs,
         createdAt = createdAt,
         updatedAt = updatedAt,
+        itemKind = itemKind.name,
+        textContent = textContent,
     )
 
 @Serializable

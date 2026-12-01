@@ -7,12 +7,9 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,11 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import id.sendrift.com.features.transfer.domain.DeviceOS
 
 @Composable
@@ -92,60 +86,6 @@ fun OsTag(
         contentColor = fg,
         modifier = modifier,
     )
-}
-
-@Composable
-fun VerificationCodeTicket(
-    code: String,
-    modifier: Modifier = Modifier,
-    accentColor: Color = SendriftThemeExtras.palette.signalRed,
-    containerColor: Color = SendriftThemeExtras.palette.signalRedContainer,
-    textColor: Color = SendriftThemeExtras.palette.onSignalRedContainer,
-) {
-    val digits = code.trim().take(6)
-    if (digits.isEmpty()) return
-
-    Column(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(containerColor.copy(alpha = 0.55f))
-                .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            text = "VERIFICATION CODE",
-            style = MaterialTheme.typography.labelSmall,
-            color = textColor,
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            for (ch in digits) {
-                Box(
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.surface)
-                            .border(1.5.dp, accentColor, RoundedCornerShape(8.dp))
-                            .padding(vertical = 10.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = ch.toString(),
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 24.sp,
-                        color = textColor,
-                    )
-                }
-            }
-        }
-    }
 }
 
 @Composable

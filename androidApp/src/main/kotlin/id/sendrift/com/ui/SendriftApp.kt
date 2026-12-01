@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.domain.TransferSession
 import id.sendrift.com.features.transfer.domain.TransferState
 import id.sendrift.com.features.transfer.presentation.SendriftAction
@@ -60,6 +62,7 @@ import id.sendrift.com.features.transfer.presentation.SendriftUiEvent
 import id.sendrift.com.ui.screens.ActiveTransferScreen
 import id.sendrift.com.ui.screens.HistoryScreen
 import id.sendrift.com.ui.screens.NearbyDevicesScreen
+import kotlinx.coroutines.launch
 
 private enum class SendriftTab(
     val tag: String,
@@ -76,6 +79,7 @@ fun SendriftApp(store: SendriftTransferStore) {
     val uiState by store.uiState.collectAsStateWithLifecycle()
     var currentTab by rememberSaveable { mutableStateOf(SendriftTab.NEARBY) }
     val snackbarHostState = remember { SnackbarHostState() }
+    val uiScope = rememberCoroutineScope()
 
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
         store.dispatch(SendriftAction.OnForeground)
@@ -269,6 +273,9 @@ fun SendriftApp(store: SendriftTransferStore) {
                         isAutoDiscoveryPaused = uiState.isAutoDiscoveryPaused,
                         isTransferActive = isTransferActive,
                         onAction = store::dispatch,
+                        onShowMessage = { text ->
+                            uiScope.launch { snackbarHostState.showSnackbar(text) }
+                        },
                         modifier = contentModifier,
                     )
 
@@ -277,6 +284,9 @@ fun SendriftApp(store: SendriftTransferStore) {
                         transferState = uiState.transferState,
                         onAction = store::dispatch,
                         onNavigateToNearby = { currentTab = SendriftTab.NEARBY },
+                        onShowMessage = { text ->
+                            uiScope.launch { snackbarHostState.showSnackbar(text) }
+                        },
                         modifier = contentModifier,
                     )
 
@@ -288,6 +298,9 @@ fun SendriftApp(store: SendriftTransferStore) {
                         pendingSyncCount = uiState.pendingSyncCount,
                         syncState = uiState.syncState,
                         onAction = store::dispatch,
+                        onShowMessage = { text ->
+                            uiScope.launch { snackbarHostState.showSnackbar(text) }
+                        },
                         modifier = contentModifier,
                     )
             }
@@ -310,7 +323,6 @@ fun SendriftApp(store: SendriftTransferStore) {
             is TransferState.AwaitingApproval -> {
                 IncomingApprovalSheet(
                     session = state.session,
-                    verificationCode = state.verificationCode,
                     onAccept = {
                         store.dispatch(SendriftAction.AcceptTransfer(state.session.sessionId))
                         currentTab = SendriftTab.QUEUE
@@ -362,14 +374,14 @@ private fun ConfirmSendSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Confirm File Send",
+                    text = "Confirm Send",
                     style = MaterialTheme.typography.titleLarge,
                 )
                 OsTag(os = session.peer.os)
             }
 
             Text(
-                text = "Send ${session.items.size} file(s) ($sizeLabel) to ${session.peer.name}?",
+                text = "Send ${session.items.size} item(s) ($sizeLabel) to ${session.peer.name}?",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -422,7 +434,6 @@ private fun ConfirmSendSheet(
 @Composable
 private fun IncomingApprovalSheet(
     session: TransferSession,
-    verificationCode: String,
     onAccept: () -> Unit,
     onDecline: () -> Unit,
 ) {
@@ -472,14 +483,10 @@ private fun IncomingApprovalSheet(
             }
 
             Text(
-                text = "Wants to send ${session.items.size} file(s) ($sizeLabel) over local Wi-Fi.",
+                text = "Wants to send ${session.items.size} item(s) ($sizeLabel) over local Wi-Fi.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-
-            if (verificationCode.isNotBlank()) {
-                VerificationCodeTicket(code = verificationCode)
-            }
 
             SessionFilePreview(session = session)
 
@@ -539,35 +546,72 @@ private fun SessionFilePreview(session: TransferSession) {
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val previewItems = session.items.take(4)
             for (item in previewItems) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = item.fileName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = formatBytes(item.sizeBytes),
-                        style = SendriftThemeExtras.monoDigitStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val kindLabel =
+                            when (item.kind) {
+                                TransferItemKind.LINK -> "LINK"
+                                TransferItemKind.TEXT -> "TEXT"
+                                TransferItemKind.MEDIA -> "MEDIA"
+                                TransferItemKind.FILE -> null
+                            }
+                        if (kindLabel != null) {
+                            StatusTag(
+                                label = kindLabel,
+                                containerColor =
+                                    if (item.kind == TransferItemKind.LINK) {
+                                        palette.cobaltContainer
+                                    } else {
+                                        palette.emeraldContainer
+                                    },
+                                contentColor =
+                                    if (item.kind == TransferItemKind.LINK) {
+                                        palette.onCobaltContainer
+                                    } else {
+                                        palette.onEmeraldContainer
+                                    },
+                            )
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(
+                            text = item.fileName,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = formatBytes(item.sizeBytes),
+                            style = SendriftThemeExtras.monoDigitStyle,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    val snippet = item.textContent?.takeIf { it.isNotBlank() }
+                    if (snippet != null) {
+                        Text(
+                            text = snippet,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
             val extraCount = session.items.size - previewItems.size
             if (extraCount > 0) {
                 Text(
-                    text = "+$extraCount more file(s)",
+                    text = "+$extraCount more item(s)",
                     style = MaterialTheme.typography.labelMedium,
                     color = palette.cobaltBlue,
                 )

@@ -15,6 +15,11 @@ kotlin {
     compilerOptions {
         allWarningsAsErrors = true
     }
+    jvm {
+        compilerOptions {
+            jvmTarget = JvmTarget.JVM_17
+        }
+    }
     listOf(
         iosArm64(),
         iosSimulatorArm64(),
@@ -56,6 +61,14 @@ kotlin {
             implementation(libs.compose.uiTooling)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.sqldelight.android)
+        }
+        jvmMain.dependencies {
+            implementation(libs.ktor.client.okhttp)
+            implementation(libs.sqldelight.sqlite)
+            implementation(libs.jmdns)
+        }
+        jvmTest.dependencies {
+            implementation(libs.kotlin.testJunit)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)

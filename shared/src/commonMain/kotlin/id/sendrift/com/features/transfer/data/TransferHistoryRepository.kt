@@ -5,6 +5,7 @@ import app.cash.sqldelight.coroutines.mapToList
 import id.sendrift.com.core.database.SendriftDatabase
 import id.sendrift.com.core.database.Transfer_history
 import id.sendrift.com.features.transfer.domain.DeviceOS
+import id.sendrift.com.features.transfer.domain.TransferItemKind
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +31,8 @@ data class TransferHistoryRecord(
     val isIncoming: Boolean,
     val durationMs: Long,
     val createdAt: Long,
+    val itemKind: TransferItemKind = TransferItemKind.FILE,
+    val textContent: String? = null,
 )
 
 interface TransferHistoryRepository {
@@ -86,6 +89,8 @@ class SqlDelightTransferHistoryRepository(
                 is_incoming = if (record.isIncoming) 1L else 0L,
                 duration_ms = record.durationMs,
                 created_at = record.createdAt,
+                item_kind = record.itemKind.name,
+                text_content = record.textContent,
             )
         }
 
@@ -111,4 +116,8 @@ private fun Transfer_history.toDomain(): TransferHistoryRecord =
         isIncoming = is_incoming == 1L,
         durationMs = duration_ms,
         createdAt = created_at,
+        itemKind =
+            TransferItemKind.entries.firstOrNull { it.name == item_kind }
+                ?: TransferItemKind.FILE,
+        textContent = text_content,
     )

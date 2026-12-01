@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import Shared
 
 struct HistoryView: View {
@@ -8,6 +9,9 @@ struct HistoryView: View {
     let pendingSyncCount: Int64
     let syncState: SyncUiState
     let onAction: (SendriftAction) -> Void
+
+    @Environment(\.openURL) private var openURL
+    @State private var copiedRecordId: String?
 
     var body: some View {
         NavigationStack {
@@ -160,41 +164,103 @@ struct HistoryView: View {
         let dirIcon = record.isIncoming ? "arrow.down.left" : "arrow.up.right"
         let statusColors = statusTagColors(record.status)
 
-        return HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(dirBg)
-                .frame(width: 40, height: 40)
-                .overlay(
-                    Image(systemName: dirIcon)
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(dirFg)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(dirBg)
+                    .frame(width: 40, height: 40)
+                    .overlay(
+                        Image(systemName: dirIcon)
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(dirFg)
+                    )
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(record.fileName)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(SendriftColors.inkPrimary)
+                        .lineLimit(1)
+
+                    Text("\(record.isIncoming ? "From" : "To") \(record.peerName) (\(displayOSName(record.peerOs)))")
+                        .font(.caption)
+                        .foregroundStyle(SendriftColors.inkSecondary)
+                        .lineLimit(1)
+
+                    Text("\(formatBytes(record.sizeBytes)) · \(record.durationMs) ms")
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(SendriftColors.inkSecondary)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 6)
+
+                StatusTagView(
+                    label: record.status.name,
+                    background: statusColors.0,
+                    foreground: statusColors.1
                 )
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(record.fileName)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(SendriftColors.inkPrimary)
-                    .lineLimit(1)
-
-                Text("\(record.isIncoming ? "From" : "To") \(record.peerName) (\(displayOSName(record.peerOs)))")
-                    .font(.caption)
-                    .foregroundStyle(SendriftColors.inkSecondary)
-                    .lineLimit(1)
-
-                Text("\(formatBytes(record.sizeBytes)) · \(record.durationMs) ms")
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(SendriftColors.inkSecondary)
-                    .lineLimit(1)
+                .fixedSize()
             }
 
-            Spacer(minLength: 6)
+            if let textContent = record.textContent, !textContent.isEmpty {
+                let isLink = record.itemKind == .link
+                let isCopied = copiedRecordId == record.id
 
-            StatusTagView(
-                label: record.status.name,
-                background: statusColors.0,
-                foreground: statusColors.1
-            )
-            .fixedSize()
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(textContent)
+                        .font(isLink ? .caption.monospaced() : .caption)
+                        .foregroundStyle(isLink ? SendriftColors.cobaltBlue : SendriftColors.inkPrimary)
+                        .lineLimit(4)
+                        .textSelection(.enabled)
+
+                    HStack(spacing: 8) {
+                        Button {
+                            UIPasteboard.general.string = textContent
+                            copiedRecordId = record.id
+                            Task {
+                                try? await Task.sleep(for: .seconds(1.8))
+                                if copiedRecordId == record.id {
+                                    copiedRecordId = nil
+                                }
+                            }
+                        } label: {
+                            Label(isCopied ? "Copied" : "Copy", systemImage: isCopied ? "checkmark" : "doc.on.doc")
+                                .font(.caption.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 36)
+                                .foregroundStyle(SendriftColors.inkPrimary)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .stroke(SendriftColors.border, lineWidth: 1)
+                                )
+                        }
+                        .buttonStyle(.borderless)
+
+                        if isLink, let url = URL(string: textContent) {
+                            Button {
+                                openURL(url)
+                            } label: {
+                                Label("Open Link", systemImage: "arrow.up.right.square")
+                                    .font(.caption.weight(.semibold))
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 36)
+                                    .foregroundStyle(SendriftColors.onCobaltBlue)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                            .fill(SendriftColors.cobaltBlue)
+                                    )
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                    }
+                }
+                .padding(10)
+                .sendriftPanel(
+                    background: SendriftColors.tonalSurface,
+                    borderColor: SendriftColors.border,
+                    cornerRadius: 10
+                )
+            }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)

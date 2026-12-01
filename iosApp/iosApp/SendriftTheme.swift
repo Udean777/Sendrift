@@ -120,53 +120,6 @@ struct OsBadgeView: View {
     }
 }
 
-struct VerificationCodeTicketView: View {
-    let code: String
-    var accentColor: Color = SendriftColors.signalRed
-    var containerColor: Color = SendriftColors.signalRedContainer
-    var textColor: Color = SendriftColors.onSignalRedContainer
-
-    var body: some View {
-        let digits = Array(code.trimmingCharacters(in: .whitespacesAndNewlines).prefix(6))
-        if !digits.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("VERIFICATION CODE")
-                    .font(.system(size: 11, weight: .bold))
-                    .tracking(0.3)
-                    .foregroundStyle(textColor)
-
-                HStack(spacing: 8) {
-                    ForEach(Array(digits.enumerated()), id: \.offset) { _, ch in
-                        Text(String(ch))
-                            .font(.system(size: 24, weight: .bold, design: .monospaced))
-                            .foregroundStyle(textColor)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
-                            .background(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(SendriftColors.surface)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .stroke(accentColor, lineWidth: 1.5)
-                            )
-                    }
-                }
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(containerColor.opacity(0.55))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(accentColor.opacity(0.45), lineWidth: 1)
-            )
-        }
-    }
-}
-
 struct BeaconDotView: View {
     let isActive: Bool
     let color: Color
@@ -257,21 +210,37 @@ struct SessionFilePreviewCard: View {
         let previewItems = Array(items.prefix(4))
         let extraCount = max(0, items.count - previewItems.count)
 
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             ForEach(previewItems, id: \.id) { item in
-                HStack {
-                    Text(item.fileName)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(SendriftColors.inkPrimary)
-                        .lineLimit(1)
-                    Spacer(minLength: 8)
-                    Text(formatBytes(item.sizeBytes))
-                        .font(.caption.monospaced())
-                        .foregroundStyle(SendriftColors.inkSecondary)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
+                        if let tag = kindLabel(for: item.kind) {
+                            StatusTagView(
+                                label: tag,
+                                background: item.kind == .link ? SendriftColors.cobaltContainer : SendriftColors.emeraldContainer,
+                                foreground: item.kind == .link ? SendriftColors.onCobaltContainer : SendriftColors.onEmeraldContainer
+                            )
+                        }
+                        Text(item.fileName)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(SendriftColors.inkPrimary)
+                            .lineLimit(1)
+                        Spacer(minLength: 8)
+                        Text(formatBytes(item.sizeBytes))
+                            .font(.caption.monospaced())
+                            .foregroundStyle(SendriftColors.inkSecondary)
+                    }
+
+                    if let textContent = item.textContent, !textContent.isEmpty {
+                        Text(textContent)
+                            .font(.caption)
+                            .foregroundStyle(SendriftColors.inkSecondary)
+                            .lineLimit(3)
+                    }
                 }
             }
             if extraCount > 0 {
-                Text("+\(extraCount) more file(s)")
+                Text("+\(extraCount) more item(s)")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(SendriftColors.cobaltBlue)
             }
@@ -282,5 +251,14 @@ struct SessionFilePreviewCard: View {
             borderColor: SendriftColors.border,
             cornerRadius: 12
         )
+    }
+
+    private func kindLabel(for kind: TransferItemKind) -> String? {
+        switch kind {
+        case .link: return "LINK"
+        case .text: return "TEXT"
+        case .media: return "MEDIA"
+        case .file: return nil
+        }
     }
 }

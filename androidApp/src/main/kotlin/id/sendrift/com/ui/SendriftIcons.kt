@@ -307,6 +307,175 @@ internal object SendriftIcons {
         }
     }
 
+    val File: ImageVector by lazy {
+        vectorIcon("File") {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(14f, 3f)
+                horizontalLineTo(7f)
+                arcToRelative(2f, 2f, 0f, false, false, -2f, 2f)
+                verticalLineTo(19f)
+                arcToRelative(2f, 2f, 0f, false, false, 2f, 2f)
+                horizontalLineTo(17f)
+                arcToRelative(2f, 2f, 0f, false, false, 2f, -2f)
+                verticalLineTo(8f)
+                close()
+                moveTo(14f, 3f)
+                verticalLineTo(8f)
+                horizontalLineTo(19f)
+            }
+        }
+    }
+
+    val Photo: ImageVector by lazy {
+        vectorIcon("Photo") {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(5f, 4f)
+                horizontalLineTo(19f)
+                arcToRelative(2f, 2f, 0f, false, true, 2f, 2f)
+                verticalLineTo(18f)
+                arcToRelative(2f, 2f, 0f, false, true, -2f, 2f)
+                horizontalLineTo(5f)
+                arcToRelative(2f, 2f, 0f, false, true, -2f, -2f)
+                verticalLineTo(6f)
+                arcToRelative(2f, 2f, 0f, false, true, 2f, -2f)
+                close()
+                moveTo(3f, 16f)
+                lineTo(8.5f, 11f)
+                lineTo(13.5f, 15.5f)
+                lineTo(16.5f, 12.5f)
+                lineTo(21f, 17f)
+            }
+            path(
+                fill = SolidColor(Color.Black),
+                pathFillType = PathFillType.NonZero,
+            ) {
+                moveTo(15.5f, 8.5f)
+                moveToRelative(-1.3f, 0f)
+                arcToRelative(1.3f, 1.3f, 0f, true, true, 2.6f, 0f)
+                arcToRelative(1.3f, 1.3f, 0f, true, true, -2.6f, 0f)
+            }
+        }
+    }
+
+    val TextNote: ImageVector by lazy {
+        vectorIcon("TextNote") {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(4f, 6f)
+                horizontalLineTo(20f)
+                moveTo(4f, 11.5f)
+                horizontalLineTo(17f)
+                moveTo(4f, 17f)
+                horizontalLineTo(13f)
+            }
+        }
+    }
+
+    val Clipboard: ImageVector by lazy {
+        vectorIcon("Clipboard") {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(9f, 4f)
+                horizontalLineTo(15f)
+                arcToRelative(1f, 1f, 0f, false, true, 1f, 1f)
+                verticalLineTo(6.5f)
+                horizontalLineTo(8f)
+                verticalLineTo(5f)
+                arcToRelative(1f, 1f, 0f, false, true, 1f, -1f)
+                close()
+                moveTo(16f, 5f)
+                horizontalLineTo(18f)
+                arcToRelative(2f, 2f, 0f, false, true, 2f, 2f)
+                verticalLineTo(19f)
+                arcToRelative(2f, 2f, 0f, false, true, -2f, 2f)
+                horizontalLineTo(6f)
+                arcToRelative(2f, 2f, 0f, false, true, -2f, -2f)
+                verticalLineTo(7f)
+                arcToRelative(2f, 2f, 0f, false, true, 2f, -2f)
+                horizontalLineTo(8f)
+            }
+        }
+    }
+
+    val Copy: ImageVector by lazy {
+        vectorIcon("Copy") {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(9f, 9f)
+                horizontalLineTo(19f)
+                arcToRelative(1.5f, 1.5f, 0f, false, true, 1.5f, 1.5f)
+                verticalLineTo(19.5f)
+                arcToRelative(1.5f, 1.5f, 0f, false, true, -1.5f, 1.5f)
+                horizontalLineTo(9f)
+                arcToRelative(1.5f, 1.5f, 0f, false, true, -1.5f, -1.5f)
+                verticalLineTo(10.5f)
+                arcToRelative(1.5f, 1.5f, 0f, false, true, 1.5f, -1.5f)
+                close()
+                moveTo(5.5f, 15f)
+                horizontalLineTo(5f)
+                arcToRelative(1.5f, 1.5f, 0f, false, true, -1.5f, -1.5f)
+                verticalLineTo(5f)
+                arcToRelative(1.5f, 1.5f, 0f, false, true, 1.5f, -1.5f)
+                horizontalLineTo(13.5f)
+                arcToRelative(1.5f, 1.5f, 0f, false, true, 1.5f, 1.5f)
+                verticalLineTo(5.5f)
+            }
+        }
+    }
+
+    val ExternalLink: ImageVector by lazy {
+        vectorIcon("ExternalLink") {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(14f, 4f)
+                horizontalLineTo(20f)
+                verticalLineTo(10f)
+                moveTo(11f, 13f)
+                lineTo(20f, 4f)
+                moveTo(18f, 13.5f)
+                verticalLineTo(18f)
+                arcToRelative(2f, 2f, 0f, false, true, -2f, 2f)
+                horizontalLineTo(6f)
+                arcToRelative(2f, 2f, 0f, false, true, -2f, -2f)
+                verticalLineTo(8f)
+                arcToRelative(2f, 2f, 0f, false, true, 2f, -2f)
+                horizontalLineTo(10.5f)
+            }
+        }
+    }
+
     private inline fun vectorIcon(
         name: String,
         block: ImageVector.Builder.() -> Unit,

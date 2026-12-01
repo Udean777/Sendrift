@@ -10,7 +10,6 @@ private enum SendriftTab: Hashable {
 private struct SessionSheetItem: Identifiable {
     let id: String
     let session: TransferSession
-    let verificationCode: String
 }
 
 struct ContentView: View {
@@ -31,8 +30,7 @@ struct ContentView: View {
         if case .confirmingSend(let state) = onEnum(of: observableStore.state.transferState) {
             return SessionSheetItem(
                 id: state.session.sessionId,
-                session: state.session,
-                verificationCode: ""
+                session: state.session
             )
         }
         return nil
@@ -42,8 +40,7 @@ struct ContentView: View {
         if case .awaitingApproval(let state) = onEnum(of: observableStore.state.transferState) {
             return SessionSheetItem(
                 id: state.session.sessionId,
-                session: state.session,
-                verificationCode: state.verificationCode
+                session: state.session
             )
         }
         return nil
@@ -141,7 +138,6 @@ struct ContentView: View {
         ) { item in
             IncomingApprovalSheetView(
                 session: item.session,
-                verificationCode: item.verificationCode,
                 onAccept: {
                     observableStore.dispatch(
                         SendriftActionAcceptTransfer(sessionId: item.session.sessionId)
@@ -184,14 +180,14 @@ private struct ConfirmSendSheetView: View {
 
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("Confirm File Send")
+                Text("Confirm Send")
                     .font(.title3.weight(.bold))
                     .foregroundStyle(SendriftColors.inkPrimary)
                 Spacer()
                 OsBadgeView(os: session.peer.os)
             }
 
-            Text("Send \(session.items.count) file(s) (\(formatBytes(totalBytes))) to \(session.peer.name)?")
+            Text("Send \(session.items.count) item(s) (\(formatBytes(totalBytes))) to \(session.peer.name)?")
                 .font(.subheadline)
                 .foregroundStyle(SendriftColors.inkSecondary)
 
@@ -232,7 +228,6 @@ private struct ConfirmSendSheetView: View {
 
 private struct IncomingApprovalSheetView: View {
     let session: TransferSession
-    let verificationCode: String
     let onAccept: () -> Void
     let onDecline: () -> Void
 
@@ -255,13 +250,9 @@ private struct IncomingApprovalSheetView: View {
                 OsBadgeView(os: session.peer.os)
             }
 
-            Text("Wants to send \(session.items.count) file(s) (\(formatBytes(totalBytes))) over local Wi-Fi.")
+            Text("Wants to send \(session.items.count) item(s) (\(formatBytes(totalBytes))) over local Wi-Fi.")
                 .font(.subheadline)
                 .foregroundStyle(SendriftColors.inkSecondary)
-
-            if !verificationCode.isEmpty {
-                VerificationCodeTicketView(code: verificationCode)
-            }
 
             SessionFilePreviewCard(items: session.items)
 

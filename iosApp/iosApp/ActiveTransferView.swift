@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import Shared
 
 struct ActiveTransferView: View {
@@ -16,20 +17,22 @@ struct ActiveTransferView: View {
 
                     case .confirmingSend(let confirming):
                         confirmSendCard(session: confirming.session)
-                        itemsList(items: confirming.session.items)
+                        itemsList(
+                            items: confirming.session.items,
+                            isIncoming: confirming.session.isIncoming,
+                            isCompleted: false
+                        )
 
                     case .waitingForPeerApproval(let waiting):
-                        waitingForApprovalCard(
-                            session: waiting.session,
-                            verificationCode: waiting.verificationCode
+                        waitingForApprovalCard(session: waiting.session)
+                        itemsList(
+                            items: waiting.session.items,
+                            isIncoming: waiting.session.isIncoming,
+                            isCompleted: false
                         )
-                        itemsList(items: waiting.session.items)
 
                     case .awaitingApproval(let awaiting):
-                        awaitingApprovalCard(
-                            session: awaiting.session,
-                            verificationCode: awaiting.verificationCode
-                        )
+                        awaitingApprovalCard(session: awaiting.session)
 
                     case .transferring(let transferring):
                         sessionHeroCard(
@@ -71,7 +74,11 @@ struct ActiveTransferView: View {
                                 }
                             }
                         }
-                        itemsList(items: transferring.session.items)
+                        itemsList(
+                            items: transferring.session.items,
+                            isIncoming: transferring.session.isIncoming,
+                            isCompleted: false
+                        )
 
                     case .paused(let paused):
                         sessionHeroCard(
@@ -113,7 +120,11 @@ struct ActiveTransferView: View {
                                 }
                             }
                         }
-                        itemsList(items: paused.session.items)
+                        itemsList(
+                            items: paused.session.items,
+                            isIncoming: paused.session.isIncoming,
+                            isCompleted: false
+                        )
 
                     case .completed(let completed):
                         let totalBytes = completed.session.items.reduce(Int64(0)) { $0 + $1.sizeBytes }
@@ -140,7 +151,11 @@ struct ActiveTransferView: View {
                                     )
                             }
                         }
-                        itemsList(items: completed.session.items)
+                        itemsList(
+                            items: completed.session.items,
+                            isIncoming: completed.session.isIncoming,
+                            isCompleted: true
+                        )
 
                     case .error(let error):
                         errorCard(message: error.message, retryable: error.retryable)
@@ -169,7 +184,7 @@ struct ActiveTransferView: View {
                 .font(.headline)
                 .foregroundStyle(SendriftColors.inkPrimary)
 
-            Text("Pick a nearby device to stream files directly over local Wi-Fi.")
+            Text("Pick a nearby device to stream files, media, or text over local Wi-Fi.")
                 .font(.caption)
                 .foregroundStyle(SendriftColors.inkSecondary)
                 .multilineTextAlignment(.center)
@@ -208,7 +223,7 @@ struct ActiveTransferView: View {
                 .font(.title3.weight(.bold))
                 .foregroundStyle(SendriftColors.inkPrimary)
 
-            Text("\(session.items.count) file(s) · \(formatBytes(totalBytes))")
+            Text("\(session.items.count) item(s) · \(formatBytes(totalBytes))")
                 .font(.subheadline)
                 .foregroundStyle(SendriftColors.inkSecondary)
 
@@ -246,7 +261,7 @@ struct ActiveTransferView: View {
         .sendriftPanel(borderColor: SendriftColors.cobaltBlue.opacity(0.45), cornerRadius: 20)
     }
 
-    private func waitingForApprovalCard(session: TransferSession, verificationCode: String) -> some View {
+    private func waitingForApprovalCard(session: TransferSession) -> some View {
         let totalBytes = session.items.reduce(Int64(0)) { $0 + $1.sizeBytes }
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -263,18 +278,9 @@ struct ActiveTransferView: View {
                 .font(.title3.weight(.bold))
                 .foregroundStyle(SendriftColors.inkPrimary)
 
-            Text("\(session.items.count) file(s) · \(formatBytes(totalBytes)) queued for transfer")
+            Text("\(session.items.count) item(s) · \(formatBytes(totalBytes)) queued for transfer")
                 .font(.caption)
                 .foregroundStyle(SendriftColors.inkSecondary)
-
-            if !verificationCode.isEmpty {
-                VerificationCodeTicketView(
-                    code: verificationCode,
-                    accentColor: SendriftColors.amberGold,
-                    containerColor: SendriftColors.amberContainer,
-                    textColor: SendriftColors.onAmberContainer
-                )
-            }
 
             ScanningLineView(color: SendriftColors.amberGold)
 
@@ -296,7 +302,7 @@ struct ActiveTransferView: View {
         .sendriftPanel(borderColor: SendriftColors.amberGold.opacity(0.55), cornerRadius: 20)
     }
 
-    private func awaitingApprovalCard(session: TransferSession, verificationCode: String) -> some View {
+    private func awaitingApprovalCard(session: TransferSession) -> some View {
         let totalBytes = session.items.reduce(Int64(0)) { $0 + $1.sizeBytes }
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -313,13 +319,9 @@ struct ActiveTransferView: View {
                 .font(.title3.weight(.bold))
                 .foregroundStyle(SendriftColors.inkPrimary)
 
-            Text("Wants to send \(session.items.count) file(s) · \(formatBytes(totalBytes))")
+            Text("Wants to send \(session.items.count) item(s) · \(formatBytes(totalBytes))")
                 .font(.subheadline)
                 .foregroundStyle(SendriftColors.inkSecondary)
-
-            if !verificationCode.isEmpty {
-                VerificationCodeTicketView(code: verificationCode)
-            }
 
             Text("Session #\(String(session.sessionId.prefix(16)))")
                 .font(.caption2.monospaced())
@@ -434,10 +436,9 @@ struct ActiveTransferView: View {
         )
     }
 
-    private func itemsList(items: [TransferItem]) -> some View {
+    private func itemsList(items: [TransferItem], isIncoming: Bool, isCompleted: Bool) -> some View {
         ForEach(items, id: \.id) { item in
-            let rawExt = item.fileName.contains(".") ? item.fileName.split(separator: ".").last.map(String.init) : nil
-            let ext = (rawExt?.isEmpty == false ? String(rawExt!.uppercased().prefix(4)) : "FILE")
+            let badgeText = itemBadgeLabel(item)
             let pct = max(0, min(100, Int(item.progress * 100)))
             let isDone = pct >= 100
             let barColor = isDone ? SendriftColors.emeraldGreen : SendriftColors.cobaltBlue
@@ -450,7 +451,7 @@ struct ActiveTransferView: View {
                         .fill(badgeBg)
                         .frame(width: 38, height: 38)
                         .overlay(
-                            Text(ext)
+                            Text(badgeText)
                                 .font(.system(size: 11, weight: .bold))
                                 .foregroundStyle(badgeFg)
                         )
@@ -473,9 +474,117 @@ struct ActiveTransferView: View {
                 }
 
                 TransferProgressBarView(progress: Double(item.progress), color: barColor)
+
+                if let textContent = item.textContent, !textContent.isEmpty {
+                    InlineTextContentCardView(
+                        text: textContent,
+                        isLink: item.kind == .link
+                    )
+                }
+
+                if isCompleted,
+                   isIncoming,
+                   let uriString = item.localUri,
+                   let fileURL = URL(string: uriString) {
+                    HStack {
+                        Text("Saved to Files · Sendrift")
+                            .font(.caption)
+                            .foregroundStyle(SendriftColors.inkSecondary)
+                            .lineLimit(1)
+                        Spacer()
+                        ShareLink(item: fileURL) {
+                            Label("Open / Save", systemImage: "square.and.arrow.up")
+                                .font(.caption.weight(.semibold))
+                                .padding(.horizontal, 12)
+                                .frame(height: 36)
+                                .foregroundStyle(SendriftColors.inkPrimary)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .stroke(SendriftColors.border, lineWidth: 1)
+                                )
+                        }
+                    }
+                }
             }
             .padding(14)
             .sendriftPanel(cornerRadius: 12)
         }
+    }
+
+    private func itemBadgeLabel(_ item: TransferItem) -> String {
+        switch item.kind {
+        case .link:
+            return "LINK"
+        case .text:
+            return "TEXT"
+        case .media:
+            let mime = item.mimeType.lowercased()
+            if mime.hasPrefix("image/") { return "IMG" }
+            if mime.hasPrefix("video/") { return "VID" }
+            return "MED"
+        case .file:
+            let rawExt = item.fileName.contains(".") ? item.fileName.split(separator: ".").last.map(String.init) : nil
+            return (rawExt?.isEmpty == false ? String(rawExt!.uppercased().prefix(4)) : "FILE")
+        }
+    }
+}
+
+private struct InlineTextContentCardView: View {
+    let text: String
+    let isLink: Bool
+
+    @Environment(\.openURL) private var openURL
+    @State private var copiedRecently = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(text)
+                .font(isLink ? .caption.monospaced() : .subheadline)
+                .foregroundStyle(isLink ? SendriftColors.cobaltBlue : SendriftColors.inkPrimary)
+                .textSelection(.enabled)
+
+            HStack(spacing: 8) {
+                Button {
+                    UIPasteboard.general.string = text
+                    copiedRecently = true
+                    Task {
+                        try? await Task.sleep(for: .seconds(1.8))
+                        copiedRecently = false
+                    }
+                } label: {
+                    Label(copiedRecently ? "Copied" : "Copy", systemImage: copiedRecently ? "checkmark" : "doc.on.doc")
+                        .font(.caption.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 40)
+                        .foregroundStyle(SendriftColors.inkPrimary)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .stroke(SendriftColors.border, lineWidth: 1)
+                        )
+                }
+
+                if isLink, let url = URL(string: text) {
+                    Button {
+                        openURL(url)
+                    } label: {
+                        Label("Open Link", systemImage: "arrow.up.right.square")
+                            .font(.caption.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 40)
+                            .foregroundStyle(SendriftColors.onCobaltBlue)
+                            .background(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(SendriftColors.cobaltBlue)
+                            )
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .sendriftPanel(
+            background: SendriftColors.tonalSurface,
+            borderColor: SendriftColors.border,
+            cornerRadius: 10
+        )
     }
 }

@@ -1,5 +1,10 @@
 package id.sendrift.com.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -25,19 +31,29 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import id.sendrift.com.features.transfer.data.TransferHistoryRecord
 import id.sendrift.com.features.transfer.data.TransferRecordStatus
+import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.presentation.SendriftAction
 import id.sendrift.com.features.transfer.presentation.SyncUiState
 import id.sendrift.com.ui.SendriftIcons
@@ -46,6 +62,8 @@ import id.sendrift.com.ui.SendriftThemeExtras
 import id.sendrift.com.ui.StatusTag
 import id.sendrift.com.ui.displayLabel
 import id.sendrift.com.ui.formatBytes
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun HistoryScreen(
@@ -56,7 +74,9 @@ fun HistoryScreen(
     syncState: SyncUiState,
     onAction: (SendriftAction) -> Unit,
     modifier: Modifier = Modifier,
+    onShowMessage: (String) -> Unit = {},
 ) {
+    val context = LocalContext.current
     val palette = SendriftThemeExtras.palette
 
     Column(
@@ -215,6 +235,26 @@ fun HistoryScreen(
                 ) { record ->
                     HistoryRecordRow(
                         record = record,
+                        onCopyText = { text ->
+                            val manager =
+                                context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            manager?.setPrimaryClip(ClipData.newPlainText("Sendrift", text))
+                            onShowMessage("Copied to clipboard")
+                        },
+                        onOpenLink = { url ->
+                            val opened =
+                                runCatching {
+                                    val intent =
+                                        Intent(Intent.ACTION_VIEW, url.toUri()).apply {
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        }
+                                    context.startActivity(intent)
+                                    true
+                                }.getOrDefault(false)
+                            if (!opened) {
+                                onShowMessage("No browser found to open link")
+                            }
+                        },
                         onDelete = { onAction(SendriftAction.DeleteHistoryRecord(record.id)) },
                     )
                 }
@@ -302,68 +342,167 @@ private fun SyncStatusCard(
 @Composable
 private fun HistoryRecordRow(
     record: TransferHistoryRecord,
+    onCopyText: (String) -> Unit,
+    onOpenLink: (String) -> Unit,
     onDelete: () -> Unit,
 ) {
     val palette = SendriftThemeExtras.palette
     val dirBg = if (record.isIncoming) palette.emeraldContainer else palette.cobaltContainer
     val dirFg = if (record.isIncoming) palette.onEmeraldContainer else palette.onCobaltContainer
     val dirIcon = if (record.isIncoming) SendriftIcons.ReceiveArrow else SendriftIcons.SendArrow
+    var copiedRecently by remember(record.id, record.textContent) { mutableStateOf(false) }
+
+    LaunchedEffect(copiedRecently) {
+        if (copiedRecently) {
+            delay(1_800.milliseconds)
+            copiedRecently = false
+        }
+    }
 
     SendriftPanel(cornerRadius = 12.dp) {
-        Row(
+        Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                    .padding(bottom = if (record.textContent.isNullOrBlank()) 0.dp else 12.dp),
         ) {
-            Box(
+            Row(
                 modifier =
                     Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(dirBg),
-                contentAlignment = Alignment.Center,
+                        .fillMaxWidth()
+                        .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = dirIcon,
-                    contentDescription = if (record.isIncoming) "Incoming" else "Outgoing",
-                    tint = dirFg,
-                    modifier = Modifier.size(18.dp),
-                )
+                Box(
+                    modifier =
+                        Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(dirBg),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = dirIcon,
+                        contentDescription = if (record.isIncoming) "Incoming" else "Outgoing",
+                        tint = dirFg,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = record.fileName,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "${if (record.isIncoming) "From" else "To"} ${record.peerName} (${record.peerOs.displayLabel()}) · ${
+                            formatBytes(record.sizeBytes)
+                        } · ${record.durationMs} ms",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                StatusBadge(status = record.status)
+                IconButton(
+                    onClick = onDelete,
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Icon(
+                        imageVector = SendriftIcons.Trash,
+                        contentDescription = "Delete record",
+                        tint = palette.signalRed,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = record.fileName,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = "${if (record.isIncoming) "From" else "To"} ${record.peerName} (${record.peerOs.displayLabel()}) · ${
-                        formatBytes(record.sizeBytes)
-                    } · ${record.durationMs} ms",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            StatusBadge(status = record.status)
-            IconButton(
-                onClick = onDelete,
-                modifier = Modifier.size(44.dp),
-            ) {
-                Icon(
-                    imageVector = SendriftIcons.Trash,
-                    contentDescription = "Delete record",
-                    tint = palette.signalRed,
-                    modifier = Modifier.size(18.dp),
-                )
+
+            val textContent = record.textContent?.takeIf { it.isNotBlank() }
+            if (textContent != null) {
+                val isLink = record.itemKind == TransferItemKind.LINK
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = palette.tonalSurface,
+                    border = BorderStroke(1.dp, palette.border),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        SelectionContainer {
+                            Text(
+                                text = textContent,
+                                style =
+                                    if (isLink) {
+                                        SendriftThemeExtras.monoDigitStyle.copy(color = palette.cobaltBlue)
+                                    } else {
+                                        MaterialTheme.typography.bodySmall
+                                    },
+                                maxLines = 4,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    copiedRecently = true
+                                    onCopyText(textContent)
+                                },
+                                shape = MaterialTheme.shapes.small,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier =
+                                    Modifier
+                                        .weight(1f)
+                                        .height(38.dp),
+                            ) {
+                                Icon(
+                                    imageVector = if (copiedRecently) SendriftIcons.Check else SendriftIcons.Copy,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (copiedRecently) "Copied" else "Copy")
+                            }
+                            if (isLink) {
+                                Button(
+                                    onClick = { onOpenLink(textContent) },
+                                    shape = MaterialTheme.shapes.small,
+                                    colors =
+                                        ButtonDefaults.buttonColors(
+                                            containerColor = palette.cobaltBlue,
+                                            contentColor = palette.onCobaltBlue,
+                                        ),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier =
+                                        Modifier
+                                            .weight(1f)
+                                            .height(38.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = SendriftIcons.ExternalLink,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Open Link")
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

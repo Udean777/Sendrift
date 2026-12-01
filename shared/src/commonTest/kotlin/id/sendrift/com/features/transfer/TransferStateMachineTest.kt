@@ -16,8 +16,10 @@ import id.sendrift.com.features.transfer.domain.PeerOfferOutcome
 import id.sendrift.com.features.transfer.domain.PeerSessionTransport
 import id.sendrift.com.features.transfer.domain.TransferIntent
 import id.sendrift.com.features.transfer.domain.TransferItem
+import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.domain.TransferSession
 import id.sendrift.com.features.transfer.domain.TransferState
+import id.sendrift.com.features.transfer.domain.createTextTransferItem
 import id.sendrift.com.features.transfer.presentation.TransferStateMachine
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -563,5 +565,41 @@ class TransferStateMachineTest {
 
             assertEquals(3, updates.size) // chunk 8, chunk 16, and completion at chunk 20
             assertEquals(totalSize, updates.last().bytesTransferred)
+        }
+
+    @Test
+    fun `text transfer preserves inline content and kind through completion`() =
+        runTest {
+            val scope = TestScope(StandardTestDispatcher(testScheduler))
+            val history = RecordingHistoryRepository()
+            val textItem = createTextTransferItem("txt-1", "https://sendrift.id/share")
+            val machine =
+                TransferStateMachine(
+                    discoveryDriver = FakeDiscovery(emptyList()),
+                    transport = ChunkedLoopbackTransport(tickDelayMs = 0L),
+                    scope = scope,
+                    historyRepository = history,
+                )
+
+            machine.dispatch(TransferIntent.PrepareOutgoingTransfer(samplePeer, listOf(textItem)))
+            val confirming = assertIs<TransferState.ConfirmingSend>(machine.state.value)
+            assertEquals(
+                TransferItemKind.LINK,
+                confirming.session.items
+                    .single()
+                    .kind,
+            )
+
+            machine.dispatch(TransferIntent.ConfirmOutgoingTransfer(confirming.session.sessionId))
+            scope.advanceUntilIdle()
+
+            val completed = assertIs<TransferState.Completed>(machine.state.value)
+            val doneItem = completed.session.items.single()
+            assertEquals(TransferItemKind.LINK, doneItem.kind)
+            assertEquals("https://sendrift.id/share", doneItem.textContent)
+            val savedRecord = history.saved.value.single()
+            assertEquals("Link (sendrift.id)", savedRecord.fileName)
+            assertEquals(TransferItemKind.LINK, savedRecord.itemKind)
+            assertEquals("https://sendrift.id/share", savedRecord.textContent)
         }
 }

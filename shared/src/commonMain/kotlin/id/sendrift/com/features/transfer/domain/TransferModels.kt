@@ -22,6 +22,14 @@ data class PeerDevice(
 )
 
 @Serializable
+enum class TransferItemKind {
+    FILE,
+    MEDIA,
+    TEXT,
+    LINK,
+}
+
+@Serializable
 data class TransferItem(
     val id: String,
     val fileName: String,
@@ -29,9 +37,118 @@ data class TransferItem(
     val sizeBytes: Long,
     val bytesTransferred: Long = 0L,
     val localUri: String? = null,
+    val kind: TransferItemKind = TransferItemKind.FILE,
+    val textContent: String? = null,
 ) {
     val progress: Float
-        get() = if (sizeBytes <= 0L) 0f else (bytesTransferred.toFloat() / sizeBytes.toFloat()).coerceIn(0f, 1f)
+        get() =
+            when {
+                sizeBytes <= 0L && bytesTransferred > 0L -> 1f
+                sizeBytes <= 0L -> 0f
+                else -> (bytesTransferred.toFloat() / sizeBytes.toFloat()).coerceIn(0f, 1f)
+            }
+}
+
+fun detectTextTransferKind(rawText: String): TransferItemKind {
+    val trimmed = rawText.trim()
+    if (trimmed.isEmpty() || trimmed.any { it.isWhitespace() }) {
+        return TransferItemKind.TEXT
+    }
+    val lower = trimmed.lowercase()
+    if (!lower.startsWith("http://") && !lower.startsWith("https://")) {
+        return TransferItemKind.TEXT
+    }
+    val hostPart =
+        trimmed
+            .substringAfter("://", "")
+            .substringBefore('/')
+            .substringBefore('?')
+            .substringBefore('#')
+    val hostOnly = hostPart.substringBefore(':')
+    return if (hostOnly.isNotBlank() && ('.' in hostOnly || hostOnly.equals("localhost", ignoreCase = true))) {
+        TransferItemKind.LINK
+    } else {
+        TransferItemKind.TEXT
+    }
+}
+
+fun createTextTransferItem(
+    id: String,
+    rawText: String,
+): TransferItem {
+    val normalized = rawText.trim()
+    val kind = detectTextTransferKind(normalized)
+    val byteCount =
+        normalized
+            .encodeToByteArray()
+            .size
+            .toLong()
+            .coerceAtLeast(1L)
+    val fileName =
+        when (kind) {
+            TransferItemKind.LINK -> {
+                val host =
+                    normalized
+                        .substringAfter("://", "")
+                        .substringBefore('/')
+                        .substringBefore('?')
+                        .substringBefore('#')
+                        .substringBefore(':')
+                        .trim()
+                if (host.isNotBlank()) "Link ($host)" else "Shared link"
+            }
+
+            TransferItemKind.TEXT,
+            TransferItemKind.FILE,
+            TransferItemKind.MEDIA,
+            -> {
+                val firstLine =
+                    normalized
+                        .lineSequence()
+                        .firstOrNull { it.isNotBlank() }
+                        ?.trim()
+                        .orEmpty()
+                val snippet =
+                    if (firstLine.length > 32) {
+                        firstLine.take(32).trimEnd()
+                    } else {
+                        firstLine
+                    }
+                if (snippet.isNotBlank()) "Note - $snippet" else "Shared note"
+            }
+        }
+    return TransferItem(
+        id = id,
+        fileName = fileName,
+        mimeType = "text/plain; charset=utf-8",
+        sizeBytes = byteCount,
+        bytesTransferred = 0L,
+        localUri = null,
+        kind = kind,
+        textContent = normalized,
+    )
+}
+
+const val MAX_TEXT_PREVIEW_BYTES = 64 * 1024L
+
+private val TEXT_LIKE_EXTENSIONS =
+    setOf("txt", "md", "markdown", "json", "csv", "log", "xml", "yaml", "yml", "url")
+
+fun isTextLikeFile(
+    fileName: String,
+    mimeType: String,
+): Boolean {
+    val normalizedMime = mimeType.substringBefore(';').trim().lowercase()
+    if (
+        normalizedMime.startsWith("text/") ||
+        normalizedMime == "application/json" ||
+        normalizedMime == "application/xml" ||
+        normalizedMime == "application/x-yaml"
+    ) {
+        return true
+    }
+    val ext = fileName.substringAfterLast('.', "").lowercase()
+    return ext in TEXT_LIKE_EXTENSIONS
 }
 
 @Serializable

@@ -9,11 +9,14 @@ import android.provider.MediaStore
 import id.sendrift.com.features.transfer.domain.ChunkProgress
 import id.sendrift.com.features.transfer.domain.IncomingServerEvent
 import id.sendrift.com.features.transfer.domain.LocalDeviceIdentity
+import id.sendrift.com.features.transfer.domain.MAX_TEXT_PREVIEW_BYTES
 import id.sendrift.com.features.transfer.domain.OutgoingTransferEvent
 import id.sendrift.com.features.transfer.domain.PeerOfferOutcome
 import id.sendrift.com.features.transfer.domain.PeerSessionTransport
 import id.sendrift.com.features.transfer.domain.TransferItem
+import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.domain.TransferSession
+import id.sendrift.com.features.transfer.domain.isTextLikeFile
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +35,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
+import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.EOFException
 import java.io.File
@@ -231,6 +235,7 @@ class AndroidPeerSessionTransport(
                                     fileName = item.fileName,
                                     mimeType = item.mimeType,
                                     sizeBytes = item.sizeBytes,
+                                    kind = item.kind,
                                 ),
                             ),
                         ),
@@ -239,8 +244,47 @@ class AndroidPeerSessionTransport(
                     var sentForItem = 0L
                     var chunksSinceEmit = 0
 
+                    val inlineText = item.textContent
                     val uri = item.localUri?.takeIf { it.isNotBlank() }?.let(Uri::parse)
-                    if (uri != null) {
+                    val capturePreview =
+                        inlineText == null &&
+                            uri != null &&
+                            isTextLikeFile(item.fileName, item.mimeType) &&
+                            item.sizeBytes <= MAX_TEXT_PREVIEW_BYTES
+                    val previewBuffer = if (capturePreview) ByteArrayOutputStream() else null
+
+                    if (inlineText != null) {
+                        val textBytes = inlineText.encodeToByteArray()
+                        var offset = 0
+                        while (offset < textBytes.size) {
+                            val chunkLen = min(buffer.size, textBytes.size - offset)
+                            output.write(
+                                PeerWireProtocol.encodeChunkFrame(
+                                    itemId = item.id,
+                                    chunkBytes = textBytes,
+                                    length = chunkLen,
+                                    startIndex = offset,
+                                ),
+                            )
+                            offset += chunkLen
+                            sentForItem += chunkLen
+                            totalSentBytes += chunkLen
+                            chunksSinceEmit++
+                            if (chunksSinceEmit >= PROGRESS_EMIT_CHUNK_INTERVAL || offset >= textBytes.size) {
+                                output.flush()
+                                emit(
+                                    OutgoingTransferEvent.Progress(
+                                        ChunkProgress(
+                                            itemId = item.id,
+                                            bytesTransferred = sentForItem,
+                                            throughputMbps = computeThroughputMbps(totalSentBytes, transferStartNs),
+                                        ),
+                                    ),
+                                )
+                                chunksSinceEmit = 0
+                            }
+                        }
+                    } else if (uri != null) {
                         val stream =
                             context.contentResolver.openInputStream(uri)
                                 ?: throw IllegalStateException("Cannot read file ${item.fileName}")
@@ -249,6 +293,9 @@ class AndroidPeerSessionTransport(
                                 val read = fileIn.read(buffer)
                                 if (read <= 0) break
                                 output.write(PeerWireProtocol.encodeChunkFrame(item.id, buffer, read))
+                                if (previewBuffer != null && previewBuffer.size() + read <= MAX_TEXT_PREVIEW_BYTES) {
+                                    previewBuffer.write(buffer, 0, read)
+                                }
                                 sentForItem += read
                                 totalSentBytes += read
                                 chunksSinceEmit++
@@ -313,7 +360,18 @@ class AndroidPeerSessionTransport(
                             ),
                         ),
                     )
-                    completedItems.add(item.copy(bytesTransferred = item.sizeBytes.coerceAtLeast(sentForItem)))
+                    val capturedPreviewText =
+                        previewBuffer
+                            ?.takeIf { it.size() > 0 }
+                            ?.toByteArray()
+                            ?.decodeToString()
+                            ?.takeIf { it.isNotBlank() }
+                    completedItems.add(
+                        item.copy(
+                            bytesTransferred = item.sizeBytes.coerceAtLeast(sentForItem),
+                            textContent = item.textContent ?: capturedPreviewText,
+                        ),
+                    )
                 }
 
                 emit(OutgoingTransferEvent.Completed(completedItems))
@@ -486,6 +544,7 @@ class AndroidPeerSessionTransport(
         var totalReceived = 0L
 
         var currentTarget: IncomingWriteTarget? = null
+        var currentPreviewBuffer: ByteArrayOutputStream? = null
         var currentItem: TransferItem? = null
         var currentBytes = 0L
         var chunksSinceEmit = 0
@@ -511,23 +570,47 @@ class AndroidPeerSessionTransport(
                     PeerWireProtocol.TYPE_FILE_START -> {
                         val start = PeerWireProtocol.decodeJson<WireFileStart>(payload)
                         val baseItem =
-                            itemsById[start.itemId]
+                            itemsById[start.itemId]?.copy(kind = start.kind)
                                 ?: TransferItem(
                                     id = start.itemId,
                                     fileName = sanitizeReceivedFileName(start.fileName),
                                     mimeType = start.mimeType,
                                     sizeBytes = start.sizeBytes,
+                                    kind = start.kind,
                                 )
                         currentItem = baseItem
                         currentBytes = 0L
                         chunksSinceEmit = 0
-                        currentTarget = openIncomingTarget(baseItem.fileName, baseItem.mimeType)
+                        val isInlineText =
+                            (baseItem.kind == TransferItemKind.TEXT || baseItem.kind == TransferItemKind.LINK) &&
+                                baseItem.sizeBytes <= PeerWireProtocol.MAX_INLINE_TEXT_BYTES
+                        currentTarget =
+                            if (isInlineText) {
+                                openInlineTextTarget()
+                            } else {
+                                openIncomingTarget(baseItem.fileName, baseItem.mimeType)
+                            }
+                        currentPreviewBuffer =
+                            if (
+                                !isInlineText &&
+                                isTextLikeFile(baseItem.fileName, baseItem.mimeType) &&
+                                baseItem.sizeBytes <= MAX_TEXT_PREVIEW_BYTES
+                            ) {
+                                ByteArrayOutputStream()
+                            } else {
+                                null
+                            }
                     }
 
                     PeerWireProtocol.TYPE_FILE_CHUNK -> {
                         val (itemId, bytes) = PeerWireProtocol.decodeChunkPayload(payload)
                         val target = currentTarget ?: continue
                         target.stream.write(bytes)
+                        currentPreviewBuffer?.let { preview ->
+                            if (preview.size() + bytes.size <= MAX_TEXT_PREVIEW_BYTES) {
+                                preview.write(bytes)
+                            }
+                        }
                         currentBytes += bytes.size
                         totalReceived += bytes.size
                         chunksSinceEmit++
@@ -549,8 +632,15 @@ class AndroidPeerSessionTransport(
 
                     PeerWireProtocol.TYPE_FILE_END -> {
                         val end = PeerWireProtocol.decodeJson<WireFileEnd>(payload)
-                        val savedUri = currentTarget?.commit()
+                        val commitResult = currentTarget?.commit()
                         currentTarget = null
+                        val previewText =
+                            currentPreviewBuffer
+                                ?.takeIf { it.size() > 0 }
+                                ?.toByteArray()
+                                ?.decodeToString()
+                                ?.takeIf { it.isNotBlank() }
+                        currentPreviewBuffer = null
                         val item = currentItem
                         if (item != null) {
                             val finalBytes = currentBytes.coerceAtLeast(item.sizeBytes)
@@ -568,7 +658,8 @@ class AndroidPeerSessionTransport(
                             savedItems.add(
                                 item.copy(
                                     bytesTransferred = finalBytes,
-                                    localUri = savedUri,
+                                    localUri = commitResult?.savedUri,
+                                    textContent = commitResult?.textContent ?: previewText ?: item.textContent,
                                 ),
                             )
                         }
@@ -643,12 +734,33 @@ class AndroidPeerSessionTransport(
         return (bytes / (1024.0 * 1024.0)) / elapsedSec
     }
 
+    private data class IncomingCommitResult(
+        val savedUri: String? = null,
+        val textContent: String? = null,
+    )
+
     private interface IncomingWriteTarget {
         val stream: OutputStream
 
-        fun commit(): String?
+        fun commit(): IncomingCommitResult
 
         fun abort()
+    }
+
+    private fun openInlineTextTarget(): IncomingWriteTarget {
+        val buffer = ByteArrayOutputStream()
+        return object : IncomingWriteTarget {
+            override val stream: OutputStream = buffer
+
+            override fun commit(): IncomingCommitResult {
+                val text = buffer.toByteArray().decodeToString()
+                return IncomingCommitResult(savedUri = null, textContent = text)
+            }
+
+            override fun abort() {
+                buffer.reset()
+            }
+        }
     }
 
     private fun openIncomingTarget(
@@ -656,38 +768,62 @@ class AndroidPeerSessionTransport(
         mimeType: String,
     ): IncomingWriteTarget {
         val safeName = sanitizeReceivedFileName(fileName)
+        val normalizedMime = mimeType.ifBlank { "application/octet-stream" }.lowercase()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val resolver = context.contentResolver
-            val values =
-                ContentValues().apply {
-                    put(MediaStore.MediaColumns.DISPLAY_NAME, safeName)
-                    put(MediaStore.MediaColumns.MIME_TYPE, mimeType.ifBlank { "application/octet-stream" })
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Sendrift")
-                    put(MediaStore.MediaColumns.IS_PENDING, 1)
+            val (collectionUri, relativeDir) =
+                when {
+                    normalizedMime in GALLERY_IMAGE_MIMES ->
+                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_PICTURES}/Sendrift"
+                    normalizedMime in GALLERY_VIDEO_MIMES ->
+                        MediaStore.Video.Media.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_MOVIES}/Sendrift"
+                    else ->
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_DOWNLOADS}/Sendrift"
                 }
-            val uri =
-                resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+
+            val insertedUri =
+                runCatching {
+                    val values =
+                        ContentValues().apply {
+                            put(MediaStore.MediaColumns.DISPLAY_NAME, safeName)
+                            put(MediaStore.MediaColumns.MIME_TYPE, normalizedMime)
+                            put(MediaStore.MediaColumns.RELATIVE_PATH, relativeDir)
+                            put(MediaStore.MediaColumns.IS_PENDING, 1)
+                        }
+                    resolver.insert(collectionUri, values)
+                }.getOrNull()
+                    ?: run {
+                        val fallbackValues =
+                            ContentValues().apply {
+                                put(MediaStore.MediaColumns.DISPLAY_NAME, safeName)
+                                put(MediaStore.MediaColumns.MIME_TYPE, normalizedMime)
+                                put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Sendrift")
+                                put(MediaStore.MediaColumns.IS_PENDING, 1)
+                            }
+                        resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, fallbackValues)
+                    }
                     ?: throw IllegalStateException("Unable to create MediaStore download for $safeName")
+
             val out =
-                resolver.openOutputStream(uri)
+                resolver.openOutputStream(insertedUri)
                     ?: throw IllegalStateException("Unable to open output stream for $safeName")
             return object : IncomingWriteTarget {
                 override val stream: OutputStream = BufferedOutputStream(out)
 
-                override fun commit(): String {
+                override fun commit(): IncomingCommitResult {
                     stream.flush()
                     stream.close()
                     val doneValues =
                         ContentValues().apply {
                             put(MediaStore.MediaColumns.IS_PENDING, 0)
                         }
-                    resolver.update(uri, doneValues, null, null)
-                    return uri.toString()
+                    resolver.update(insertedUri, doneValues, null, null)
+                    return IncomingCommitResult(savedUri = insertedUri.toString())
                 }
 
                 override fun abort() {
                     runCatching { stream.close() }
-                    runCatching { resolver.delete(uri, null, null) }
+                    runCatching { resolver.delete(insertedUri, null, null) }
                 }
             }
         }
@@ -703,10 +839,10 @@ class AndroidPeerSessionTransport(
         return object : IncomingWriteTarget {
             override val stream: OutputStream = out
 
-            override fun commit(): String {
+            override fun commit(): IncomingCommitResult {
                 stream.flush()
                 stream.close()
-                return Uri.fromFile(destFile).toString()
+                return IncomingCommitResult(savedUri = Uri.fromFile(destFile).toString())
             }
 
             override fun abort() {
@@ -737,5 +873,25 @@ class AndroidPeerSessionTransport(
         const val CONNECT_TIMEOUT_MS = 5_000
         const val PROGRESS_EMIT_CHUNK_INTERVAL = 4
         const val APPROVAL_TIMEOUT_MS = 45_000L
+
+        val GALLERY_IMAGE_MIMES =
+            setOf(
+                "image/jpeg",
+                "image/jpg",
+                "image/png",
+                "image/webp",
+                "image/gif",
+                "image/heic",
+                "image/heif",
+            )
+
+        val GALLERY_VIDEO_MIMES =
+            setOf(
+                "video/mp4",
+                "video/quicktime",
+                "video/webm",
+                "video/x-matroska",
+                "video/3gpp",
+            )
     }
 }

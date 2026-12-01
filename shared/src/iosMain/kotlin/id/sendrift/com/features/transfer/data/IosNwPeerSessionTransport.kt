@@ -2,11 +2,14 @@ package id.sendrift.com.features.transfer.data
 
 import id.sendrift.com.features.transfer.domain.ChunkProgress
 import id.sendrift.com.features.transfer.domain.IncomingServerEvent
+import id.sendrift.com.features.transfer.domain.MAX_TEXT_PREVIEW_BYTES
 import id.sendrift.com.features.transfer.domain.OutgoingTransferEvent
 import id.sendrift.com.features.transfer.domain.PeerOfferOutcome
 import id.sendrift.com.features.transfer.domain.PeerSessionTransport
 import id.sendrift.com.features.transfer.domain.TransferItem
+import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.domain.TransferSession
+import id.sendrift.com.features.transfer.domain.isTextLikeFile
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
@@ -332,6 +335,7 @@ internal class IosNwPeerSessionTransport(
                                     fileName = item.fileName,
                                     mimeType = item.mimeType,
                                     sizeBytes = item.sizeBytes,
+                                    kind = item.kind,
                                 ),
                             ),
                         ),
@@ -339,9 +343,55 @@ internal class IosNwPeerSessionTransport(
 
                     var sentForItem = 0L
                     var chunksSinceEmit = 0
+                    val inlineText = item.textContent
                     val fileUrl = item.localUri?.takeIf { it.isNotBlank() }?.let { NSURL.URLWithString(it) }
+                    val previewChunks =
+                        if (
+                            inlineText == null &&
+                            fileUrl != null &&
+                            isTextLikeFile(item.fileName, item.mimeType) &&
+                            item.sizeBytes <= MAX_TEXT_PREVIEW_BYTES
+                        ) {
+                            mutableListOf<ByteArray>()
+                        } else {
+                            null
+                        }
+                    var previewBytesCount = 0
 
-                    if (fileUrl != null) {
+                    if (inlineText != null) {
+                        val textBytes = inlineText.encodeToByteArray()
+                        var offset = 0
+                        while (offset < textBytes.size) {
+                            val chunkLen = min(safeChunk, textBytes.size - offset)
+                            val ok =
+                                sendBytes(
+                                    connection,
+                                    PeerWireProtocol.encodeChunkFrame(
+                                        itemId = item.id,
+                                        chunkBytes = textBytes,
+                                        length = chunkLen,
+                                        startIndex = offset,
+                                    ),
+                                )
+                            if (!ok) throw IllegalStateException("Connection dropped during transfer")
+                            offset += chunkLen
+                            sentForItem += chunkLen
+                            totalSent += chunkLen
+                            chunksSinceEmit++
+                            if (chunksSinceEmit >= PROGRESS_EMIT_CHUNK_INTERVAL || offset >= textBytes.size) {
+                                emit(
+                                    OutgoingTransferEvent.Progress(
+                                        ChunkProgress(
+                                            itemId = item.id,
+                                            bytesTransferred = sentForItem,
+                                            throughputMbps = computeThroughputMbps(totalSent, startSec),
+                                        ),
+                                    ),
+                                )
+                                chunksSinceEmit = 0
+                            }
+                        }
+                    } else if (fileUrl != null) {
                         val accessed = fileUrl.startAccessingSecurityScopedResource()
                         try {
                             val handle =
@@ -359,6 +409,10 @@ internal class IosNwPeerSessionTransport(
                                             PeerWireProtocol.encodeChunkFrame(item.id, chunkBytes, len),
                                         )
                                     if (!ok) throw IllegalStateException("Connection dropped during transfer")
+                                    if (previewChunks != null && previewBytesCount + len <= MAX_TEXT_PREVIEW_BYTES) {
+                                        previewChunks.add(chunkBytes)
+                                        previewBytesCount += len
+                                    }
                                     sentForItem += len
                                     totalSent += len
                                     chunksSinceEmit++
@@ -433,7 +487,17 @@ internal class IosNwPeerSessionTransport(
                             ),
                         ),
                     )
-                    completedItems.add(item.copy(bytesTransferred = item.sizeBytes.coerceAtLeast(sentForItem)))
+                    val capturedPreviewText =
+                        previewChunks
+                            ?.takeIf { it.isNotEmpty() }
+                            ?.let(::mergeChunksToText)
+                            ?.takeIf { it.isNotBlank() }
+                    completedItems.add(
+                        item.copy(
+                            bytesTransferred = item.sizeBytes.coerceAtLeast(sentForItem),
+                            textContent = item.textContent ?: capturedPreviewText,
+                        ),
+                    )
                 }
 
                 emit(OutgoingTransferEvent.Completed(completedItems))
@@ -607,6 +671,9 @@ internal class IosNwPeerSessionTransport(
 
         var currentHandle: NSFileHandle? = null
         var currentDestUrl: NSURL? = null
+        var currentInlineChunks: MutableList<ByteArray>? = null
+        var currentPreviewChunks: MutableList<ByteArray>? = null
+        var currentPreviewBytes = 0
         var currentItem: TransferItem? = null
         var currentBytes = 0L
         var chunksSinceEmit = 0
@@ -629,25 +696,60 @@ internal class IosNwPeerSessionTransport(
                     PeerWireProtocol.TYPE_FILE_START -> {
                         val start = PeerWireProtocol.decodeJson<WireFileStart>(payload)
                         val baseItem =
-                            itemsById[start.itemId]
+                            itemsById[start.itemId]?.copy(kind = start.kind)
                                 ?: TransferItem(
                                     id = start.itemId,
                                     fileName = sanitizeReceivedFileName(start.fileName),
                                     mimeType = start.mimeType,
                                     sizeBytes = start.sizeBytes,
+                                    kind = start.kind,
                                 )
-                        val (url, handle) = openIncomingFile(baseItem.fileName)
+                        val isInlineText =
+                            (baseItem.kind == TransferItemKind.TEXT || baseItem.kind == TransferItemKind.LINK) &&
+                                baseItem.sizeBytes <= PeerWireProtocol.MAX_INLINE_TEXT_BYTES
+                        if (isInlineText) {
+                            currentHandle = null
+                            currentDestUrl = null
+                            currentInlineChunks = mutableListOf()
+                            currentPreviewChunks = null
+                        } else {
+                            val (url, handle) = openIncomingFile(baseItem.fileName)
+                            currentDestUrl = url
+                            currentHandle = handle
+                            currentInlineChunks = null
+                            currentPreviewChunks =
+                                if (
+                                    isTextLikeFile(baseItem.fileName, baseItem.mimeType) &&
+                                    baseItem.sizeBytes <= MAX_TEXT_PREVIEW_BYTES
+                                ) {
+                                    mutableListOf()
+                                } else {
+                                    null
+                                }
+                        }
+                        currentPreviewBytes = 0
                         currentItem = baseItem
-                        currentDestUrl = url
-                        currentHandle = handle
                         currentBytes = 0L
                         chunksSinceEmit = 0
                     }
 
                     PeerWireProtocol.TYPE_FILE_CHUNK -> {
                         val (itemId, bytes) = PeerWireProtocol.decodeChunkPayload(payload)
-                        val handle = currentHandle ?: continue
-                        handle.writeData(bytes.toNSData())
+                        val inlineChunks = currentInlineChunks
+                        if (inlineChunks != null) {
+                            if (currentBytes + bytes.size <= PeerWireProtocol.MAX_INLINE_TEXT_BYTES) {
+                                inlineChunks.add(bytes)
+                            }
+                        } else {
+                            val handle = currentHandle ?: continue
+                            handle.writeData(bytes.toNSData())
+                            currentPreviewChunks?.let { preview ->
+                                if (currentPreviewBytes + bytes.size <= MAX_TEXT_PREVIEW_BYTES) {
+                                    preview.add(bytes)
+                                    currentPreviewBytes += bytes.size
+                                }
+                            }
+                        }
                         currentBytes += bytes.size
                         totalReceived += bytes.size
                         chunksSinceEmit++
@@ -673,6 +775,15 @@ internal class IosNwPeerSessionTransport(
                         currentHandle = null
                         val savedUrl = currentDestUrl?.absoluteString
                         currentDestUrl = null
+                        val inlineText = currentInlineChunks?.let(::mergeChunksToText)
+                        currentInlineChunks = null
+                        val previewText =
+                            currentPreviewChunks
+                                ?.takeIf { it.isNotEmpty() }
+                                ?.let(::mergeChunksToText)
+                                ?.takeIf { it.isNotBlank() }
+                        currentPreviewChunks = null
+                        currentPreviewBytes = 0
                         val item = currentItem
                         if (item != null) {
                             val finalBytes = currentBytes.coerceAtLeast(item.sizeBytes)
@@ -691,6 +802,7 @@ internal class IosNwPeerSessionTransport(
                                 item.copy(
                                     bytesTransferred = finalBytes,
                                     localUri = savedUrl,
+                                    textContent = inlineText ?: previewText ?: item.textContent,
                                 ),
                             )
                         }
@@ -882,6 +994,17 @@ internal class IosNwPeerSessionTransport(
             memcpy(pinned.addressOf(0), src, len.toULong())
         }
         return out
+    }
+
+    private fun mergeChunksToText(chunks: List<ByteArray>): String {
+        val totalLen = chunks.sumOf { it.size }
+        val merged = ByteArray(totalLen)
+        var offset = 0
+        for (chunk in chunks) {
+            chunk.copyInto(merged, destinationOffset = offset)
+            offset += chunk.size
+        }
+        return merged.decodeToString()
     }
 
     private fun computeThroughputMbps(

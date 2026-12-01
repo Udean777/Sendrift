@@ -3,6 +3,7 @@ package id.sendrift.com.features.transfer.data
 import id.sendrift.com.features.transfer.domain.DeviceOS
 import id.sendrift.com.features.transfer.domain.PeerDevice
 import id.sendrift.com.features.transfer.domain.TransferItem
+import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.domain.TransferSession
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -22,6 +23,7 @@ internal object PeerWireProtocol {
     const val DECISION_BUSY = "BUSY"
 
     const val MAX_FRAME_BYTES = 2 * 1024 * 1024
+    const val MAX_INLINE_TEXT_BYTES = 256 * 1024L
 
     val json =
         Json {
@@ -41,17 +43,25 @@ internal object PeerWireProtocol {
         itemId: String,
         chunkBytes: ByteArray,
         length: Int = chunkBytes.size,
+        startIndex: Int = 0,
     ): ByteArray {
         val idBytes = itemId.encodeToByteArray()
         require(idBytes.size <= 1024) { "itemId exceeds max encoded length" }
-        require(length in 0..chunkBytes.size) { "Invalid chunk length $length" }
+        require(startIndex >= 0 && length >= 0 && startIndex + length <= chunkBytes.size) {
+            "Invalid chunk length $length from offset $startIndex"
+        }
         val bodyLength = 1 + 4 + idBytes.size + length
         val frame = ByteArray(4 + bodyLength)
         writeIntBigEndian(frame, 0, bodyLength)
         frame[4] = TYPE_FILE_CHUNK
         writeIntBigEndian(frame, 5, idBytes.size)
         idBytes.copyInto(frame, destinationOffset = 9)
-        chunkBytes.copyInto(frame, destinationOffset = 9 + idBytes.size, startIndex = 0, endIndex = length)
+        chunkBytes.copyInto(
+            frame,
+            destinationOffset = 9 + idBytes.size,
+            startIndex = startIndex,
+            endIndex = startIndex + length,
+        )
         return frame
     }
 
@@ -118,6 +128,7 @@ internal data class WireTransferItem(
     val fileName: String,
     val mimeType: String,
     val sizeBytes: Long,
+    val kind: TransferItemKind = TransferItemKind.FILE,
 )
 
 @Serializable
@@ -140,6 +151,7 @@ internal data class WireFileStart(
     val fileName: String,
     val mimeType: String,
     val sizeBytes: Long,
+    val kind: TransferItemKind = TransferItemKind.FILE,
 )
 
 @Serializable
@@ -195,6 +207,7 @@ internal fun WireTransferOffer.toIncomingSession(remoteHost: String): TransferSe
                     mimeType = item.mimeType,
                     sizeBytes = item.sizeBytes,
                     bytesTransferred = 0L,
+                    kind = item.kind,
                 )
             },
         isIncoming = true,
@@ -221,6 +234,7 @@ internal fun TransferSession.toWireOffer(
                     fileName = item.fileName,
                     mimeType = item.mimeType,
                     sizeBytes = item.sizeBytes,
+                    kind = item.kind,
                 )
             },
     )
