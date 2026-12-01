@@ -5,7 +5,9 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,18 +16,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AssistChip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,15 +36,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import id.sendrift.com.features.transfer.domain.DeviceOS
 import id.sendrift.com.features.transfer.domain.DiscoveryStatus
 import id.sendrift.com.features.transfer.domain.PeerDevice
 import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.presentation.SendriftAction
-import id.sendrift.com.ui.displayLabel
+import id.sendrift.com.ui.BeaconDot
+import id.sendrift.com.ui.OsTag
+import id.sendrift.com.ui.SendriftIcons
+import id.sendrift.com.ui.SendriftPanel
+import id.sendrift.com.ui.SendriftThemeExtras
+import id.sendrift.com.ui.StatusTag
 
 @Composable
 fun NearbyDevicesScreen(
@@ -74,7 +84,7 @@ fun NearbyDevicesScreen(
                 .fillMaxSize()
                 .padding(horizontal = 16.dp),
     ) {
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
         DiscoveryHeaderCard(
             discoveryStatus = discoveryStatus,
             isDiscovering = isDiscovering,
@@ -90,7 +100,7 @@ fun NearbyDevicesScreen(
             },
         )
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
 
         if (peers.isEmpty()) {
             EmptyDiscoveryState(
@@ -99,6 +109,13 @@ fun NearbyDevicesScreen(
                 onStartDiscovery = { onAction(SendriftAction.StartDiscovery) },
             )
         } else {
+            Text(
+                text = "NEARBY PEERS (${peers.size})",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            )
+            Spacer(Modifier.height(4.dp))
             LazyColumn(
                 modifier =
                     Modifier
@@ -135,6 +152,9 @@ private fun DiscoveryHeaderCard(
     onRefresh: () -> Unit,
     onToggleDiscovery: () -> Unit,
 ) {
+    val palette = SendriftThemeExtras.palette
+    val isError = discoveryStatus is DiscoveryStatus.Error || discoveryStatus is DiscoveryStatus.PermissionDenied
+
     val subtitle =
         when (discoveryStatus) {
             is DiscoveryStatus.Scanning -> "Auto-discovery active · $peerCount peer(s) found"
@@ -148,12 +168,16 @@ private fun DiscoveryHeaderCard(
                 }
         }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors =
-            CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-            ),
+    val accentColor =
+        when {
+            isError -> palette.signalRed
+            isDiscovering -> palette.cobaltBlue
+            else -> palette.amberGold
+        }
+
+    SendriftPanel(
+        cornerRadius = 18.dp,
+        borderColor = if (isDiscovering) accentColor.copy(alpha = 0.45f) else palette.border,
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -161,41 +185,85 @@ private fun DiscoveryHeaderCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Local Network Discovery",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    BeaconDot(
+                        isActive = isDiscovering && !isError,
+                        activeColor = accentColor,
+                        idleColor = accentColor,
                     )
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color =
-                            if (discoveryStatus is DiscoveryStatus.Error ||
-                                discoveryStatus is DiscoveryStatus.PermissionDenied
-                            ) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                    )
+                    Column {
+                        Text(
+                            text = "Local Network Radar",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (isError) palette.signalRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 Spacer(Modifier.width(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = onRefresh) {
-                        Text("Refresh")
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FilledTonalIconButton(
+                        onClick = onRefresh,
+                        colors =
+                            IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = palette.tonalSurface,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                            ),
+                        modifier = Modifier.size(44.dp),
+                    ) {
+                        Icon(
+                            imageVector = SendriftIcons.Refresh,
+                            contentDescription = "Refresh discovery",
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                     Button(
                         onClick = onToggleDiscovery,
-                        modifier = Modifier.testTag("toggle_discovery_button"),
+                        shape = MaterialTheme.shapes.small,
+                        colors =
+                            ButtonDefaults.buttonColors(
+                                containerColor = if (isDiscovering) palette.signalRed else palette.emeraldGreen,
+                                contentColor = if (isDiscovering) palette.onSignalRed else palette.onEmeraldGreen,
+                            ),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        modifier =
+                            Modifier
+                                .height(44.dp)
+                                .testTag("toggle_discovery_button"),
                     ) {
+                        Icon(
+                            imageVector = if (isDiscovering) SendriftIcons.Pause else SendriftIcons.Play,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
                         Text(if (isDiscovering) "Pause" else "Resume")
                     }
                 }
             }
             if (isDiscovering) {
-                Spacer(Modifier.height(10.dp))
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(12.dp))
+                LinearProgressIndicator(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(4.dp)),
+                    color = palette.cobaltBlue,
+                    trackColor = palette.cobaltContainer,
+                )
             }
         }
     }
@@ -207,66 +275,91 @@ private fun PeerDeviceCard(
     isTransferActive: Boolean,
     onPickFiles: () -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
+    val palette = SendriftThemeExtras.palette
+    val (avatarBg, avatarFg) =
+        when (peer.os) {
+            DeviceOS.ANDROID -> palette.emeraldContainer to palette.onEmeraldContainer
+            DeviceOS.IOS, DeviceOS.MACOS -> palette.cobaltContainer to palette.onCobaltContainer
+            DeviceOS.WINDOWS, DeviceOS.LINUX -> palette.amberContainer to palette.onAmberContainer
+        }
+
+    SendriftPanel(cornerRadius = 14.dp) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(avatarBg),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = SendriftIcons.Phone,
+                        contentDescription = null,
+                        tint = avatarFg,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = peer.name,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         text = "${peer.host}:${peer.port}",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = SendriftThemeExtras.monoDigitStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = MaterialTheme.shapes.small,
-                    ) {
-                        Text(
-                            text = peer.os.displayLabel(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        )
-                    }
+                Spacer(Modifier.width(8.dp))
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    OsTag(os = peer.os)
                     if (peer.isTrusted) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = MaterialTheme.shapes.small,
-                        ) {
-                            Text(
-                                text = "Trusted",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            )
-                        }
+                        StatusTag(
+                            label = "TRUSTED",
+                            containerColor = palette.emeraldContainer,
+                            contentColor = palette.onEmeraldContainer,
+                        )
                     }
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
 
             Button(
                 onClick = onPickFiles,
                 enabled = !isTransferActive,
+                shape = MaterialTheme.shapes.small,
+                colors =
+                    ButtonDefaults.buttonColors(
+                        containerColor = palette.cobaltBlue,
+                        contentColor = palette.onCobaltBlue,
+                    ),
                 modifier =
                     Modifier
                         .fillMaxWidth()
+                        .height(46.dp)
                         .testTag("pick_files_${peer.id}"),
             ) {
+                Icon(
+                    imageVector = SendriftIcons.SendArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
                 Text("Choose Files & Send")
             }
         }
@@ -279,10 +372,11 @@ private fun EmptyDiscoveryState(
     isDiscovering: Boolean,
     onStartDiscovery: () -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
+    val palette = SendriftThemeExtras.palette
+    val isDenied = discoveryStatus is DiscoveryStatus.PermissionDenied
+    val isError = discoveryStatus is DiscoveryStatus.Error
+
+    SendriftPanel(cornerRadius = 16.dp) {
         Column(
             modifier =
                 Modifier
@@ -290,32 +384,75 @@ private fun EmptyDiscoveryState(
                     .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            Box(
+                modifier =
+                    Modifier
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            when {
+                                isDenied || isError -> palette.signalRedContainer
+                                isDiscovering -> palette.cobaltContainer
+                                else -> palette.amberContainer
+                            },
+                        ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = SendriftIcons.Radar,
+                    contentDescription = null,
+                    tint =
+                        when {
+                            isDenied || isError -> palette.signalRed
+                            isDiscovering -> palette.cobaltBlue
+                            else -> palette.amberGold
+                        },
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+            Spacer(Modifier.height(14.dp))
             Text(
                 text =
                     when {
-                        discoveryStatus is DiscoveryStatus.PermissionDenied -> "Network permission needed"
-                        isDiscovering -> "Looking for nearby Sendrift peers..."
-                        else -> "No nearby devices yet"
+                        isDenied -> "Network permission needed"
+                        isError -> "Discovery encountered an error"
+                        isDiscovering -> "Scanning for nearby Sendrift peers..."
+                        else -> "Discovery is paused"
                     },
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleMedium,
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             Text(
                 text =
-                    if (isDiscovering) {
-                        "This device is visible to nearby peers on the same Wi-Fi network."
-                    } else {
-                        "Resume discovery to scan peers on your local network."
+                    when {
+                        isDenied -> "Allow local network access so Sendrift can locate nearby devices."
+                        isError -> "Check your Wi-Fi connection and try resuming discovery."
+                        isDiscovering -> "Open Sendrift on your Android or iPhone on the same Wi-Fi network."
+                        else -> "Tap Resume Discovery to broadcast and find nearby devices."
                     },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (!isDiscovering) {
-                Spacer(Modifier.height(12.dp))
-                AssistChip(
+                Spacer(Modifier.height(16.dp))
+                Button(
                     onClick = onStartDiscovery,
-                    label = { Text("Resume Discovery") },
-                )
+                    shape = MaterialTheme.shapes.small,
+                    colors =
+                        ButtonDefaults.buttonColors(
+                            containerColor = palette.emeraldGreen,
+                            contentColor = palette.onEmeraldGreen,
+                        ),
+                    modifier = Modifier.height(44.dp),
+                ) {
+                    Icon(
+                        imageVector = SendriftIcons.Play,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text("Resume Discovery")
+                }
             }
         }
     }
