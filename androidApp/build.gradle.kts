@@ -1,10 +1,40 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.ktlint)
 }
+
+val keystoreProps = Properties()
+rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use {
+    keystoreProps.load(it)
+}
+val releaseStorePath =
+    keystoreProps["storeFile"]?.toString()
+        ?: providers.environmentVariable("KEYSTORE_FILE").orNull
+val releaseStoreFile =
+    releaseStorePath?.let { path ->
+        file(path).takeIf { it.exists() } ?: rootProject.file(path.removePrefix("/"))
+    }
+val releaseStorePassword =
+    providers.environmentVariable("KEYSTORE_PASSWORD").orNull
+        ?: keystoreProps["storePassword"] as String?
+val releaseKeyAlias =
+    providers.environmentVariable("KEY_ALIAS").orNull
+        ?: keystoreProps["keyAlias"] as String?
+val releaseKeyPassword =
+    providers.environmentVariable("KEY_PASSWORD").orNull
+        ?: keystoreProps["keyPassword"] as String?
+val releaseVersionCodeInput =
+    providers.environmentVariable("VERSION_CODE").orNull
+        ?: (findProperty("versionCode") as String?)
+val releaseVersionNameInput =
+    providers.environmentVariable("VERSION_NAME").orNull
+        ?: (findProperty("versionName") as String?)
+val requireReleaseSigning =
+    providers.environmentVariable("REQUIRE_RELEASE_SIGNING").orNull?.toBoolean() == true
 
 kotlin {
     compilerOptions {
@@ -33,6 +63,19 @@ android {
             .get()
             .toInt()
 
+    signingConfigs {
+        create("release") {
+            storeFile = releaseStoreFile
+            storePassword = releaseStorePassword
+            keyAlias = releaseKeyAlias
+            keyPassword = releaseKeyPassword
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+            enableV4Signing = true
+        }
+    }
+
     defaultConfig {
         applicationId = "id.sendrift.com"
         minSdk =
@@ -43,8 +86,8 @@ android {
             libs.versions.android.targetSdk
                 .get()
                 .toInt()
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = releaseVersionCodeInput?.toIntOrNull() ?: 1
+        versionName = releaseVersionNameInput?.takeIf { it.isNotBlank() } ?: "0.1.0"
     }
     packaging {
         resources {
@@ -53,6 +96,14 @@ android {
     }
     buildTypes {
         release {
+            val hasSigningConfig =
+                releaseStoreFile != null &&
+                    !releaseStorePassword.isNullOrBlank() &&
+                    !releaseKeyAlias.isNullOrBlank() &&
+                    !releaseKeyPassword.isNullOrBlank()
+            if (hasSigningConfig) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isDebuggable = false
             isMinifyEnabled = true
             isShrinkResources = true
@@ -87,6 +138,49 @@ ktlint {
     filter {
         exclude { entry ->
             entry.file.path.contains("/build/")
+        }
+    }
+}
+
+val validateReleaseInputs =
+    tasks.register("validateReleaseInputs") {
+        group = "verification"
+        description = "Checks required signing and version inputs before creating a release artifact."
+        val configuredReleaseStoreFile = releaseStoreFile
+        val configuredReleaseStorePassword = releaseStorePassword
+        val configuredReleaseKeyAlias = releaseKeyAlias
+        val configuredReleaseKeyPassword = releaseKeyPassword
+        val configuredReleaseVersionCode = releaseVersionCodeInput
+        val configuredReleaseVersionName = releaseVersionNameInput
+
+        doLast {
+            val missing =
+                buildList {
+                    if (configuredReleaseStoreFile == null || !configuredReleaseStoreFile.isFile) {
+                        add("KEYSTORE_FILE / storeFile")
+                    }
+                    if (configuredReleaseStorePassword.isNullOrBlank()) add("KEYSTORE_PASSWORD / storePassword")
+                    if (configuredReleaseKeyAlias.isNullOrBlank()) add("KEY_ALIAS / keyAlias")
+                    if (configuredReleaseKeyPassword.isNullOrBlank()) add("KEY_PASSWORD / keyPassword")
+                    if (configuredReleaseVersionCode?.toIntOrNull()?.let { it > 0 } != true) {
+                        add("VERSION_CODE (positive integer)")
+                    }
+                    if (configuredReleaseVersionName.isNullOrBlank()) add("VERSION_NAME")
+                }
+            check(missing.isEmpty()) {
+                "Release build refused. Set valid values for: ${missing.joinToString()}."
+            }
+            val semverRegex = Regex("\\d+\\.\\d+\\.\\d+(-[A-Za-z0-9.-]+)?")
+            check(configuredReleaseVersionName!!.matches(semverRegex)) {
+                "VERSION_NAME must use semantic version format, for example 0.1.0 or 0.2.0-beta.1."
+            }
+        }
+    }
+
+if (requireReleaseSigning) {
+    tasks.configureEach {
+        if (name == "bundleRelease" || name == "assembleRelease") {
+            dependsOn(validateReleaseInputs)
         }
     }
 }
