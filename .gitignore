@@ -15,9 +15,12 @@ local.properties
 *.aab
 *.keystore
 *.jks
+keystores/
 keystore.properties
 signing.properties
 google-services.json
+androidApp/release/
+dist/
 captures/
 .externalNativeBuild/
 .cxx/

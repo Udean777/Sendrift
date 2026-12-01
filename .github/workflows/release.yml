@@ -1,0 +1,417 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump_type:
+        description: "Version bump type (calculated from latest v* git tag; starts at 0.1.0)"
+        required: true
+        default: minor
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+          - custom
+      custom_version:
+        description: "Custom version string (only when bump_type is custom, e.g. 0.2.0)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Calculate Version & Validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version_name: ${{ steps.version.outputs.version_name }}
+      version_code: ${{ steps.version.outputs.version_code }}
+      tag_name: ${{ steps.version.outputs.tag_name }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Ensure dispatch runs on main
+        run: |
+          if [ "${{ github.ref_name }}" != "main" ]; then
+            echo "::error::Release only runs from main, not ${{ github.ref_name }}"
+            exit 1
+          fi
+
+      - name: Calculate next version
+        id: version
+        env:
+          PLAY_VERSION_CODE_BASE: ${{ vars.PLAY_VERSION_CODE_BASE }}
+          WORKFLOW_RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          git fetch --tags --force
+
+          LATEST_VERSION=$(
+            git tag -l "v*" \
+              | sed -E 's/^v//' \
+              | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' \
+              | sort -u -t. -k1,1n -k2,2n -k3,3n \
+              | tail -n 1 \
+              || true
+          )
+          BUMP_TYPE="${{ inputs.bump_type }}"
+          CUSTOM_INPUT="${{ inputs.custom_version }}"
+
+          echo "Latest version: '${LATEST_VERSION:-none}' / bump: '$BUMP_TYPE'"
+
+          if [ "$BUMP_TYPE" = "custom" ]; then
+            if [ -z "$CUSTOM_INPUT" ]; then
+              echo "::error::custom_version is required when bump_type is custom"
+              exit 1
+            fi
+            CLEAN_VERSION="${CUSTOM_INPUT#v}"
+          elif [ -z "$LATEST_VERSION" ]; then
+            CLEAN_VERSION="0.1.0"
+          else
+            IFS="." read -r MAJOR MINOR PATCH <<< "$LATEST_VERSION"
+            MAJOR=${MAJOR:-0}
+            MINOR=${MINOR:-1}
+            PATCH=${PATCH:-0}
+
+            case "$BUMP_TYPE" in
+              patch)
+                PATCH=$((PATCH + 1))
+                ;;
+              minor)
+                MINOR=$((MINOR + 1))
+                PATCH=0
+                ;;
+              major)
+                MAJOR=$((MAJOR + 1))
+                MINOR=0
+                PATCH=0
+                ;;
+              *)
+                echo "::error::Unsupported bump_type: '$BUMP_TYPE'"
+                exit 1
+                ;;
+            esac
+            CLEAN_VERSION="${MAJOR}.${MINOR}.${PATCH}"
+          fi
+
+          if ! echo "$CLEAN_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::'$CLEAN_VERSION' is not a valid MAJOR.MINOR.PATCH version (e.g. 0.1.0)"
+            exit 1
+          fi
+
+          if [ -n "$LATEST_VERSION" ]; then
+            NEWEST=$(printf '%s\n%s\n' "$LATEST_VERSION" "$CLEAN_VERSION" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)
+            if [ "$CLEAN_VERSION" = "$LATEST_VERSION" ] || [ "$NEWEST" != "$CLEAN_VERSION" ]; then
+              echo "::error::$CLEAN_VERSION must be newer than the latest release $LATEST_VERSION"
+              exit 1
+            fi
+          fi
+
+          TAG_NAME="v${CLEAN_VERSION}"
+          set +e
+          git ls-remote --exit-code origin "refs/tags/${TAG_NAME}" >/dev/null 2>&1
+          tag_status=$?
+          set -e
+          case "$tag_status" in
+            0)
+              echo "::error::Release tag ${TAG_NAME} already exists on origin"
+              exit 1
+              ;;
+            2)
+              echo "Release tag ${TAG_NAME} is available"
+              ;;
+            *)
+              echo "::error::Could not verify whether release tag ${TAG_NAME} exists"
+              exit 1
+              ;;
+          esac
+
+          VERSION_BASE="${PLAY_VERSION_CODE_BASE:-0}"
+          if ! [[ "$VERSION_BASE" =~ ^[0-9]+$ ]]; then
+            echo "::error::PLAY_VERSION_CODE_BASE must be a non-negative integer"
+            exit 1
+          fi
+
+          VERSION_CODE=$((10#$VERSION_BASE + WORKFLOW_RUN_NUMBER))
+          if (( VERSION_CODE < 1 || VERSION_CODE > 2100000000 )); then
+            echo "::error::Generated versionCode exceeds Google Play bounds: ${VERSION_CODE}"
+            exit 1
+          fi
+
+          echo "version_name=${CLEAN_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+
+          echo "Target Version Name: ${CLEAN_VERSION}"
+          echo "Target Version Code: ${VERSION_CODE}"
+          echo "Target Tag Name:     ${TAG_NAME}"
+
+  android-release:
+    name: Build & Verify Signed Android Release
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Validate and decode signing keystore
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          test -n "$SIGNING_KEYSTORE_BASE64" || { echo "::error::Missing SIGNING_KEYSTORE_BASE64 secret"; exit 1; }
+          test -n "$KEYSTORE_PASSWORD" || { echo "::error::Missing KEYSTORE_PASSWORD secret"; exit 1; }
+          test -n "$KEY_ALIAS" || { echo "::error::Missing KEY_ALIAS secret"; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo "::error::Missing KEY_PASSWORD secret"; exit 1; }
+
+          mkdir -p keystores
+          KEYSTORE_PATH="${{ github.workspace }}/keystores/sendrift-release.keystore"
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+
+      - name: Run Kotlin quality, unit tests, and Android Lint
+        run: ./gradlew ktlintCheck :shared:testAndroidHostTest :androidApp:lintDebug --no-daemon
+
+      - name: Build signed AAB and Release APK
+        env:
+          VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
+          VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
+          KEYSTORE_FILE: ${{ github.workspace }}/keystores/sendrift-release.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          REQUIRE_RELEASE_SIGNING: "true"
+        run: ./gradlew :androidApp:bundleRelease :androidApp:assembleRelease --no-daemon
+
+      - name: Verify release signatures, version metadata, and alignment
+        env:
+          KEYSTORE_FILE: ${{ github.workspace }}/keystores/sendrift-release.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
+          VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          AAB=androidApp/build/outputs/bundle/release/androidApp-release.aab
+          APK=androidApp/build/outputs/apk/release/androidApp-release.apk
+
+          if [ ! -s "$AAB" ]; then
+            echo "::error::AAB is missing or empty: $AAB"
+            exit 1
+          fi
+          if [ ! -s "$APK" ]; then
+            echo "::error::APK is missing or empty: $APK"
+            exit 1
+          fi
+
+          BUILD_TOOLS_DIR=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
+          ZIPALIGN="$BUILD_TOOLS_DIR/zipalign"
+          AAPT2="$BUILD_TOOLS_DIR/aapt2"
+
+          if [ ! -x "$APKSIGNER" ] || [ ! -x "$ZIPALIGN" ]; then
+            echo "::error::Android SDK build tools (apksigner/zipalign) not found."
+            exit 1
+          fi
+
+          echo "Verifying AAB JAR signature..."
+          JARSIGNER_LOG="$RUNNER_TEMP/jarsigner-verify.log"
+          if jarsigner -verify -certs "$AAB" >"$JARSIGNER_LOG" 2>&1; then
+            if grep -q "internal inconsistencies" "$JARSIGNER_LOG"; then
+              echo "jarsigner reported its informational JarFile/JarInputStream consistency warning for the AAB."
+            fi
+            echo "AAB JAR signature verification passed."
+          else
+            verify_exit=$?
+            echo "::error::AAB JAR signature verification failed with exit code $verify_exit."
+            tail -n 40 "$JARSIGNER_LOG"
+            exit "$verify_exit"
+          fi
+
+          echo "Verifying APK signature..."
+          CERTS=$("$APKSIGNER" verify --verbose --print-certs "$APK")
+          echo "$CERTS"
+          if echo "$CERTS" | grep -qi "CN=Android Debug"; then
+            echo "::error::$APK is signed with the debug certificate"
+            exit 1
+          fi
+          echo "$CERTS" | grep -q "Verified using v2 scheme (APK Signature Scheme v2): true"
+          echo "$CERTS" | grep -q "Verified using v3 scheme (APK Signature Scheme v3): true"
+
+          echo "Comparing release certificate fingerprints..."
+          EXPECTED_CERT=$(keytool -list -v -keystore "$KEYSTORE_FILE" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" | awk -F': ' '/SHA256:/{gsub(":", "", $2); print toupper($2); exit}')
+          AAB_CERT=$(keytool -printcert -jarfile "$AAB" | awk -F': ' '/SHA256:/{gsub(":", "", $2); print toupper($2); exit}')
+          APK_CERT=$(printf '%s\n' "$CERTS" | awk '/certificate SHA-256 digest:/{gsub(":", "", $NF); print toupper($NF); exit}')
+
+          if [ -z "$EXPECTED_CERT" ] || [ -z "$AAB_CERT" ] || [ -z "$APK_CERT" ]; then
+            echo "::error::A signing certificate fingerprint is missing (keystore/AAB/APK)."
+            exit 1
+          fi
+          echo "Configured keystore SHA-256: $EXPECTED_CERT"
+          echo "AAB signing certificate SHA-256: $AAB_CERT"
+          echo "APK signing certificate SHA-256: $APK_CERT"
+          if [ "$EXPECTED_CERT" != "$AAB_CERT" ] || [ "$EXPECTED_CERT" != "$APK_CERT" ]; then
+            echo "::error::Release artifact signing certificate does not match the configured keystore."
+            exit 1
+          fi
+
+          if [ -x "$AAPT2" ]; then
+            echo "Verifying APK version metadata..."
+            BADGING=$("$AAPT2" dump badging "$APK" | head -n 1)
+            echo "$BADGING"
+            echo "$BADGING" | grep -q "versionCode='${VERSION_CODE}'"
+            echo "$BADGING" | grep -q "versionName='${VERSION_NAME}'"
+          fi
+
+          echo "Checking APK alignment..."
+          "$ZIPALIGN" -c -P 16 -v 4 "$APK"
+
+          mkdir -p dist
+          cp "$AAB" "dist/Sendrift-v${VERSION_NAME}-${VERSION_CODE}.aab"
+          cp "$APK" "dist/Sendrift-v${VERSION_NAME}-${VERSION_CODE}.apk"
+          cp "$APK" "dist/Sendrift-latest.apk"
+          sha256sum dist/*.aab dist/*.apk > dist/SHA256SUMS.txt
+          cat dist/SHA256SUMS.txt
+
+      - name: Upload Android release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release-dist
+          path: dist/*
+          retention-days: 1
+
+  ios-release-check:
+    name: Verify iOS Tests & Dynamic Version Build
+    needs: prepare
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Select Xcode developer directory
+        run: |
+          if [ -d "/Applications/Xcode.app/Contents/Developer" ]; then
+            sudo xcode-select -s "/Applications/Xcode.app/Contents/Developer"
+          else
+            XCODE_APP=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1)
+            if [ -z "$XCODE_APP" ]; then
+              echo "::error::No Xcode installation found in /Applications"
+              exit 1
+            fi
+            sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          fi
+          xcodebuild -version
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run shared commonTest suite (iOS Simulator arm64)
+        run: ./gradlew :shared:iosSimulatorArm64Test --no-daemon
+
+      - name: Build iOS SwiftUI Release app with dynamic version
+        env:
+          VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
+          VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          DERIVED_DATA="$RUNNER_TEMP/ios-release-derived"
+          xcodebuild \
+            -project iosApp/iosApp.xcodeproj \
+            -scheme iosApp \
+            -destination 'generic/platform=iOS' \
+            -configuration Release \
+            -derivedDataPath "$DERIVED_DATA" \
+            MARKETING_VERSION="$VERSION_NAME" \
+            CURRENT_PROJECT_VERSION="$VERSION_CODE" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            DEVELOPMENT_TEAM="" \
+            build
+
+          INFO_PLIST="$DERIVED_DATA/Build/Products/Release-iphoneos/sendrift-kmp.app/Info.plist"
+          test -f "$INFO_PLIST"
+          SHORT_VER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$INFO_PLIST")
+          BUILD_VER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$INFO_PLIST")
+          echo "iOS Info.plist CFBundleShortVersionString=$SHORT_VER, CFBundleVersion=$BUILD_VER"
+          if [ "$SHORT_VER" != "$VERSION_NAME" ] || [ "$BUILD_VER" != "$VERSION_CODE" ]; then
+            echo "::error::iOS version mismatch! Expected ${VERSION_NAME} (${VERSION_CODE}), got ${SHORT_VER} (${BUILD_VER})"
+            exit 1
+          fi
+
+  publish-release:
+    name: Tag & Publish GitHub Release
+    needs:
+      - prepare
+      - android-release
+      - ios-release-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: android-release-dist
+          path: dist
+
+      - name: Push Git Tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -a "${{ needs.prepare.outputs.tag_name }}" -m "Release ${{ needs.prepare.outputs.tag_name }}"
+          git push origin "${{ needs.prepare.outputs.tag_name }}"
+
+      - name: Upload to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag_name }}
+          name: Sendrift ${{ needs.prepare.outputs.tag_name }}
+          generate_release_notes: true
+          body: |
+            Release **${{ needs.prepare.outputs.tag_name }}** (`versionCode`: ${{ needs.prepare.outputs.version_code }})
+
+            ### Downloads & Artifacts
+            - **`Sendrift-v${{ needs.prepare.outputs.version_name }}-${{ needs.prepare.outputs.version_code }}.apk`**: Signed standalone sideload APK
+            - **`Sendrift-v${{ needs.prepare.outputs.version_name }}-${{ needs.prepare.outputs.version_code }}.aab`**: Signed Android App Bundle for Google Play Console
+            - **`Sendrift-latest.apk`**: Always links to the latest version APK
+            - **`SHA256SUMS.txt`**: Cryptographic verification checksums
+
+            Verified Android release artifacts signed with the configured repository release key, with iOS KMP tests and Release build verified for version `${{ needs.prepare.outputs.version_name }}` (`${{ needs.prepare.outputs.version_code }}`).
+          files: dist/*
