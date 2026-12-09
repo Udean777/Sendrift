@@ -59,6 +59,13 @@ compose.desktop {
                 perUserInstall = true
                 upgradeUuid = "8f4d6a2e-7b1c-4e9f-9a3d-2c5b8e1f4a70"
             }
+            linux {
+                packageName = "sendrift"
+                debMaintainer = "Sendrift <noreply@sendrift.id>"
+                menuGroup = "Network"
+                appCategory = "Network"
+                shortcut = true
+            }
         }
     }
 }

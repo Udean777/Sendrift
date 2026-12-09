@@ -595,6 +595,66 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  linux-release:
+    name: Build & Package Linux DEB
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Verify runner architecture
+        run: test "$RUNNER_ARCH" = "X64"
+
+      - name: Install fakeroot
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes fakeroot
+
+      - name: Run JVM tests and build Linux DEB
+        env:
+          VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
+        run: ./gradlew :shared:jvmTest :desktopApp:packageDeb --no-daemon
+
+      - name: Collect and verify Linux DEB
+        env:
+          VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
+        run: |
+          set -euo pipefail
+          DEB_FILES=(desktopApp/build/compose/binaries/main/deb/*.deb)
+          if [ "${#DEB_FILES[@]}" -ne 1 ] || [ ! -s "${DEB_FILES[0]}" ]; then
+            echo "::error::Expected exactly 1 non-empty DEB file"
+            exit 1
+          fi
+          DEB_FILE="${DEB_FILES[0]}"
+          dpkg-deb --info "$DEB_FILE"
+          DEB_VERSION=$(dpkg-deb --field "$DEB_FILE" Version)
+          echo "Linux DEB Version=$DEB_VERSION"
+          if [[ "$DEB_VERSION" != "${VERSION_NAME}"* ]]; then
+            echo "::error::Linux DEB version mismatch! Expected prefix ${VERSION_NAME}, got ${DEB_VERSION}"
+            exit 1
+          fi
+          mkdir -p dist
+          cp "$DEB_FILE" "dist/Sendrift-v${VERSION_NAME}-Linux-x64.deb"
+
+      - name: Upload Linux release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-release-dist
+          path: dist/*
+          retention-days: 1
+          if-no-files-found: error
+
   publish-release:
     name: Tag & Publish GitHub Release
     needs:
@@ -603,6 +663,7 @@ jobs:
       - ios-release-check
       - macos-release
       - windows-release
+      - linux-release
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -631,10 +692,16 @@ jobs:
           name: windows-release-dist
           path: dist
 
+      - name: Download Linux release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-release-dist
+          path: dist
+
       - name: Generate unified SHA256 checksums
         run: |
           set -euo pipefail
-          (cd dist && sha256sum *.aab *.apk *.dmg *.exe > SHA256SUMS.txt)
+          (cd dist && sha256sum *.aab *.apk *.dmg *.exe *.deb > SHA256SUMS.txt)
           cat dist/SHA256SUMS.txt
 
       - name: Update Homebrew Cask metadata
@@ -679,6 +746,7 @@ jobs:
             - **`Sendrift-latest.apk`**: Always links to the latest version Android APK
             - **`Sendrift-v${{ needs.prepare.outputs.version_name }}-macOS-arm64.dmg`**: macOS (Apple Silicon) DMG installer
             - **`Sendrift-v${{ needs.prepare.outputs.version_name }}-Windows-x64.exe`**: Windows (x64) installer
+            - **`Sendrift-v${{ needs.prepare.outputs.version_name }}-Linux-x64.deb`**: Linux (Debian/Ubuntu x64) package
             - **`sendrift-app.rb`**: Homebrew Cask definition for this release
             - **`INSTALL_GUIDE.txt`**: macOS installation & Gatekeeper guide
             - **`SHA256SUMS.txt`**: Cryptographic verification checksums
@@ -702,7 +770,18 @@ jobs:
                xattr -cr /Applications/Sendrift.app
                ```
 
-            Verified Android signed release artifacts, macOS DMG, Windows EXE, and iOS KMP tests + Release build for version `${{ needs.prepare.outputs.version_name }}` (`${{ needs.prepare.outputs.version_code }}`).
+            ### Linux Installation (Debian / Ubuntu x64)
+            **Option 1: One-line CLI Installer (verifies SHA-256 & installs via `apt-get`)**
+            ```bash
+            curl -fsSL https://raw.githubusercontent.com/Udean777/Sendrift/main/scripts/install-linux.sh | bash
+            ```
+
+            **Option 2: Manual DEB**
+            ```bash
+            sudo apt install ./Sendrift-v${{ needs.prepare.outputs.version_name }}-Linux-x64.deb
+            ```
+
+            Verified Android signed release artifacts, macOS DMG, Windows EXE, Linux DEB, and iOS KMP tests + Release build for version `${{ needs.prepare.outputs.version_name }}` (`${{ needs.prepare.outputs.version_code }}`).
           files: dist/*
 
       - name: Sync Homebrew Cask to main
