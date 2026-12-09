@@ -2,6 +2,13 @@ package id.sendrift.com.features.transfer.domain
 
 import kotlinx.coroutines.flow.Flow
 
+const val DEFAULT_APPROVAL_TIMEOUT_MS = 45_000L
+
+class DiscoveryPermissionDeniedException(
+    message: String,
+    cause: Throwable? = null,
+) : IllegalStateException(message, cause)
+
 interface LocalDiscoveryDriver {
     fun discoverPeers(): Flow<List<PeerDevice>>
 
@@ -11,7 +18,7 @@ interface LocalDiscoveryDriver {
 data class ChunkProgress(
     val itemId: String,
     val bytesTransferred: Long,
-    val throughputMbps: Double,
+    val throughputBytesPerSecond: Long,
 )
 
 interface ChunkStreamTransport {
@@ -111,7 +118,7 @@ interface PeerSessionTransport {
     fun sendOfferAndStream(
         session: TransferSession,
         verificationCode: String,
-        approvalTimeoutMs: Long = 45_000L,
+        approvalTimeoutMs: Long = DEFAULT_APPROVAL_TIMEOUT_MS,
         chunkSizeBytes: Int = 65_536,
     ): Flow<OutgoingTransferEvent>
 

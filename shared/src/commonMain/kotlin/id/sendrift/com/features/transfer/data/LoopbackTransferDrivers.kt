@@ -69,7 +69,7 @@ class SimulatedLocalDiscoveryDriver(
 
 class ChunkedLoopbackTransport(
     private val tickDelayMs: Long = 50L,
-    private val simulatedThroughputMbps: Double = 48.0,
+    private val simulatedThroughputBytesPerSecond: Long = 6_000_000L,
     private val bulkStreamingThresholdBytes: Long = 100L * 1024L * 1024L,
     private val bulkProgressEmitIntervalChunks: Int = 16,
 ) : ChunkStreamTransport {
@@ -88,7 +88,8 @@ class ChunkedLoopbackTransport(
             val totalSessionBytes = session.items.sumOf { it.sizeBytes }
             val isBulkStream = totalSessionBytes >= bulkStreamingThresholdBytes
             val emitEveryNChunks = if (isBulkStream) bulkProgressEmitIntervalChunks.coerceAtLeast(1) else 1
-            val effectiveThroughput = if (isBulkStream) simulatedThroughputMbps * 8.0 else simulatedThroughputMbps
+            val effectiveThroughput =
+                if (isBulkStream) simulatedThroughputBytesPerSecond * 8L else simulatedThroughputBytesPerSecond
 
             for (item in session.items) {
                 var transferred = item.bytesTransferred
@@ -115,7 +116,7 @@ class ChunkedLoopbackTransport(
                             ChunkProgress(
                                 itemId = item.id,
                                 bytesTransferred = transferred,
-                                throughputMbps = effectiveThroughput,
+                                throughputBytesPerSecond = effectiveThroughput,
                             ),
                         )
                     }

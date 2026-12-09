@@ -18,7 +18,10 @@ internal object DesktopDirectories {
             when (os) {
                 DeviceOS.MACOS -> home.resolve("Library/Application Support/Sendrift")
                 DeviceOS.WINDOWS -> (environmentPath("LOCALAPPDATA") ?: home.resolve("AppData/Local")).resolve("Sendrift")
-                else -> (environmentPath("XDG_DATA_HOME") ?: home.resolve(".local/share")).resolve("sendrift")
+                DeviceOS.LINUX,
+                DeviceOS.ANDROID,
+                DeviceOS.IOS,
+                -> (environmentPath("XDG_DATA_HOME") ?: home.resolve(".local/share")).resolve("sendrift")
             }
 
     val downloads: Path

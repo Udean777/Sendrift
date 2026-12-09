@@ -127,7 +127,7 @@ class SendriftTransferStoreTest {
                 ): Flow<ChunkProgress> =
                     flow {
                         for (item in session.items) {
-                            emit(ChunkProgress(item.id, item.sizeBytes, 55.0))
+                            emit(ChunkProgress(item.id, item.sizeBytes, 55_000_000L))
                         }
                     }
 
@@ -318,6 +318,28 @@ class SendriftTransferStoreTest {
             assertEquals(SendriftUiEvent.Message("Offline"), store.events.first())
 
             collector.cancel()
+            store.clear()
+        }
+
+    @Test
+    fun `resubscribing uiState after WhileSubscribed timeout retains discovered peers`() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val scope = TestScope(dispatcher)
+            val (store, _, _) = createStore(scope)
+
+            val firstCollector = backgroundScope.launch(dispatcher) { store.uiState.collect {} }
+            store.dispatch(SendriftAction.StartDiscovery)
+            scope.advanceUntilIdle()
+            assertEquals(listOf(peerMac), store.uiState.value.discoveredPeers)
+
+            firstCollector.cancel()
+            testScheduler.advanceTimeBy(6_000L)
+            scope.advanceUntilIdle()
+
+            val secondEmission = store.uiState.first { it.discoveredPeers.isNotEmpty() }
+            assertEquals(listOf(peerMac), secondEmission.discoveredPeers)
+
             store.clear()
         }
 }

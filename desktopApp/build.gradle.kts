@@ -24,13 +24,21 @@ kotlin {
     }
 }
 
+val desktopPackageVersion =
+    providers
+        .environmentVariable("VERSION_NAME")
+        .orNull
+        ?.takeIf { it.isNotBlank() }
+        ?: (findProperty("versionName") as String?)?.takeIf { it.isNotBlank() }
+        ?: "1.0.0"
+
 compose.desktop {
     application {
         mainClass = "id.sendrift.com.desktop.MainKt"
         nativeDistributions {
-            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
+            targetFormats(TargetFormat.Dmg, TargetFormat.Exe, TargetFormat.Deb)
             packageName = "Sendrift"
-            packageVersion = "1.0.0"
+            packageVersion = desktopPackageVersion
             includeAllModules = true
             macOS {
                 bundleID = "id.sendrift.com.desktop"
@@ -47,6 +55,9 @@ compose.desktop {
             }
             windows {
                 menu = true
+                shortcut = true
+                perUserInstall = true
+                upgradeUuid = "8f4d6a2e-7b1c-4e9f-9a3d-2c5b8e1f4a70"
             }
         }
     }

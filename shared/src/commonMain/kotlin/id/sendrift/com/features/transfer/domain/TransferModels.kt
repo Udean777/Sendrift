@@ -201,7 +201,8 @@ sealed interface TransferState {
 
     data class Transferring(
         val session: TransferSession,
-        val throughputMbps: Double,
+        val throughputBytesPerSecond: Long,
+        val canPause: Boolean = true,
     ) : TransferState
 
     data class Paused(

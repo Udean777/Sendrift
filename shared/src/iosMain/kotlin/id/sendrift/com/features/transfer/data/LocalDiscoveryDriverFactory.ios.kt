@@ -1,6 +1,7 @@
 package id.sendrift.com.features.transfer.data
 
 import id.sendrift.com.features.transfer.domain.DeviceOS
+import id.sendrift.com.features.transfer.domain.DiscoveryPermissionDeniedException
 import id.sendrift.com.features.transfer.domain.LocalDeviceIdentity
 import id.sendrift.com.features.transfer.domain.LocalDiscoveryDriver
 import id.sendrift.com.features.transfer.domain.PeerDevice
@@ -244,7 +245,7 @@ class IosNwDiscoveryDriver internal constructor(
                     nw_browser_state_waiting -> {
                         val code = error?.let { nw_error_get_error_code(it) } ?: 0
                         if (code == -65555) {
-                            close(IllegalStateException("Local network permission denied ($code)"))
+                            close(DiscoveryPermissionDeniedException("Local network permission denied ($code)"))
                         }
                     }
 

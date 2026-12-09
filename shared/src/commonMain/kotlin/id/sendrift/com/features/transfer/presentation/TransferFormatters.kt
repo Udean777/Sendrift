@@ -1,8 +1,10 @@
-package id.sendrift.com.ui
+package id.sendrift.com.features.transfer.presentation
 
 import id.sendrift.com.features.transfer.domain.DeviceOS
+import kotlin.math.abs
+import kotlin.math.round
 
-internal fun formatBytes(bytes: Long): String {
+fun formatBytes(bytes: Long): String {
     if (bytes < 1024L) return "$bytes B"
     val kb = bytes / 1024.0
     if (kb < 1024.0) return "${formatOneDecimal(kb)} KB"
@@ -12,14 +14,16 @@ internal fun formatBytes(bytes: Long): String {
     return "${formatOneDecimal(gb)} GB"
 }
 
-internal fun formatOneDecimal(value: Double): String {
-    val tenths = kotlin.math.round(value * 10.0).toLong()
+fun formatThroughput(bytesPerSecond: Long): String = "${formatBytes(bytesPerSecond)}/s"
+
+fun formatOneDecimal(value: Double): String {
+    val tenths = round(value * 10.0).toLong()
     val whole = tenths / 10L
-    val frac = kotlin.math.abs(tenths % 10L)
+    val frac = abs(tenths % 10L)
     return "$whole.$frac"
 }
 
-internal fun DeviceOS.displayLabel(): String =
+fun DeviceOS.displayLabel(): String =
     when (this) {
         DeviceOS.ANDROID -> "Android"
         DeviceOS.IOS -> "iOS"

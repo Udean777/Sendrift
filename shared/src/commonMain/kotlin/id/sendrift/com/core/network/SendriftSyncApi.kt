@@ -1,5 +1,6 @@
 package id.sendrift.com.core.network
 
+import id.sendrift.com.core.util.parseEnumOrDefault
 import id.sendrift.com.features.transfer.data.TransferHistoryRecord
 import id.sendrift.com.features.transfer.data.TransferRecordStatus
 import id.sendrift.com.features.transfer.domain.DeviceOS
@@ -47,19 +48,15 @@ data class TransferHistoryDto(
             sessionId = sessionId,
             peerId = peerId,
             peerName = peerName,
-            peerOs = DeviceOS.entries.firstOrNull { it.name == peerOs } ?: DeviceOS.ANDROID,
+            peerOs = parseEnumOrDefault(peerOs, DeviceOS.ANDROID),
             fileName = fileName,
             mimeType = mimeType,
             sizeBytes = sizeBytes,
-            status =
-                TransferRecordStatus.entries.firstOrNull { it.name == status }
-                    ?: TransferRecordStatus.COMPLETED,
+            status = parseEnumOrDefault(status, TransferRecordStatus.COMPLETED),
             isIncoming = isIncoming,
             durationMs = durationMs,
             createdAt = createdAt,
-            itemKind =
-                TransferItemKind.entries.firstOrNull { it.name == itemKind }
-                    ?: TransferItemKind.FILE,
+            itemKind = parseEnumOrDefault(itemKind, TransferItemKind.FILE),
             textContent = textContent,
         )
 }

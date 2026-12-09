@@ -23,6 +23,28 @@ Sendrift is a cross-platform peer-to-peer local network file transfer and transf
 
 ---
 
+## Installing on macOS
+
+Sendrift for macOS targets Apple Silicon (`arm64`) and macOS 13 (Ventura) or newer.
+
+1. **One-line CLI installer (Recommended — verifies SHA-256 & handles Gatekeeper automatically):**
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/Udean777/Sendrift/main/scripts/install-macos.sh | bash
+   ```
+2. **Homebrew Cask:**
+   ```bash
+   brew tap Udean777/sendrift https://github.com/Udean777/Sendrift.git
+   brew install --cask Udean777/sendrift/sendrift-app
+   ```
+3. **Manual DMG:**
+   - Download `Sendrift-v<version>-macOS-arm64.dmg` from [GitHub Releases](https://github.com/Udean777/Sendrift/releases) and drag `Sendrift.app` into `Applications`.
+   - If macOS displays a Gatekeeper warning, either click **Open Anyway** in **System Settings → Privacy & Security**, or run:
+     ```bash
+     xattr -cr /Applications/Sendrift.app
+     ```
+
+---
+
 ## Setup & Running Locally
 
 ### Prerequisites
@@ -69,8 +91,9 @@ Or pass `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`, `VERS
    ```
 
 ### 4. Release CI/CD Setup (GitHub Actions)
-Releases are triggered manually from the **Actions → Release** workflow (`workflow_dispatch` on `main`) with a `bump_type` choice (`patch`, `minor`, `major`, or `custom`). Initial release version starts at `0.1.0` and is injected dynamically into both Android and iOS builds.
+Releases are triggered manually from the **Actions → Release** workflow (`workflow_dispatch` on `main`) with a `bump_type` choice (`patch`, `minor`, `major`, or `custom`). Initial release version starts at `1.0.0` and is injected dynamically across Android (`.apk`, `.aab`), macOS (`.dmg` arm64), Windows (`.exe` x64), and the iOS Release build verification.
 
 Configure these in **Settings → Secrets and variables → Actions**:
-- **Secrets:** `SIGNING_KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`
+- **Android Secrets (required):** `SIGNING_KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`
+- **macOS Signing Secrets (optional):** `SIGNING_CERT_P12`, `SIGNING_CERT_PASSWORD` (if unset, falls back to ad-hoc signing; users can bypass Gatekeeper after installing to `/Applications` with `xattr -cr /Applications/Sendrift.app`)
 - **Variable (optional):** `PLAY_VERSION_CODE_BASE` (defaults to `0`, added to `github.run_number`)

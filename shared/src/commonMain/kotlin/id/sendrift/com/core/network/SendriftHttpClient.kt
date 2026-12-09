@@ -1,6 +1,7 @@
 package id.sendrift.com.core.network
 
 import io.ktor.client.HttpClient
+import io.ktor.client.call.HttpClientCall
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpSend
 import io.ktor.client.plugins.plugin
@@ -77,8 +78,9 @@ fun createSendriftHttpClient(
 
         var attempt = 0
         var hasRefreshed = false
+        var finalCall: HttpClientCall? = null
 
-        while (true) {
+        while (finalCall == null) {
             val call =
                 try {
                     execute(request)
@@ -109,7 +111,8 @@ fun createSendriftHttpClient(
                     request.applyBearerToken(newToken)
                     continue
                 }
-                return@intercept call
+                finalCall = call
+                continue
             }
 
             if (isRetryableStatus(status) && attempt < retryPolicy.maxRetries) {
@@ -118,11 +121,10 @@ fun createSendriftHttpClient(
                 continue
             }
 
-            return@intercept call
+            finalCall = call
         }
 
-        @Suppress("UNREACHABLE_CODE")
-        error("Unreachable")
+        finalCall
     }
 
     return client

@@ -42,21 +42,23 @@ struct ActiveTransferView: View {
                             badgeFg: SendriftColors.onCobaltContainer,
                             accentColor: SendriftColors.cobaltBlue,
                             isLive: true,
-                            metricText: String(format: "%.1f MB/s", transferring.throughputMbps)
+                            metricText: "\(formatBytes(transferring.throughputBytesPerSecond))/s"
                         ) {
                             HStack(spacing: 10) {
-                                Button {
-                                    onAction(SendriftActionPauseTransfer(sessionId: transferring.session.sessionId))
-                                } label: {
-                                    Label("Pause", systemImage: "pause.fill")
-                                        .font(.subheadline.weight(.semibold))
-                                        .frame(maxWidth: .infinity)
-                                        .frame(height: 44)
-                                        .foregroundStyle(SendriftColors.inkPrimary)
-                                        .background(
-                                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                                .stroke(SendriftColors.border, lineWidth: 1)
-                                        )
+                                if transferring.canPause {
+                                    Button {
+                                        onAction(SendriftActionPauseTransfer(sessionId: transferring.session.sessionId))
+                                    } label: {
+                                        Label("Pause", systemImage: "pause.fill")
+                                            .font(.subheadline.weight(.semibold))
+                                            .frame(maxWidth: .infinity)
+                                            .frame(height: 44)
+                                            .foregroundStyle(SendriftColors.inkPrimary)
+                                            .background(
+                                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                                    .stroke(SendriftColors.border, lineWidth: 1)
+                                            )
+                                    }
                                 }
 
                                 Button {

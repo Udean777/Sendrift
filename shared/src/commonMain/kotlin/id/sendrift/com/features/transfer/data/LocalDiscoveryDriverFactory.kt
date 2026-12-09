@@ -1,5 +1,6 @@
 package id.sendrift.com.features.transfer.data
 
+import id.sendrift.com.core.util.parseEnumOrDefault
 import id.sendrift.com.features.transfer.domain.DeviceOS
 import id.sendrift.com.features.transfer.domain.LocalDiscoveryDriver
 import id.sendrift.com.features.transfer.domain.PeerDevice
@@ -24,8 +25,7 @@ internal fun parseDiscoveredPeer(
     fallbackOs: DeviceOS = DeviceOS.ANDROID,
 ): PeerDevice {
     val id = txtAttributes["id"]?.takeIf { it.isNotBlank() } ?: serviceName
-    val osRaw = txtAttributes["os"]?.trim()?.uppercase()
-    val os = DeviceOS.entries.firstOrNull { it.name == osRaw } ?: fallbackOs
+    val os = parseEnumOrDefault(txtAttributes["os"], fallbackOs)
     val trusted = txtAttributes["trusted"]?.trim()?.lowercase() in setOf("true", "1", "yes")
     val displayName = txtAttributes["name"]?.takeIf { it.isNotBlank() } ?: serviceName
     val txtPort = txtAttributes["port"]?.trim()?.toIntOrNull()?.takeIf { it > 0 }

@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -43,18 +44,13 @@ class SendriftTransferStore(
     private val searchQuery = MutableStateFlow("")
     private val statusFilter = MutableStateFlow<TransferRecordStatus?>(null)
     private val syncState = MutableStateFlow<SyncUiState>(SyncUiState.Idle)
-    private val cachedPeers = MutableStateFlow<List<PeerDevice>>(emptyList())
 
-    private val _events = Channel<SendriftUiEvent>(Channel.BUFFERED)
-    val events: Flow<SendriftUiEvent> = _events.receiveAsFlow()
-
-    init {
-        storeScope.launch {
-            stateMachine.messages.collect { text ->
-                _events.trySend(SendriftUiEvent.Message(text))
-            }
-        }
-    }
+    private val syncEvents = Channel<SendriftUiEvent>(Channel.BUFFERED)
+    val events: Flow<SendriftUiEvent> =
+        merge(
+            stateMachine.messages.map(SendriftUiEvent::Message),
+            syncEvents.receiveAsFlow(),
+        )
 
     private val historyFlow: Flow<List<TransferHistoryRecord>> =
         combine(searchQuery, statusFilter) { query, status -> query.trim() to status }
@@ -101,17 +97,19 @@ class SendriftTransferStore(
         combine(
             stateMachine.state,
             stateMachine.discoveryStatus,
+            stateMachine.cachedPeers,
             stateMachine.isManuallyPaused,
-        ) { state, discovery, paused ->
-            if (discovery is DiscoveryStatus.Scanning) {
-                cachedPeers.value = discovery.peers
-            } else if (state is TransferState.Discovering) {
-                cachedPeers.value = state.peers
-            }
+        ) { state, discovery, cachedPeers, paused ->
+            val resolvedPeers =
+                when {
+                    discovery is DiscoveryStatus.Scanning -> discovery.peers
+                    state is TransferState.Discovering -> state.peers
+                    else -> cachedPeers
+                }
             DiscoverySnapshot(
                 transferState = state,
                 discoveryStatus = discovery,
-                peers = cachedPeers.value,
+                peers = resolvedPeers,
                 isPaused = paused,
             )
         }
@@ -144,62 +142,23 @@ class SendriftTransferStore(
         )
 
     fun dispatch(action: SendriftAction) {
+        val intent = action.toTransferIntentOrNull()
+        if (intent != null) {
+            stateMachine.dispatch(intent)
+            return
+        }
         when (action) {
-            SendriftAction.OnForeground -> stateMachine.dispatch(TransferIntent.SetForeground(true))
-            SendriftAction.OnBackground -> stateMachine.dispatch(TransferIntent.SetForeground(false))
-            SendriftAction.StartDiscovery -> stateMachine.dispatch(TransferIntent.StartDiscovery)
-            SendriftAction.StopDiscovery -> stateMachine.dispatch(TransferIntent.StopDiscovery)
-            SendriftAction.RefreshDiscovery -> stateMachine.dispatch(TransferIntent.RefreshDiscovery)
-
-            is SendriftAction.PrepareSendFiles ->
-                stateMachine.dispatch(TransferIntent.PrepareOutgoingTransfer(action.peer, action.items))
-
-            is SendriftAction.ConfirmSend ->
-                stateMachine.dispatch(TransferIntent.ConfirmOutgoingTransfer(action.sessionId))
-
-            is SendriftAction.CancelSendConfirmation ->
-                stateMachine.dispatch(TransferIntent.CancelOutgoingConfirmation(action.sessionId))
-
-            is SendriftAction.SendFiles ->
-                stateMachine.dispatch(TransferIntent.SelectPeerAndSend(action.peer, action.items))
-
-            is SendriftAction.ReceiveIncomingRequest ->
-                stateMachine.dispatch(
-                    TransferIntent.ReceiveIncomingRequest(
-                        session = action.session,
-                        verificationCode = action.verificationCode,
-                        expiresAtMs = action.expiresAtMs,
-                    ),
-                )
-
-            is SendriftAction.AcceptTransfer ->
-                stateMachine.dispatch(TransferIntent.AcceptTransfer(action.sessionId))
-
-            is SendriftAction.DeclineTransfer ->
-                stateMachine.dispatch(TransferIntent.DeclineTransfer(action.sessionId))
-
-            is SendriftAction.PauseTransfer ->
-                stateMachine.dispatch(TransferIntent.PauseTransfer(action.sessionId))
-
-            is SendriftAction.ResumeTransfer ->
-                stateMachine.dispatch(TransferIntent.ResumeTransfer(action.sessionId))
-
-            is SendriftAction.CancelTransfer ->
-                stateMachine.dispatch(TransferIntent.CancelTransfer(action.sessionId))
-
-            SendriftAction.DismissCompletedOrError ->
-                stateMachine.dispatch(TransferIntent.ResetToIdle)
-
             is SendriftAction.UpdateSearchQuery -> searchQuery.value = action.query
             is SendriftAction.SelectStatusFilter -> statusFilter.value = action.status
             is SendriftAction.DeleteHistoryRecord -> deleteRecord(action.recordId)
             SendriftAction.SyncNow -> triggerSync()
+            else -> Unit
         }
     }
 
     fun clear() {
         storeScope.cancel()
-        _events.close()
+        syncEvents.close()
     }
 
     private fun deleteRecord(recordId: String) {
@@ -231,9 +190,40 @@ class SendriftTransferStore(
                             message = message,
                             pendingCount = result.pendingCount,
                         )
-                    _events.trySend(SendriftUiEvent.Message(message))
+                    syncEvents.trySend(SendriftUiEvent.Message(message))
                 }
             }
         }
     }
 }
+
+private fun SendriftAction.toTransferIntentOrNull(): TransferIntent? =
+    when (this) {
+        SendriftAction.OnForeground -> TransferIntent.SetForeground(true)
+        SendriftAction.OnBackground -> TransferIntent.SetForeground(false)
+        SendriftAction.StartDiscovery -> TransferIntent.StartDiscovery
+        SendriftAction.StopDiscovery -> TransferIntent.StopDiscovery
+        SendriftAction.RefreshDiscovery -> TransferIntent.RefreshDiscovery
+        is SendriftAction.PrepareSendFiles -> TransferIntent.PrepareOutgoingTransfer(peer, items)
+        is SendriftAction.ConfirmSend -> TransferIntent.ConfirmOutgoingTransfer(sessionId)
+        is SendriftAction.CancelSendConfirmation -> TransferIntent.CancelOutgoingConfirmation(sessionId)
+        is SendriftAction.SendFiles -> TransferIntent.SelectPeerAndSend(peer, items)
+        is SendriftAction.ReceiveIncomingRequest ->
+            TransferIntent.ReceiveIncomingRequest(
+                session = session,
+                verificationCode = verificationCode,
+                expiresAtMs = expiresAtMs,
+            )
+
+        is SendriftAction.AcceptTransfer -> TransferIntent.AcceptTransfer(sessionId)
+        is SendriftAction.DeclineTransfer -> TransferIntent.DeclineTransfer(sessionId)
+        is SendriftAction.PauseTransfer -> TransferIntent.PauseTransfer(sessionId)
+        is SendriftAction.ResumeTransfer -> TransferIntent.ResumeTransfer(sessionId)
+        is SendriftAction.CancelTransfer -> TransferIntent.CancelTransfer(sessionId)
+        SendriftAction.DismissCompletedOrError -> TransferIntent.ResetToIdle
+        is SendriftAction.UpdateSearchQuery,
+        is SendriftAction.SelectStatusFilter,
+        is SendriftAction.DeleteHistoryRecord,
+        SendriftAction.SyncNow,
+        -> null
+    }

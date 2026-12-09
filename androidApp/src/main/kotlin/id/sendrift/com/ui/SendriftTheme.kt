@@ -10,6 +10,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -209,20 +210,24 @@ private val SendriftTypography =
             ),
     )
 
+private val SendriftMonoDigitStyle =
+    SendriftTypography.bodySmall.copy(
+        fontFamily = FontFamily.Monospace,
+        fontFeatureSettings = "tnum",
+    )
+
 val LocalSendriftPalette = staticCompositionLocalOf { LightExtendedPalette }
 
 object SendriftThemeExtras {
     val palette: SendriftPalette
         @Composable
+        @ReadOnlyComposable
         get() = LocalSendriftPalette.current
 
     val monoDigitStyle: TextStyle
         @Composable
-        get() =
-            MaterialTheme.typography.bodySmall.copy(
-                fontFamily = FontFamily.Monospace,
-                fontFeatureSettings = "tnum",
-            )
+        @ReadOnlyComposable
+        get() = SendriftMonoDigitStyle
 }
 
 @Composable
