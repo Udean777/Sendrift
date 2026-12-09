@@ -23,7 +23,11 @@ const requiredStaticAssets = [
   '_headers',
   'manifest.webmanifest',
   'favicon.svg',
-  'og-image.svg',
+  'apple-touch-icon.png',
+  'icon-192.png',
+  'icon-512.png',
+  'og-image.jpg',
+  'screenshot-mobile.jpg',
 ];
 
 for (const asset of requiredStaticAssets) {
@@ -43,6 +47,8 @@ for (const page of staticSeoPages) {
   assert(h1Count === 1, `${page} must have exactly 1 <h1>, found ${h1Count}`);
   assert(/<link rel="canonical" href="https?:\/\/[^"]+">/.test(html), `${page} missing canonical link`);
   assert(html.includes('property="og:title"'), `${page} missing og:title`);
+  assert(html.includes('property="og:image"') && html.includes('/og-image.jpg'), `${page} missing og:image pointing to /og-image.jpg`);
+  assert(html.includes('property="og:image:width" content="1200"'), `${page} missing og:image:width`);
   assert(html.includes('name="twitter:card"'), `${page} missing twitter:card`);
   assert(html.includes('type="application/ld+json"'), `${page} missing JSON-LD structured data`);
   assert(!/_astro\/client\.[^"]+\.js/.test(html), `${page} unexpectedly loads React client bundle`);

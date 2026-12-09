@@ -89,6 +89,37 @@ const iconMap = {
 
 export type IconName = keyof typeof iconMap;
 
+export function SendriftLogo({
+  size = 28,
+  variant = 'color',
+}: {
+  size?: number;
+  variant?: 'color' | 'mono';
+}) {
+  if (variant === 'mono') {
+    return (
+      <svg className="sr-icon" width={size} height={size} viewBox="0 0 100 100" fill="none" aria-hidden="true">
+        <path
+          fillRule="evenodd"
+          clipRule="evenodd"
+          d="M34 16H66A16 16 0 0 1 82 32A16 16 0 0 1 66 48H34A16 16 0 0 1 18 32A16 16 0 0 1 34 16ZM34 52H66A16 16 0 0 1 82 68A16 16 0 0 1 66 84H34A16 16 0 0 1 18 68A16 16 0 0 1 34 52ZM27 42H73V58H27V42ZM28 50C28 39.5 35.5 34 46 34H60V28.5L72 38.5L60 48.5V42.5H45.5C40 42.5 36.5 45.5 35 50H28ZM72 50C72 60.5 64.5 66 54 66H40V71.5L28 61.5L40 51.5V57.5H54.5C60 57.5 63.5 54.5 65 50H72Z"
+          fill="currentColor"
+        />
+      </svg>
+    );
+  }
+  return (
+    <svg className="sr-icon" width={size} height={size} viewBox="0 0 100 100" fill="none" aria-hidden="true">
+      <rect width="100" height="100" rx="24" fill="#1A201E" />
+      <rect x="18" y="16" width="64" height="32" rx="16" fill="#BD4120" />
+      <rect x="18" y="52" width="64" height="32" rx="16" fill="#236246" />
+      <rect x="27" y="42" width="46" height="16" fill="#183D2E" />
+      <path d="M28 50C28 39.5 35.5 34 46 34H60V28.5L72 38.5L60 48.5V42.5H45.5C40 42.5 36.5 45.5 35 50H28Z" fill="#FEFBF5" />
+      <path d="M72 50C72 60.5 64.5 66 54 66H40V71.5L28 61.5L40 51.5V57.5H54.5C60 57.5 63.5 54.5 65 50H72Z" fill="#FEFBF5" />
+    </svg>
+  );
+}
+
 export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
   const entry = iconMap[name];
   const Component = entry.component;

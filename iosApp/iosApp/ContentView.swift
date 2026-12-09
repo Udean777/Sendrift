@@ -282,14 +282,17 @@ struct ContentView: View {
 
     private var compactHeader: some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(localDeviceName) · Local Wi-Fi")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(SendriftColors.inkSecondary)
-                    .lineLimit(1)
-                Text("Sendrift")
-                    .font(.title2.weight(.bold))
-                    .foregroundStyle(SendriftColors.inkPrimary)
+            HStack(spacing: 10) {
+                SendriftLogoMark(size: 32)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(localDeviceName) · Local Wi-Fi")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(SendriftColors.inkSecondary)
+                        .lineLimit(1)
+                    Text("Sendrift")
+                        .font(.title2.weight(.bold))
+                        .foregroundStyle(SendriftColors.inkPrimary)
+                }
             }
 
             Spacer(minLength: 8)
@@ -473,6 +476,7 @@ struct ContentView: View {
                             ) {
                                 sidebarOpen = true
                             }
+                            SendriftLogoMark(size: 26)
                             Text("Sendrift")
                                 .font(.title3.weight(.bold))
                                 .foregroundStyle(SendriftColors.inkPrimary)
@@ -618,9 +622,12 @@ struct ContentView: View {
                             .font(.caption.weight(.medium))
                             .foregroundStyle(SendriftColors.inkSecondary)
                             .lineLimit(1)
-                        Text("Sendrift")
-                            .font(viewport == .expanded ? .title.weight(.bold) : .title3.weight(.bold))
-                            .foregroundStyle(SendriftColors.inkPrimary)
+                        HStack(spacing: 8) {
+                            SendriftLogoMark(size: viewport == .expanded ? 28 : 24)
+                            Text("Sendrift")
+                                .font(viewport == .expanded ? .title.weight(.bold) : .title3.weight(.bold))
+                                .foregroundStyle(SendriftColors.inkPrimary)
+                        }
                     }
                     Spacer(minLength: 4)
                     CircleIconButtonView(

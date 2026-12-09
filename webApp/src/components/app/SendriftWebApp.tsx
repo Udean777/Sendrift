@@ -18,7 +18,7 @@ import { ApprovalModal } from './ApprovalModal';
 import { DevicesPanel } from './DevicesPanel';
 import { HistoryPanel } from './HistoryPanel';
 import { TransferPanel, TransferStrip } from './TransferPanel';
-import { Icon, WorkspaceDialog } from './WorkspaceUI';
+import { Icon, SendriftLogo, WorkspaceDialog } from './WorkspaceUI';
 
 type AppTab = 'devices' | 'transfer' | 'history';
 
@@ -287,7 +287,10 @@ export function SendriftWebApp({ signalingUrl }: SendriftWebAppProps) {
               >
                 {deviceName}
               </button>
-              <span className="sr-sidebar-brand" aria-hidden="true">Sendrift</span>
+              <span className="sr-inline">
+                <SendriftLogo size={26} />
+                <span className="sr-sidebar-brand" aria-hidden="true">Sendrift</span>
+              </span>
             </div>
             <button
               type="button"
@@ -368,7 +371,10 @@ export function SendriftWebApp({ signalingUrl }: SendriftWebAppProps) {
                 >
                   <Icon name="dock_to_left" size={18} />
                 </button>
-                <span className="sr-topbar-brand" aria-hidden="true">Sendrift</span>
+                <span className="sr-inline">
+                  <SendriftLogo size={26} />
+                  <span className="sr-topbar-brand" aria-hidden="true">Sendrift</span>
+                </span>
               </>
             )}
           </div>
@@ -402,7 +408,10 @@ export function SendriftWebApp({ signalingUrl }: SendriftWebAppProps) {
               title={`${deviceName} · ${networkLabel}`}>
               {deviceName} · {networkLabel}
             </button>
-            <span className="sr-brand" aria-hidden="true">Sendrift</span>
+            <span className="sr-inline">
+              <SendriftLogo size={26} />
+              <span className="sr-brand" aria-hidden="true">Sendrift</span>
+            </span>
           </div>
           <div className="sr-inline">
             {tab === 'history' ? (

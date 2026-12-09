@@ -295,19 +295,26 @@ private fun CompactMobileShell(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "$deviceName · Local Wi-Fi",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = "Sendrift",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                SendriftLogoMark(size = 32.dp)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "$deviceName · Local Wi-Fi",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "Sendrift",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
             }
 
             Row(
@@ -527,16 +534,22 @@ private fun WideResponsiveShell(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                Text(
-                                    text = "Sendrift",
-                                    style =
-                                        if (viewport == AndroidViewport.EXPANDED) {
-                                            MaterialTheme.typography.headlineLarge
-                                        } else {
-                                            MaterialTheme.typography.titleLarge
-                                        },
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    SendriftLogoMark(size = if (viewport == AndroidViewport.EXPANDED) 28.dp else 24.dp)
+                                    Text(
+                                        text = "Sendrift",
+                                        style =
+                                            if (viewport == AndroidViewport.EXPANDED) {
+                                                MaterialTheme.typography.headlineLarge
+                                            } else {
+                                                MaterialTheme.typography.titleLarge
+                                            },
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
                             }
                             CircleIconButton(
                                 icon = SendriftIcons.Sidebar,
@@ -701,6 +714,7 @@ private fun WideResponsiveShell(
                             size = 38.dp,
                             onClick = { onToggleSidebar(true) },
                         )
+                        SendriftLogoMark(size = 26.dp)
                         Text(
                             text = "Sendrift",
                             style = MaterialTheme.typography.titleLarge,

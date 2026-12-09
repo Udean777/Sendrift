@@ -1,6 +1,7 @@
 package id.sendrift.com.desktop.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -25,7 +27,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -283,6 +289,73 @@ internal fun DesktopTheme(
             typography = SendriftTypography,
             content = content,
         )
+    }
+}
+
+@Composable
+internal fun SendriftLogoMark(
+    modifier: Modifier = Modifier,
+    size: Dp = 28.dp,
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val sx = w / 100f
+        val sy = h / 100f
+
+        drawRoundRect(
+            color = Color(0xFF1A201E),
+            topLeft = Offset.Zero,
+            size = Size(w, h),
+            cornerRadius = CornerRadius(24f * sx, 24f * sy),
+        )
+        drawRoundRect(
+            color = Color(0xFFBD4120),
+            topLeft = Offset(18f * sx, 16f * sy),
+            size = Size(64f * sx, 32f * sy),
+            cornerRadius = CornerRadius(16f * sx, 16f * sy),
+        )
+        drawRoundRect(
+            color = Color(0xFF236246),
+            topLeft = Offset(18f * sx, 52f * sy),
+            size = Size(64f * sx, 32f * sy),
+            cornerRadius = CornerRadius(16f * sx, 16f * sy),
+        )
+        drawRect(
+            color = Color(0xFF183D2E),
+            topLeft = Offset(27f * sx, 42f * sy),
+            size = Size(46f * sx, 16f * sy),
+        )
+
+        val ivory = Color(0xFFFEFBF5)
+        val topArrow =
+            Path().apply {
+                moveTo(28f * sx, 50f * sy)
+                cubicTo(28f * sx, 39.5f * sy, 35.5f * sx, 34f * sy, 46f * sx, 34f * sy)
+                lineTo(60f * sx, 34f * sy)
+                lineTo(60f * sx, 28.5f * sy)
+                lineTo(72f * sx, 38.5f * sy)
+                lineTo(60f * sx, 48.5f * sy)
+                lineTo(60f * sx, 42.5f * sy)
+                lineTo(45.5f * sx, 42.5f * sy)
+                cubicTo(40f * sx, 42.5f * sy, 36.5f * sx, 45.5f * sy, 35f * sx, 50f * sy)
+                close()
+            }
+        val bottomArrow =
+            Path().apply {
+                moveTo(72f * sx, 50f * sy)
+                cubicTo(72f * sx, 60.5f * sy, 64.5f * sx, 66f * sy, 54f * sx, 66f * sy)
+                lineTo(40f * sx, 66f * sy)
+                lineTo(40f * sx, 71.5f * sy)
+                lineTo(28f * sx, 61.5f * sy)
+                lineTo(40f * sx, 51.5f * sy)
+                lineTo(40f * sx, 57.5f * sy)
+                lineTo(54.5f * sx, 57.5f * sy)
+                cubicTo(60f * sx, 57.5f * sy, 63.5f * sx, 54.5f * sy, 65f * sx, 50f * sy)
+                close()
+            }
+        drawPath(topArrow, color = ivory)
+        drawPath(bottomArrow, color = ivory)
     }
 }
 

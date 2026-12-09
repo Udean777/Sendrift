@@ -177,6 +177,87 @@ struct TransferProgressBarView: View {
     }
 }
 
+struct SendriftLogoMark: View {
+    var size: CGFloat = 28
+
+    var body: some View {
+        Canvas { context, canvasSize in
+            let sx = canvasSize.width / 100.0
+            let sy = canvasSize.height / 100.0
+
+            let bgRect = CGRect(x: 0, y: 0, width: canvasSize.width, height: canvasSize.height)
+            context.fill(
+                Path(roundedRect: bgRect, cornerSize: CGSize(width: 24 * sx, height: 24 * sy)),
+                with: .color(Color(red: 26/255, green: 32/255, blue: 30/255))
+            )
+
+            let topRect = CGRect(x: 18 * sx, y: 16 * sy, width: 64 * sx, height: 32 * sy)
+            context.fill(
+                Path(roundedRect: topRect, cornerSize: CGSize(width: 16 * sx, height: 16 * sy)),
+                with: .color(Color(red: 189/255, green: 65/255, blue: 32/255))
+            )
+
+            let bottomRect = CGRect(x: 18 * sx, y: 52 * sy, width: 64 * sx, height: 32 * sy)
+            context.fill(
+                Path(roundedRect: bottomRect, cornerSize: CGSize(width: 16 * sx, height: 16 * sy)),
+                with: .color(Color(red: 35/255, green: 98/255, blue: 70/255))
+            )
+
+            let bridgeRect = CGRect(x: 27 * sx, y: 42 * sy, width: 46 * sx, height: 16 * sy)
+            context.fill(
+                Path(bridgeRect),
+                with: .color(Color(red: 24/255, green: 61/255, blue: 46/255))
+            )
+
+            var topArrow = Path()
+            topArrow.move(to: CGPoint(x: 28 * sx, y: 50 * sy))
+            topArrow.addCurve(
+                to: CGPoint(x: 46 * sx, y: 34 * sy),
+                control1: CGPoint(x: 28 * sx, y: 39.5 * sy),
+                control2: CGPoint(x: 35.5 * sx, y: 34 * sy)
+            )
+            topArrow.addLine(to: CGPoint(x: 60 * sx, y: 34 * sy))
+            topArrow.addLine(to: CGPoint(x: 60 * sx, y: 28.5 * sy))
+            topArrow.addLine(to: CGPoint(x: 72 * sx, y: 38.5 * sy))
+            topArrow.addLine(to: CGPoint(x: 60 * sx, y: 48.5 * sy))
+            topArrow.addLine(to: CGPoint(x: 60 * sx, y: 42.5 * sy))
+            topArrow.addLine(to: CGPoint(x: 45.5 * sx, y: 42.5 * sy))
+            topArrow.addCurve(
+                to: CGPoint(x: 35 * sx, y: 50 * sy),
+                control1: CGPoint(x: 40 * sx, y: 42.5 * sy),
+                control2: CGPoint(x: 36.5 * sx, y: 45.5 * sy)
+            )
+            topArrow.closeSubpath()
+
+            var bottomArrow = Path()
+            bottomArrow.move(to: CGPoint(x: 72 * sx, y: 50 * sy))
+            bottomArrow.addCurve(
+                to: CGPoint(x: 54 * sx, y: 66 * sy),
+                control1: CGPoint(x: 72 * sx, y: 60.5 * sy),
+                control2: CGPoint(x: 64.5 * sx, y: 66 * sy)
+            )
+            bottomArrow.addLine(to: CGPoint(x: 40 * sx, y: 66 * sy))
+            bottomArrow.addLine(to: CGPoint(x: 40 * sx, y: 71.5 * sy))
+            bottomArrow.addLine(to: CGPoint(x: 28 * sx, y: 61.5 * sy))
+            bottomArrow.addLine(to: CGPoint(x: 40 * sx, y: 51.5 * sy))
+            bottomArrow.addLine(to: CGPoint(x: 40 * sx, y: 57.5 * sy))
+            bottomArrow.addLine(to: CGPoint(x: 54.5 * sx, y: 57.5 * sy))
+            bottomArrow.addCurve(
+                to: CGPoint(x: 65 * sx, y: 50 * sy),
+                control1: CGPoint(x: 60 * sx, y: 57.5 * sy),
+                control2: CGPoint(x: 63.5 * sx, y: 54.5 * sy)
+            )
+            bottomArrow.closeSubpath()
+
+            let ivory = Color(red: 254/255, green: 251/255, blue: 245/255)
+            context.fill(topArrow, with: .color(ivory))
+            context.fill(bottomArrow, with: .color(ivory))
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
 struct SegmentedVerificationCodeView: View {
     let code: String
     var expiresAtMs: Int64 = 0

@@ -15,6 +15,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -28,6 +30,7 @@ import java.awt.Dimension
 import java.awt.FileDialog
 import java.io.FilenameFilter
 import java.net.InetAddress
+import javax.imageio.ImageIO
 
 private val MEDIA_EXTENSIONS =
     setOf("jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp", "mp4", "mov", "mkv", "avi", "webm")
@@ -49,9 +52,20 @@ fun main() {
         var closing by remember { mutableStateOf(false) }
         val systemDark = isSystemInDarkTheme()
         var darkTheme by remember { mutableStateOf(systemDark) }
+        val windowIcon =
+            remember {
+                runCatching {
+                    Thread
+                        .currentThread()
+                        .contextClassLoader
+                        ?.getResourceAsStream("icons/window-icon.png")
+                        ?.use { stream -> BitmapPainter(ImageIO.read(stream).toComposeImageBitmap()) }
+                }.getOrNull()
+            }
 
         Window(
             title = "Sendrift",
+            icon = windowIcon,
             state = rememberWindowState(width = 1120.dp, height = 740.dp),
             onCloseRequest = {
                 if (!closing) {

@@ -1,6 +1,8 @@
 # Sendrift KMP
 
-Sendrift is a cross-platform peer-to-peer file transfer and transfer-history app for **Android**, **iOS**, **macOS**, **Windows**, **Linux**, and **Web**, built with Kotlin Multiplatform plus an Astro/WebRTC browser client.
+![Sendrift — Peer-to-Peer File Transfer Without Cloud](docs/assets/sendrift-og-banner.jpg)
+
+Sendrift is a cross-platform peer-to-peer file transfer and local transfer-history app for **Android**, **iOS**, **macOS**, **Windows**, **Linux**, and **Web**, built with Kotlin Multiplatform plus an Astro/WebRTC browser client.
 
 > Looking for installation instructions for any platform? See [docs/INSTALL.md](docs/INSTALL.md).
 > Looking for architecture diagrams, protocol sequences, module layout, or tech stack details? See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

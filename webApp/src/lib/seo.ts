@@ -32,6 +32,7 @@ export function resolveCanonicalUrl(pathname: string, siteBase: string | URL = D
 
 export function buildSoftwareApplicationJsonLd(siteBase: string | URL = DEFAULT_SITE_URL): Record<string, unknown> {
   const canonicalHome = resolveCanonicalUrl('/', siteBase);
+  const ogImageUrl = resolveCanonicalUrl('/og-image.jpg', siteBase);
   return {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
@@ -40,6 +41,8 @@ export function buildSoftwareApplicationJsonLd(siteBase: string | URL = DEFAULT_
     operatingSystem: 'Web, Android, iOS, macOS, Windows, Linux',
     url: canonicalHome,
     downloadUrl: resolveCanonicalUrl('/download', siteBase),
+    image: ogImageUrl,
+    screenshot: ogImageUrl,
     description: DEFAULT_DESCRIPTION,
     offers: {
       '@type': 'Offer',

@@ -462,19 +462,26 @@ private fun CompactWorkspaceShell(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "$localDeviceName · Local Wi-Fi",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "Sendrift",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    SendriftLogoMark(size = 32.dp)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "$localDeviceName · Local Wi-Fi",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "Sendrift",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                    }
                 }
 
                 Row(
@@ -825,16 +832,22 @@ private fun WorkspaceSidebar(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Text(
-                            text = "Sendrift",
-                            style =
-                                if (viewport == DesktopViewport.EXPANDED) {
-                                    MaterialTheme.typography.headlineLarge
-                                } else {
-                                    MaterialTheme.typography.titleLarge
-                                },
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            SendriftLogoMark(size = if (viewport == DesktopViewport.EXPANDED) 28.dp else 24.dp)
+                            Text(
+                                text = "Sendrift",
+                                style =
+                                    if (viewport == DesktopViewport.EXPANDED) {
+                                        MaterialTheme.typography.headlineLarge
+                                    } else {
+                                        MaterialTheme.typography.titleLarge
+                                    },
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
                     CircleIconButton(
                         icon = DesktopIcons.Sidebar,
@@ -999,6 +1012,7 @@ private fun WorkspaceTopBar(
                     contentDescription = "Show sidebar",
                     onClick = onShowSidebar,
                 )
+                SendriftLogoMark(size = 26.dp)
                 Text(
                     text = "Sendrift",
                     style = MaterialTheme.typography.titleLarge,

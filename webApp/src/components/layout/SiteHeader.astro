@@ -23,13 +23,14 @@ const mobileLinks: Array<{ href: string; label: string; key: NonNullable<Props['
       href="/"
       class="inline-flex items-center gap-2.5 rounded-lg px-1 py-0.5 text-lg font-bold tracking-tight text-[var(--sr-ink)] no-underline"
     >
-      <span
-        class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--sr-primary)] text-[var(--sr-on-primary)]"
-        aria-hidden="true"
-      >
-        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M7 17L17 7" />
-          <path d="M7 7h10v10" />
+      <span class="inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg" aria-hidden="true">
+        <svg class="h-8 w-8" viewBox="0 0 100 100" fill="none">
+          <rect width="100" height="100" rx="24" fill="#1A201E" />
+          <rect x="18" y="16" width="64" height="32" rx="16" fill="#BD4120" />
+          <rect x="18" y="52" width="64" height="32" rx="16" fill="#236246" />
+          <rect x="27" y="42" width="46" height="16" fill="#183D2E" />
+          <path d="M28 50C28 39.5 35.5 34 46 34H60V28.5L72 38.5L60 48.5V42.5H45.5C40 42.5 36.5 45.5 35 50H28Z" fill="#FEFBF5" />
+          <path d="M72 50C72 60.5 64.5 66 54 66H40V71.5L28 61.5L40 51.5V57.5H54.5C60 57.5 63.5 54.5 65 50H72Z" fill="#FEFBF5" />
         </svg>
       </span>
       <span>Sendrift</span>
