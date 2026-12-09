@@ -1,18 +1,13 @@
 package id.sendrift.com.features.transfer.presentation
 
 import id.sendrift.com.core.sync.OfflineSyncEngine
-import id.sendrift.com.features.transfer.data.SENDRIFT_DEFAULT_PORT
-import id.sendrift.com.features.transfer.data.TransferHistoryRecord
 import id.sendrift.com.features.transfer.data.TransferHistoryRepository
 import id.sendrift.com.features.transfer.data.TransferRecordStatus
 import id.sendrift.com.features.transfer.data.generateVerificationCode
 import id.sendrift.com.features.transfer.domain.ChunkStreamTransport
 import id.sendrift.com.features.transfer.domain.DiscoveryStatus
-import id.sendrift.com.features.transfer.domain.IncomingServerEvent
 import id.sendrift.com.features.transfer.domain.LocalDiscoveryDriver
-import id.sendrift.com.features.transfer.domain.OutgoingTransferEvent
 import id.sendrift.com.features.transfer.domain.PeerDevice
-import id.sendrift.com.features.transfer.domain.PeerOfferOutcome
 import id.sendrift.com.features.transfer.domain.PeerSessionTransport
 import id.sendrift.com.features.transfer.domain.TransferIntent
 import id.sendrift.com.features.transfer.domain.TransferItem
@@ -21,90 +16,122 @@ import id.sendrift.com.features.transfer.domain.TransferState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import id.sendrift.com.features.transfer.domain.DEFAULT_APPROVAL_TIMEOUT_MS as DOMAIN_APPROVAL_TIMEOUT_MS
 
 class TransferStateMachine(
-    private val discoveryDriver: LocalDiscoveryDriver,
+    discoveryDriver: LocalDiscoveryDriver,
     private val transport: ChunkStreamTransport,
     private val scope: CoroutineScope,
-    private val historyRepository: TransferHistoryRepository? = null,
+    historyRepository: TransferHistoryRepository? = null,
     private val clockMs: () -> Long = { 0L },
-    private val syncEngine: OfflineSyncEngine? = null,
-    private val peerSessionTransport: PeerSessionTransport? = null,
+    syncEngine: OfflineSyncEngine? = null,
+    peerSessionTransport: PeerSessionTransport? = null,
     private val approvalTimeoutMs: Long = DEFAULT_APPROVAL_TIMEOUT_MS,
 ) {
     private val _state = MutableStateFlow<TransferState>(TransferState.Idle)
     val state: StateFlow<TransferState> = _state.asStateFlow()
 
-    private val _discoveryStatus = MutableStateFlow<DiscoveryStatus>(DiscoveryStatus.Idle)
-    val discoveryStatus: StateFlow<DiscoveryStatus> = _discoveryStatus.asStateFlow()
-
-    private val _isManuallyPaused = MutableStateFlow(false)
-    val isManuallyPaused: StateFlow<Boolean> = _isManuallyPaused.asStateFlow()
-
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages: Flow<String> = _messages.receiveAsFlow()
 
-    private var discoveryJob: Job? = null
-    private var incomingEventsJob: Job? = null
+    private val stateMutex = Mutex()
+    private val historyRecorder = TransferHistoryRecorder(historyRepository, syncEngine, clockMs)
+
+    private val discoveryCoordinator =
+        DiscoveryCoordinator(
+            discoveryDriver = discoveryDriver,
+            scope = scope,
+            stateMutex = stateMutex,
+            onDiscoveryStarted = { if (_state.value is TransferState.Idle) _state.value = TransferState.Discovering(it) },
+            onPeersUpdated = {
+                if (_state.value is TransferState.Discovering || _state.value is TransferState.Idle) {
+                    _state.value = TransferState.Discovering(it)
+                }
+            },
+            onDiscoveryStopped = { if (_state.value is TransferState.Discovering) _state.value = TransferState.Idle },
+            onDiscoveryError = { if (_state.value is TransferState.Discovering) _state.value = TransferState.Error(it, true) },
+        )
+
+    private val sessionHost =
+        object : TransferSessionHost {
+            override val stateMutex: Mutex get() = this@TransferStateMachine.stateMutex
+            override val currentState: TransferState get() = _state.value
+            override val activeSession: TransferSession? get() = this@TransferStateMachine.activeSession
+            override var sessionStartMs: Long?
+                get() = this@TransferStateMachine.sessionStartMs
+                set(value) {
+                    this@TransferStateMachine.sessionStartMs = value
+                }
+
+            override fun setState(newState: TransferState) {
+                _state.value = newState
+            }
+
+            override fun updateActiveSession(session: TransferSession?) {
+                this@TransferStateMachine.activeSession = session
+            }
+
+            override fun isSessionBusy(): Boolean = this@TransferStateMachine.isSessionBusy()
+
+            override fun emitMessage(message: String) {
+                _messages.trySend(message)
+            }
+
+            override fun computeDurationMs(startMs: Long?): Long = this@TransferStateMachine.computeDurationMs(startMs)
+
+            override fun registerIncomingOffer(
+                session: TransferSession,
+                verificationCode: String,
+                expiresAtMs: Long,
+                fromLiveServer: Boolean,
+            ) = receiveIncomingRequest(session, verificationCode, expiresAtMs, fromLiveServer)
+        }
+
+    private val peerSessionCoordinator =
+        PeerSessionCoordinator(peerSessionTransport, scope, clockMs, approvalTimeoutMs, historyRecorder, sessionHost)
+    private val loopbackSessionRunner = LoopbackSessionRunner(transport, scope, historyRecorder, sessionHost)
+
+    val discoveryStatus: StateFlow<DiscoveryStatus> = discoveryCoordinator.discoveryStatus
+    val isManuallyPaused: StateFlow<Boolean> = discoveryCoordinator.isManuallyPaused
+    val cachedPeers: StateFlow<List<PeerDevice>> = discoveryCoordinator.cachedPeers
+
     private var transferJob: Job? = null
-    private var approvalTimeoutJob: Job? = null
-
     private var activeSession: TransferSession? = null
-    private var sessionStartMs: Long = 0L
+    private var sessionStartMs: Long? = null
     private var outgoingSequence: Long = 0L
-    private var isForeground: Boolean = false
-
-    private val liveIncomingSessions = mutableSetOf<String>()
-    private val liveOutgoingSessions = mutableSetOf<String>()
 
     fun dispatch(intent: TransferIntent) {
+        if (stateMutex.tryLock()) {
+            try {
+                handleIntent(intent)
+            } finally {
+                stateMutex.unlock()
+            }
+        } else {
+            scope.launch { stateMutex.withLock { handleIntent(intent) } }
+        }
+    }
+
+    private fun handleIntent(intent: TransferIntent) {
         when (intent) {
-            TransferIntent.StartDiscovery -> {
-                _isManuallyPaused.value = false
-                startDiscovery()
-            }
-
-            TransferIntent.StopDiscovery -> {
-                _isManuallyPaused.value = true
-                stopDiscovery()
-            }
-
-            TransferIntent.RefreshDiscovery -> {
-                _isManuallyPaused.value = false
-                startDiscovery(forceRestart = true)
-            }
-
+            TransferIntent.StartDiscovery -> discoveryCoordinator.start()
+            TransferIntent.StopDiscovery -> discoveryCoordinator.stop(markManuallyPaused = true)
+            TransferIntent.RefreshDiscovery -> discoveryCoordinator.start(forceRestart = true)
             is TransferIntent.SetForeground -> handleForegroundChange(intent.isForeground)
-
-            is TransferIntent.PrepareOutgoingTransfer ->
-                prepareOutgoing(intent.peer, intent.items)
-
-            is TransferIntent.ConfirmOutgoingTransfer ->
-                confirmOutgoing(intent.sessionId)
-
-            is TransferIntent.CancelOutgoingConfirmation ->
-                cancelOutgoingConfirmation(intent.sessionId)
-
-            is TransferIntent.SelectPeerAndSend ->
-                startOutgoingDirect(intent.peer, intent.items)
-
+            is TransferIntent.PrepareOutgoingTransfer -> prepareOutgoing(intent.peer, intent.items)
+            is TransferIntent.ConfirmOutgoingTransfer -> confirmOutgoing(intent.sessionId)
+            is TransferIntent.CancelOutgoingConfirmation -> cancelOutgoingConfirmation(intent.sessionId)
+            is TransferIntent.SelectPeerAndSend -> startOutgoingDirect(intent.peer, intent.items)
             is TransferIntent.ReceiveIncomingRequest ->
-                receiveIncomingRequest(
-                    session = intent.session,
-                    verificationCode = intent.verificationCode,
-                    expiresAtMs = intent.expiresAtMs,
-                    fromLiveServer = false,
-                )
-
+                receiveIncomingRequest(intent.session, intent.verificationCode, intent.expiresAtMs, fromLiveServer = false)
             is TransferIntent.AcceptTransfer -> acceptTransfer(intent.sessionId)
             is TransferIntent.DeclineTransfer -> declineTransfer(intent.sessionId)
             is TransferIntent.PauseTransfer -> pauseTransfer(intent.sessionId)
@@ -115,178 +142,14 @@ class TransferStateMachine(
     }
 
     private fun handleForegroundChange(foreground: Boolean) {
-        isForeground = foreground
         if (foreground) {
-            ensureIncomingServerStarted()
-            if (!_isManuallyPaused.value && discoveryJob?.isActive != true) {
-                startDiscovery()
+            peerSessionCoordinator.ensureIncomingServerStarted()
+            if (!isManuallyPaused.value && !discoveryCoordinator.isScanningActive) {
+                discoveryCoordinator.start(clearManualPause = false)
             }
         } else {
-            stopDiscovery()
-            if (!isSessionBusy()) {
-                incomingEventsJob?.cancel()
-                incomingEventsJob = null
-                scope.launch {
-                    peerSessionTransport?.stopServer()
-                }
-            }
-        }
-    }
-
-    private fun ensureIncomingServerStarted() {
-        val server = peerSessionTransport ?: return
-        if (incomingEventsJob?.isActive == true) return
-
-        incomingEventsJob =
-            scope.launch {
-                launch {
-                    server.observeIncomingEvents().collect { event ->
-                        handleIncomingServerEvent(event)
-                    }
-                }
-                runCatching {
-                    server.startServer(SENDRIFT_DEFAULT_PORT)
-                }.onFailure { err ->
-                    _messages.trySend(err.message ?: "Unable to start local receive listener")
-                }
-            }
-    }
-
-    private fun handleIncomingServerEvent(event: IncomingServerEvent) {
-        when (event) {
-            is IncomingServerEvent.OfferReceived -> {
-                if (isSessionBusy()) {
-                    scope.launch {
-                        peerSessionTransport?.respondToOffer(
-                            sessionId = event.session.sessionId,
-                            accept = false,
-                            busy = true,
-                            reason = "Recipient is busy with another transfer",
-                        )
-                    }
-                } else {
-                    receiveIncomingRequest(
-                        session = event.session,
-                        verificationCode = event.verificationCode,
-                        expiresAtMs = event.expiresAtMs,
-                        fromLiveServer = true,
-                    )
-                }
-            }
-
-            is IncomingServerEvent.ReceiveStarted -> {
-                val session = activeSession?.takeIf { it.sessionId == event.sessionId } ?: return
-                _state.value = TransferState.Transferring(session, throughputMbps = 0.0)
-            }
-
-            is IncomingServerEvent.ReceiveProgress -> {
-                val session = activeSession?.takeIf { it.sessionId == event.sessionId } ?: return
-                val updatedItems =
-                    session.items.map { item ->
-                        if (item.id == event.update.itemId) {
-                            item.copy(bytesTransferred = event.update.bytesTransferred)
-                        } else {
-                            item
-                        }
-                    }
-                val updatedSession = session.copy(items = updatedItems)
-                activeSession = updatedSession
-                _state.value = TransferState.Transferring(updatedSession, event.update.throughputMbps)
-            }
-
-            is IncomingServerEvent.ReceiveCompleted -> {
-                val session = activeSession?.takeIf { it.sessionId == event.sessionId } ?: return
-                approvalTimeoutJob?.cancel()
-                liveIncomingSessions.remove(event.sessionId)
-                val finalSession = session.copy(items = event.savedItems)
-                activeSession = finalSession
-                val durationMs = (clockMs() - sessionStartMs).coerceAtLeast(0L)
-                scope.launch {
-                    persistSessionRecords(finalSession, TransferRecordStatus.COMPLETED, durationMs)
-                }
-                _state.value = TransferState.Completed(finalSession, durationMs = durationMs)
-            }
-
-            is IncomingServerEvent.ReceiveFailed -> {
-                val session = activeSession?.takeIf { it.sessionId == event.sessionId } ?: return
-                approvalTimeoutJob?.cancel()
-                liveIncomingSessions.remove(event.sessionId)
-                val durationMs = (clockMs() - sessionStartMs).coerceAtLeast(0L)
-                scope.launch {
-                    persistSessionRecords(session, TransferRecordStatus.FAILED, durationMs)
-                }
-                _state.value = TransferState.Error(event.message, retryable = true)
-            }
-
-            is IncomingServerEvent.RemoteCancelled -> {
-                val session = activeSession?.takeIf { it.sessionId == event.sessionId } ?: return
-                approvalTimeoutJob?.cancel()
-                liveIncomingSessions.remove(event.sessionId)
-                val durationMs = (clockMs() - sessionStartMs).coerceAtLeast(0L)
-                scope.launch {
-                    persistSessionRecords(session, TransferRecordStatus.CANCELLED, durationMs)
-                }
-                activeSession = null
-                sessionStartMs = 0L
-                _state.value = TransferState.Idle
-                _messages.trySend(
-                    event.reason ?: "${session.peer.name} cancelled the transfer",
-                )
-            }
-        }
-    }
-
-    private fun startDiscovery(forceRestart: Boolean = false) {
-        if (!forceRestart && discoveryJob?.isActive == true) return
-        discoveryJob?.cancel()
-
-        val previousPeers =
-            when (val status = _discoveryStatus.value) {
-                is DiscoveryStatus.Scanning -> status.peers
-                else -> emptyList()
-            }
-        _discoveryStatus.value = DiscoveryStatus.Scanning(previousPeers)
-        if (_state.value is TransferState.Idle) {
-            _state.value = TransferState.Discovering(previousPeers)
-        }
-
-        discoveryJob =
-            scope.launch {
-                discoveryDriver
-                    .discoverPeers()
-                    .catch { e ->
-                        val msg = e.message ?: "Discovery failed"
-                        val denied =
-                            msg.contains("permission", ignoreCase = true) ||
-                                msg.contains("denied", ignoreCase = true) ||
-                                msg.contains("-65555")
-                        _discoveryStatus.value =
-                            if (denied) {
-                                DiscoveryStatus.PermissionDenied(msg)
-                            } else {
-                                DiscoveryStatus.Error(msg, retryable = true)
-                            }
-                        if (_state.value is TransferState.Discovering) {
-                            _state.value = TransferState.Error(msg, retryable = true)
-                        }
-                    }.collect { peers ->
-                        _discoveryStatus.value = DiscoveryStatus.Scanning(peers)
-                        if (_state.value is TransferState.Discovering || _state.value is TransferState.Idle) {
-                            _state.value = TransferState.Discovering(peers)
-                        }
-                    }
-            }
-    }
-
-    private fun stopDiscovery() {
-        discoveryJob?.cancel()
-        discoveryJob = null
-        _discoveryStatus.value = DiscoveryStatus.Idle
-
-        scope.launch { discoveryDriver.stop() }
-
-        if (_state.value is TransferState.Discovering) {
-            _state.value = TransferState.Idle
+            discoveryCoordinator.stop(markManuallyPaused = false)
+            peerSessionCoordinator.stopServerIfIdle(isSessionBusy())
         }
     }
 
@@ -304,155 +167,20 @@ class TransferStateMachine(
         val current = _state.value as? TransferState.ConfirmingSend ?: return
         if (current.session.sessionId != sessionId) return
         activeSession = null
-        sessionStartMs = 0L
+        sessionStartMs = null
         _state.value = TransferState.Idle
     }
 
     private fun confirmOutgoing(sessionId: String) {
         val current = _state.value as? TransferState.ConfirmingSend ?: return
         if (current.session.sessionId != sessionId) return
-
-        val session = current.session
-        val peerTransport = peerSessionTransport
-        if (peerTransport == null) {
+        val liveJob = peerSessionCoordinator.startLiveOutgoing(current.session)
+        if (liveJob != null) {
+            transferJob?.cancel()
+            transferJob = liveJob
+        } else {
             sessionStartMs = clockMs()
             beginStreaming()
-            return
-        }
-
-        val now = clockMs()
-        val verificationCode = generateVerificationCode(session.sessionId)
-        val expiresAtMs = if (now > 0L) now + approvalTimeoutMs else approvalTimeoutMs
-        sessionStartMs = now
-        liveOutgoingSessions.add(session.sessionId)
-        _state.value =
-            TransferState.WaitingForPeerApproval(
-                session = session,
-                verificationCode = verificationCode,
-                expiresAtMs = expiresAtMs,
-            )
-
-        transferJob?.cancel()
-        transferJob =
-            scope.launch {
-                var currentSession = session
-                peerTransport
-                    .sendOfferAndStream(
-                        session = session,
-                        verificationCode = verificationCode,
-                        approvalTimeoutMs = approvalTimeoutMs,
-                    ).catch { e ->
-                        liveOutgoingSessions.remove(session.sessionId)
-                        val durationMs = (clockMs() - sessionStartMs).coerceAtLeast(0L)
-                        persistSessionRecords(currentSession, TransferRecordStatus.FAILED, durationMs)
-                        activeSession = null
-                        sessionStartMs = 0L
-                        _state.value =
-                            TransferState.Error(e.message ?: "Transfer failed", retryable = true)
-                    }.collect { event ->
-                        when (event) {
-                            OutgoingTransferEvent.WaitingForApproval -> {
-                                if (_state.value !is TransferState.WaitingForPeerApproval) {
-                                    _state.value =
-                                        TransferState.WaitingForPeerApproval(
-                                            session = currentSession,
-                                            verificationCode = verificationCode,
-                                            expiresAtMs = expiresAtMs,
-                                        )
-                                }
-                            }
-
-                            OutgoingTransferEvent.PeerAccepted -> {
-                                _state.value =
-                                    TransferState.Transferring(currentSession, throughputMbps = 0.0)
-                            }
-
-                            is OutgoingTransferEvent.Progress -> {
-                                val updatedItems =
-                                    currentSession.items.map { item ->
-                                        if (item.id == event.update.itemId) {
-                                            item.copy(bytesTransferred = event.update.bytesTransferred)
-                                        } else {
-                                            item
-                                        }
-                                    }
-                                currentSession = currentSession.copy(items = updatedItems)
-                                activeSession = currentSession
-                                _state.value =
-                                    TransferState.Transferring(
-                                        currentSession,
-                                        event.update.throughputMbps,
-                                    )
-                            }
-
-                            is OutgoingTransferEvent.Completed -> {
-                                liveOutgoingSessions.remove(session.sessionId)
-                                currentSession = currentSession.copy(items = event.items)
-                                activeSession = currentSession
-                                val durationMs = (clockMs() - sessionStartMs).coerceAtLeast(0L)
-                                persistSessionRecords(
-                                    currentSession,
-                                    TransferRecordStatus.COMPLETED,
-                                    durationMs,
-                                )
-                                _state.value =
-                                    TransferState.Completed(currentSession, durationMs = durationMs)
-                            }
-
-                            is OutgoingTransferEvent.Terminated -> {
-                                liveOutgoingSessions.remove(session.sessionId)
-                                handleOutgoingTermination(currentSession, event.outcome)
-                            }
-                        }
-                    }
-            }
-    }
-
-    private suspend fun handleOutgoingTermination(
-        session: TransferSession,
-        outcome: PeerOfferOutcome,
-    ) {
-        val durationMs = (clockMs() - sessionStartMs).coerceAtLeast(0L)
-        when (outcome) {
-            PeerOfferOutcome.Accepted -> Unit
-            is PeerOfferOutcome.Declined -> {
-                persistSessionRecords(session, TransferRecordStatus.CANCELLED, durationMs)
-                activeSession = null
-                sessionStartMs = 0L
-                _state.value = TransferState.Idle
-                _messages.trySend(
-                    outcome.reason ?: "${session.peer.name} declined the file transfer",
-                )
-            }
-
-            is PeerOfferOutcome.Busy -> {
-                activeSession = null
-                sessionStartMs = 0L
-                _state.value = TransferState.Idle
-                _messages.trySend(
-                    outcome.reason ?: "${session.peer.name} is busy with another transfer",
-                )
-            }
-
-            PeerOfferOutcome.Cancelled -> {
-                persistSessionRecords(session, TransferRecordStatus.CANCELLED, durationMs)
-                activeSession = null
-                sessionStartMs = 0L
-                _state.value = TransferState.Idle
-            }
-
-            PeerOfferOutcome.TimedOut -> {
-                persistSessionRecords(session, TransferRecordStatus.CANCELLED, durationMs)
-                activeSession = null
-                sessionStartMs = 0L
-                _state.value = TransferState.Idle
-                _messages.trySend("No response from ${session.peer.name} (request timed out)")
-            }
-
-            is PeerOfferOutcome.Failed -> {
-                persistSessionRecords(session, TransferRecordStatus.FAILED, durationMs)
-                _state.value = TransferState.Error(outcome.message, retryable = true)
-            }
         }
     }
 
@@ -471,13 +199,8 @@ class TransferStateMachine(
         items: List<TransferItem>,
     ): TransferSession {
         val now = clockMs()
-        val sessionSuffix = if (now > 0L) "$now-${++outgoingSequence}" else "${items.size}-${++outgoingSequence}"
-        return TransferSession(
-            sessionId = "tx-${peer.id}-$sessionSuffix",
-            peer = peer,
-            items = items,
-            isIncoming = false,
-        )
+        val suffix = if (now > 0L) "$now-${++outgoingSequence}" else "${items.size}-${++outgoingSequence}"
+        return TransferSession("tx-${peer.id}-$suffix", peer, items, isIncoming = false)
     }
 
     private fun receiveIncomingRequest(
@@ -486,11 +209,7 @@ class TransferStateMachine(
         expiresAtMs: Long,
         fromLiveServer: Boolean,
     ) {
-        if (fromLiveServer) {
-            liveIncomingSessions.add(session.sessionId)
-        } else {
-            liveIncomingSessions.remove(session.sessionId)
-        }
+        peerSessionCoordinator.markLiveIncoming(session.sessionId, fromLiveServer)
         val code = verificationCode.ifBlank { generateVerificationCode(session.sessionId) }
         val now = clockMs()
         val effectiveExpiresAt =
@@ -501,45 +220,19 @@ class TransferStateMachine(
             }
         activeSession = session
         sessionStartMs = now
-        _state.value =
-            TransferState.AwaitingApproval(
-                session = session,
-                verificationCode = code,
-                expiresAtMs = effectiveExpiresAt,
-            )
-
-        approvalTimeoutJob?.cancel()
+        _state.value = TransferState.AwaitingApproval(session, code, effectiveExpiresAt)
         if (fromLiveServer) {
-            approvalTimeoutJob =
-                scope.launch {
-                    delay(approvalTimeoutMs.milliseconds)
-                    val awaiting = _state.value as? TransferState.AwaitingApproval
-                    if (awaiting != null && awaiting.session.sessionId == session.sessionId) {
-                        liveIncomingSessions.remove(session.sessionId)
-                        peerSessionTransport?.respondToOffer(
-                            sessionId = session.sessionId,
-                            accept = false,
-                            reason = "Timed out waiting for recipient",
-                        )
-                        val durationMs = (clockMs() - sessionStartMs).coerceAtLeast(0L)
-                        persistSessionRecords(session, TransferRecordStatus.CANCELLED, durationMs)
-                        activeSession = null
-                        sessionStartMs = 0L
-                        _state.value = TransferState.Idle
-                        _messages.trySend("Incoming request from ${session.peer.name} timed out")
-                    }
-                }
+            peerSessionCoordinator.scheduleIncomingTimeout(session)
+        } else {
+            peerSessionCoordinator.cancelApprovalTimeout()
         }
     }
 
     private fun acceptTransfer(sessionId: String) {
         val session = activeSession?.takeIf { it.sessionId == sessionId } ?: return
-        approvalTimeoutJob?.cancel()
-        if (sessionId in liveIncomingSessions && peerSessionTransport != null) {
-            _state.value = TransferState.Transferring(session, throughputMbps = 0.0)
-            scope.launch {
-                peerSessionTransport.respondToOffer(sessionId = sessionId, accept = true)
-            }
+        peerSessionCoordinator.cancelApprovalTimeout()
+        if (peerSessionCoordinator.isLiveIncoming(sessionId) && peerSessionCoordinator.isAvailable) {
+            peerSessionCoordinator.acceptLiveIncoming(session)
         } else {
             beginStreaming()
         }
@@ -547,23 +240,13 @@ class TransferStateMachine(
 
     private fun declineTransfer(sessionId: String) {
         val session = activeSession?.takeIf { it.sessionId == sessionId }
-        approvalTimeoutJob?.cancel()
-        if (sessionId in liveIncomingSessions && peerSessionTransport != null) {
-            liveIncomingSessions.remove(sessionId)
-            scope.launch {
-                peerSessionTransport.respondToOffer(
-                    sessionId = sessionId,
-                    accept = false,
-                    reason = "Declined by recipient",
-                )
-                if (session != null) {
-                    val durationMs = (clockMs() - sessionStartMs).coerceAtLeast(0L)
-                    persistSessionRecords(session, TransferRecordStatus.CANCELLED, durationMs)
-                }
-            }
+        peerSessionCoordinator.cancelApprovalTimeout()
+        if (peerSessionCoordinator.isLiveIncoming(sessionId) && peerSessionCoordinator.isAvailable) {
+            val startMs = sessionStartMs
             activeSession = null
-            sessionStartMs = 0L
+            sessionStartMs = null
             _state.value = TransferState.Idle
+            peerSessionCoordinator.declineLiveIncoming(session, sessionId, startMs)
         } else {
             cancelTransfer(sessionId)
         }
@@ -571,45 +254,17 @@ class TransferStateMachine(
 
     private fun beginStreaming() {
         val session = activeSession ?: return
-        if (sessionStartMs == 0L) {
-            sessionStartMs = clockMs()
-        }
-
+        if (sessionStartMs == null) sessionStartMs = clockMs()
         transferJob?.cancel()
-        _state.value = TransferState.Transferring(session, throughputMbps = 0.0)
-
-        transferJob =
-            scope.launch {
-                var currentSession = session
-
-                transport
-                    .sendSession(currentSession)
-                    .catch { e ->
-                        val durationMs = (clockMs() - sessionStartMs).coerceAtLeast(0L)
-                        persistSessionRecords(currentSession, TransferRecordStatus.FAILED, durationMs)
-                        _state.value =
-                            TransferState.Error(e.message ?: "Transfer failed", retryable = true)
-                    }.collect { update ->
-                        val updatedItems =
-                            currentSession.items.map { item ->
-                                if (item.id == update.itemId) item.copy(bytesTransferred = update.bytesTransferred) else item
-                            }
-                        currentSession = currentSession.copy(items = updatedItems)
-                        activeSession = currentSession
-
-                        _state.value = TransferState.Transferring(currentSession, update.throughputMbps)
-
-                        if (updatedItems.all { it.bytesTransferred >= it.sizeBytes }) {
-                            val durationMs = (clockMs() - sessionStartMs).coerceAtLeast(0L)
-                            persistSessionRecords(currentSession, TransferRecordStatus.COMPLETED, durationMs)
-                            _state.value = TransferState.Completed(currentSession, durationMs = durationMs)
-                        }
-                    }
-            }
+        transferJob = loopbackSessionRunner.start(session)
     }
 
     private fun pauseTransfer(sessionId: String) {
         val session = activeSession?.takeIf { it.sessionId == sessionId } ?: return
+        if (peerSessionCoordinator.isLiveSession(sessionId)) {
+            _messages.trySend("Pause is not supported during live peer transfers")
+            return
+        }
         transferJob?.cancel()
         scope.launch { transport.pause(sessionId) }
         _state.value = TransferState.Paused(session)
@@ -617,39 +272,41 @@ class TransferStateMachine(
 
     private fun resumeTransfer(sessionId: String) {
         if (activeSession?.sessionId != sessionId) return
+        if (peerSessionCoordinator.isLiveSession(sessionId)) {
+            _messages.trySend("Resume is not supported during live peer transfers")
+            return
+        }
         beginStreaming()
     }
 
     private fun cancelTransfer(sessionId: String) {
         val session = activeSession
-        approvalTimeoutJob?.cancel()
+        val startMs = sessionStartMs
+        peerSessionCoordinator.cancelApprovalTimeout()
         transferJob?.cancel()
-        val isLiveIncoming = liveIncomingSessions.remove(sessionId)
-        val isLiveOutgoing = liveOutgoingSessions.remove(sessionId)
+        val cancelledLive = peerSessionCoordinator.removeAndCancelIfLive(sessionId, "Cancelled by user")
+        if (!cancelledLive) peerSessionCoordinator.clearLiveFlags(sessionId)
+        activeSession = null
+        sessionStartMs = null
+        _state.value = TransferState.Idle
 
         scope.launch {
-            if ((isLiveIncoming || isLiveOutgoing) && peerSessionTransport != null) {
-                peerSessionTransport.cancelSession(sessionId, "Cancelled by user")
-            } else {
-                transport.cancel(sessionId)
-            }
+            if (!cancelledLive) transport.cancel(sessionId)
             if (session != null && session.sessionId == sessionId) {
-                val durationMs = (clockMs() - sessionStartMs).coerceAtLeast(0L)
-                persistSessionRecords(session, TransferRecordStatus.CANCELLED, durationMs)
+                historyRecorder.persistSessionRecords(session, TransferRecordStatus.CANCELLED, computeDurationMs(startMs))
             }
         }
-        activeSession = null
-        sessionStartMs = 0L
-        _state.value = TransferState.Idle
     }
 
     private fun resetToIdle() {
         if (_state.value is TransferState.Completed || _state.value is TransferState.Error) {
             activeSession = null
-            sessionStartMs = 0L
+            sessionStartMs = null
             _state.value = TransferState.Idle
         }
     }
+
+    private fun computeDurationMs(startMs: Long?): Long = startMs?.let { (clockMs() - it).coerceAtLeast(0L) } ?: 0L
 
     private fun isSessionBusy(): Boolean =
         when (_state.value) {
@@ -667,38 +324,7 @@ class TransferStateMachine(
             -> false
         }
 
-    private suspend fun persistSessionRecords(
-        session: TransferSession,
-        status: TransferRecordStatus,
-        durationMs: Long,
-    ) {
-        if (historyRepository == null && syncEngine == null) return
-        val timestamp = clockMs()
-        for (item in session.items) {
-            val record =
-                TransferHistoryRecord(
-                    id = "${session.sessionId}-${item.id}",
-                    sessionId = session.sessionId,
-                    peerId = session.peer.id,
-                    peerName = session.peer.name,
-                    peerOs = session.peer.os,
-                    fileName = item.fileName,
-                    mimeType = item.mimeType,
-                    sizeBytes = item.sizeBytes,
-                    status = status,
-                    isIncoming = session.isIncoming,
-                    durationMs = durationMs,
-                    createdAt = timestamp,
-                )
-            if (syncEngine != null) {
-                syncEngine.saveOptimistically(record)
-            } else {
-                historyRepository?.save(record)
-            }
-        }
-    }
-
     companion object {
-        const val DEFAULT_APPROVAL_TIMEOUT_MS = 45_000L
+        const val DEFAULT_APPROVAL_TIMEOUT_MS = DOMAIN_APPROVAL_TIMEOUT_MS
     }
 }

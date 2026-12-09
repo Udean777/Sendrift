@@ -136,7 +136,6 @@ class OfflineSyncEngineTest {
             val local = sampleRecord(id = "rec-local", fileName = "report.pdf", createdAt = 1_500L)
             syncEngine.saveOptimistically(local, operationId = "op-1")
 
-            // Immediately visible locally before network sync
             assertEquals(1, repo.snapshot().size)
             assertEquals(1L, queue.observePendingCount().first())
 
@@ -203,7 +202,6 @@ class OfflineSyncEngineTest {
             assertEquals(1, failed.pendingCount)
             assertEquals(1, queue.listPending().single().retryCount)
 
-            // Come back online and sync again
             isOnline = true
             val recovered = assertIs<SyncResult.Success>(syncEngine.sync())
             assertEquals(1, recovered.pushedCount)
@@ -412,6 +410,86 @@ class OfflineSyncEngineTest {
             assertEquals(1, result.pushedCount)
             assertEquals(listOf(SyncOperationType.DELETE), pushedTypes)
             assertTrue(queue.listPending().isEmpty())
+            httpClient.close()
+        }
+
+    @Test
+    fun `repeated conflict retries increment suffix counter without unbounded retry chaining`() =
+        runTest {
+            val repo = FakeTransferHistoryRepository()
+            val queue = InMemoryPendingSyncQueue()
+            var serverUpdatedAt = 2_000L
+
+            val engine =
+                MockEngine { request ->
+                    when (request.url.encodedPath) {
+                        "/v1/transfers/sync" -> {
+                            val push =
+                                DefaultSendriftJson.decodeFromString<SyncPushRequest>(
+                                    request.body.toByteArray().decodeToString(),
+                                )
+                            val serverRecord =
+                                sampleRecord(
+                                    id = "rec-repeat",
+                                    fileName = "server_old.pdf",
+                                    createdAt = 1_000L,
+                                ).toDto(updatedAt = serverUpdatedAt)
+                            val response =
+                                SyncPushResponse(
+                                    acceptedOperationIds = emptyList(),
+                                    conflicts =
+                                        push.operations.map { op ->
+                                            SyncConflictDto(
+                                                operationId = op.operationId,
+                                                recordId = op.recordId,
+                                                serverRecord = serverRecord,
+                                            )
+                                        },
+                                    serverTimestampMs = serverUpdatedAt + 100L,
+                                )
+                            respond(
+                                content = DefaultSendriftJson.encodeToString(response),
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                            )
+                        }
+
+                        "/v1/transfers/history" -> respond("[]", HttpStatusCode.OK)
+                        else -> respond("not found", HttpStatusCode.NotFound)
+                    }
+                }
+
+            val httpClient =
+                createSendriftHttpClient(
+                    engine = engine,
+                    tokenProvider = InMemoryTokenProvider("token-1"),
+                    delayFn = {},
+                )
+            val syncEngine =
+                OfflineSyncEngine(
+                    repository = repo,
+                    syncQueue = queue,
+                    syncApi = KtorSendriftSyncApi(httpClient, "https://sync.sendrift.local"),
+                    conflictResolver = DefaultConflictResolver(ConflictResolutionStrategy.LAST_WRITE_WINS),
+                    clockMs = { 8_000L },
+                )
+
+            syncEngine.saveOptimistically(
+                sampleRecord(id = "rec-repeat", fileName = "local_newer.pdf", createdAt = 1_000L),
+                operationId = "op-repeat",
+            )
+
+            syncEngine.sync()
+            assertEquals("op-repeat-retry", queue.listPending().single().operationId)
+
+            serverUpdatedAt = 3_000L
+            syncEngine.sync()
+            assertEquals("op-repeat-retry-2", queue.listPending().single().operationId)
+
+            serverUpdatedAt = 4_000L
+            syncEngine.sync()
+            assertEquals("op-repeat-retry-3", queue.listPending().single().operationId)
+
             httpClient.close()
         }
 }

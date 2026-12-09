@@ -10,7 +10,10 @@ import id.sendrift.com.features.transfer.data.toWireOffer
 import id.sendrift.com.features.transfer.domain.DeviceOS
 import id.sendrift.com.features.transfer.domain.PeerDevice
 import id.sendrift.com.features.transfer.domain.TransferItem
+import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.domain.TransferSession
+import id.sendrift.com.features.transfer.domain.createTextTransferItem
+import id.sendrift.com.features.transfer.domain.detectTextTransferKind
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -55,12 +58,33 @@ class PeerWireProtocolTest {
     @Test
     fun `encodes and decodes binary chunk frame`() {
         val payload = byteArrayOf(10, 20, 30, 40, 50)
-        val frame = PeerWireProtocol.encodeChunkFrame("item-42", payload, length = 4)
+        val frame = PeerWireProtocol.encodeChunkFrame("item-42", payload, length = 3, startIndex = 1)
 
         assertEquals(PeerWireProtocol.TYPE_FILE_CHUNK, frame[4])
         val (itemId, bytes) = PeerWireProtocol.decodeChunkPayload(frame.copyOfRange(5, frame.size))
         assertEquals("item-42", itemId)
-        assertContentEquals(byteArrayOf(10, 20, 30, 40), bytes)
+        assertContentEquals(byteArrayOf(20, 30, 40), bytes)
+    }
+
+    @Test
+    fun `detects text vs link items and preserves kind across wire offer`() {
+        assertEquals(TransferItemKind.LINK, detectTextTransferKind("https://sendrift.id/docs"))
+        assertEquals(TransferItemKind.LINK, detectTextTransferKind("http://localhost:8080/api"))
+        assertEquals(TransferItemKind.TEXT, detectTextTransferKind("hello world\nhttps://sendrift.id"))
+        assertEquals(TransferItemKind.TEXT, detectTextTransferKind("Meeting at 15:00"))
+
+        val linkItem = createTextTransferItem("txt-1", "  https://github.com/localsend  ")
+        assertEquals(TransferItemKind.LINK, linkItem.kind)
+        assertEquals("https://github.com/localsend", linkItem.textContent)
+        assertEquals("Link (github.com)", linkItem.fileName)
+
+        val peer = PeerDevice("p1", "Pixel 8a", DeviceOS.ANDROID, "192.168.1.20", 53317)
+        val session = TransferSession("sess-link", peer, listOf(linkItem), isIncoming = false)
+        val offer = session.toWireOffer("s1", "Mac", DeviceOS.MACOS, 53317, "1111")
+        val decoded = PeerWireProtocol.decodeJson<WireTransferOffer>(PeerWireProtocol.encodeJson(offer).encodeToByteArray())
+        val incoming = decoded.toIncomingSession("192.168.1.10")
+        assertEquals(TransferItemKind.LINK, incoming.items.single().kind)
+        assertEquals("Link (github.com)", incoming.items.single().fileName)
     }
 
     @Test

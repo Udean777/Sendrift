@@ -9,8 +9,9 @@ pluginManagement {
                 includeGroupAndSubgroups("com.google")
             }
         }
-        mavenCentral()
         gradlePluginPortal()
+        mavenCentral()
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
     }
 }
 
@@ -24,8 +25,10 @@ dependencyResolutionManagement {
             }
         }
         mavenCentral()
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
     }
 }
 
 include(":androidApp")
 include(":shared")
+include(":desktopApp")

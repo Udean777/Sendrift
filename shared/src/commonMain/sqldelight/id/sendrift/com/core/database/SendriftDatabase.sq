@@ -10,7 +10,9 @@ CREATE TABLE transfer_history (
     status TEXT NOT NULL,
     is_incoming INTEGER NOT NULL DEFAULT 0,
     duration_ms INTEGER NOT NULL DEFAULT 0,
-    created_at INTEGER NOT NULL
+    created_at INTEGER NOT NULL,
+    item_kind TEXT NOT NULL DEFAULT 'FILE',
+    text_content TEXT
 );
 
 CREATE INDEX idx_transfer_history_created_at ON transfer_history(created_at DESC);
@@ -32,6 +34,7 @@ SELECT *
 FROM transfer_history
 WHERE peer_name LIKE '%' || :query || '%'
    OR file_name LIKE '%' || :query || '%'
+   OR COALESCE(text_content, '') LIKE '%' || :query || '%'
 ORDER BY created_at DESC;
 
 insertOrReplace:
@@ -47,8 +50,10 @@ INSERT OR REPLACE INTO transfer_history (
     status,
     is_incoming,
     duration_ms,
-    created_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    created_at,
+    item_kind,
+    text_content
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 deleteById:
 DELETE FROM transfer_history WHERE id = :id;

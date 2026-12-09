@@ -1,0 +1,197 @@
+package id.sendrift.com.features.transfer.data
+
+import android.content.ContentValues
+import android.content.Context
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import id.sendrift.com.features.transfer.domain.TransferItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.BufferedOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.io.OutputStream
+
+internal class AndroidIncomingStorage(
+    private val context: Context,
+) : PlatformTransferStorage {
+    override suspend fun openOutgoingReader(item: TransferItem): OutgoingItemReader =
+        withContext(Dispatchers.IO) {
+            val uri =
+                item.localUri?.takeIf { it.isNotBlank() }?.let(Uri::parse)
+                    ?: throw IllegalStateException("Missing file source for ${item.fileName}")
+            val stream =
+                context.contentResolver.openInputStream(uri)
+                    ?: throw IllegalStateException("Cannot read file ${item.fileName}")
+            object : OutgoingItemReader {
+                override suspend fun readChunk(
+                    buffer: ByteArray,
+                    maxBytes: Int,
+                ): Int = withContext(Dispatchers.IO) { stream.read(buffer, 0, maxBytes) }
+
+                override suspend fun close() {
+                    withContext(Dispatchers.IO) {
+                        runCatching { stream.close() }
+                    }
+                }
+            }
+        }
+
+    override suspend fun openIncomingTarget(item: TransferItem): IncomingItemTarget =
+        withContext(Dispatchers.IO) {
+            val safeName = sanitizeReceivedFileName(item.fileName)
+            val normalizedMime = item.mimeType.ifBlank { "application/octet-stream" }.lowercase()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                openMediaStoreTarget(safeName, normalizedMime)
+            } else {
+                openLegacyFileTarget(safeName)
+            }
+        }
+
+    private fun openMediaStoreTarget(
+        safeName: String,
+        normalizedMime: String,
+    ): IncomingItemTarget {
+        val resolver = context.contentResolver
+        val (collectionUri, relativeDir) =
+            when {
+                normalizedMime in GALLERY_IMAGE_MIMES ->
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_PICTURES}/Sendrift"
+
+                normalizedMime in GALLERY_VIDEO_MIMES ->
+                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_MOVIES}/Sendrift"
+
+                else ->
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_DOWNLOADS}/Sendrift"
+            }
+
+        val insertedUri =
+            runCatching {
+                val values =
+                    ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, safeName)
+                        put(MediaStore.MediaColumns.MIME_TYPE, normalizedMime)
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, relativeDir)
+                        put(MediaStore.MediaColumns.IS_PENDING, 1)
+                    }
+                resolver.insert(collectionUri, values)
+            }.getOrNull()
+                ?: run {
+                    val fallbackValues =
+                        ContentValues().apply {
+                            put(MediaStore.MediaColumns.DISPLAY_NAME, safeName)
+                            put(MediaStore.MediaColumns.MIME_TYPE, normalizedMime)
+                            put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Sendrift")
+                            put(MediaStore.MediaColumns.IS_PENDING, 1)
+                        }
+                    resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, fallbackValues)
+                }
+                ?: throw IllegalStateException("Unable to create MediaStore download for $safeName")
+
+        val out =
+            resolver.openOutputStream(insertedUri)
+                ?: run {
+                    runCatching { resolver.delete(insertedUri, null, null) }
+                    throw IllegalStateException("Unable to open output stream for $safeName")
+                }
+        val buffered = BufferedOutputStream(out)
+        return object : IncomingItemTarget {
+            override suspend fun writeChunk(bytes: ByteArray) {
+                withContext(Dispatchers.IO) { buffered.write(bytes) }
+            }
+
+            override suspend fun commit(): IncomingTargetResult =
+                withContext(Dispatchers.IO) {
+                    buffered.flush()
+                    buffered.close()
+                    val doneValues =
+                        ContentValues().apply {
+                            put(MediaStore.MediaColumns.IS_PENDING, 0)
+                        }
+                    resolver.update(insertedUri, doneValues, null, null)
+                    IncomingTargetResult(savedUri = insertedUri.toString())
+                }
+
+            override suspend fun abort() {
+                withContext(Dispatchers.IO) {
+                    runCatching { buffered.close() }
+                    runCatching { resolver.delete(insertedUri, null, null) }
+                }
+            }
+        }
+    }
+
+    private fun openLegacyFileTarget(safeName: String): IncomingItemTarget {
+        val dir =
+            File(
+                context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir,
+                "Sendrift",
+            )
+        dir.mkdirs()
+        val destFile = resolveUniqueFile(dir, safeName)
+        val stream: OutputStream = BufferedOutputStream(FileOutputStream(destFile))
+        return object : IncomingItemTarget {
+            override suspend fun writeChunk(bytes: ByteArray) {
+                withContext(Dispatchers.IO) { stream.write(bytes) }
+            }
+
+            override suspend fun commit(): IncomingTargetResult =
+                withContext(Dispatchers.IO) {
+                    stream.flush()
+                    stream.close()
+                    IncomingTargetResult(
+                        savedUri = Uri.fromFile(destFile).toString(),
+                        savedFileName = destFile.name,
+                    )
+                }
+
+            override suspend fun abort() {
+                withContext(Dispatchers.IO) {
+                    runCatching { stream.close() }
+                    runCatching { destFile.delete() }
+                }
+            }
+        }
+    }
+
+    private fun resolveUniqueFile(
+        dir: File,
+        fileName: String,
+    ): File {
+        val candidate = File(dir, fileName)
+        if (!candidate.exists()) return candidate
+        val base = fileName.substringBeforeLast('.', fileName)
+        val ext = fileName.substringAfterLast('.', "")
+        var index = 1
+        while (true) {
+            val nextName = if (ext.isNotEmpty()) "$base ($index).$ext" else "$base ($index)"
+            val file = File(dir, nextName)
+            if (!file.exists()) return file
+            index++
+        }
+    }
+
+    private companion object {
+        val GALLERY_IMAGE_MIMES =
+            setOf(
+                "image/jpeg",
+                "image/jpg",
+                "image/png",
+                "image/webp",
+                "image/gif",
+                "image/heic",
+                "image/heif",
+            )
+
+        val GALLERY_VIDEO_MIMES =
+            setOf(
+                "video/mp4",
+                "video/quicktime",
+                "video/webm",
+                "video/x-matroska",
+                "video/3gpp",
+            )
+    }
+}

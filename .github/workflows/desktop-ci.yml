@@ -1,0 +1,88 @@
+name: Desktop CI
+
+on:
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Package ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macOS-arm64
+            runner: macos-15
+            architecture: ARM64
+            extension: dmg
+          - platform: Windows-x64
+            runner: windows-2025
+            architecture: X64
+            extension: exe
+          - platform: Ubuntu-x64
+            runner: ubuntu-24.04
+            architecture: X64
+            extension: deb
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Verify runner architecture
+        shell: bash
+        run: test "$RUNNER_ARCH" = "${{ matrix.architecture }}"
+
+      - name: Install fakeroot
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes fakeroot
+
+      - name: Set up WiX 3 for JDK 17
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $wix = Get-ChildItem "${env:ProgramFiles(x86)}\WiX Toolset v3.*" -Directory -ErrorAction SilentlyContinue |
+            Sort-Object Name -Descending | Select-Object -First 1
+          if (-not $wix) {
+            choco install wixtoolset --version=3.14.1 --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "WiX installation failed" }
+            $wix = Get-ChildItem "${env:ProgramFiles(x86)}\WiX Toolset v3.*" -Directory |
+              Sort-Object Name -Descending | Select-Object -First 1
+          }
+          $wixBin = Join-Path $wix.FullName "bin"
+          if (!(Test-Path (Join-Path $wixBin "candle.exe")) -or !(Test-Path (Join-Path $wixBin "light.exe"))) {
+            throw "WiX 3 executables were not found"
+          }
+          $wixBin | Out-File -FilePath $env:GITHUB_PATH -Append
+
+      - name: Test and package on macOS or Ubuntu
+        if: runner.os != 'Windows'
+        run: ./gradlew :shared:jvmTest :desktopApp:packageDistributionForCurrentOS --no-daemon
+
+      - name: Test and package on Windows
+        if: runner.os == 'Windows'
+        run: .\gradlew.bat :shared:jvmTest :desktopApp:packageDistributionForCurrentOS --no-daemon
+
+      - name: Upload internal installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: sendrift-${{ matrix.platform }}
+          path: desktopApp/build/compose/binaries/main/**/*.${{ matrix.extension }}
+          if-no-files-found: error

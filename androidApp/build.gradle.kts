@@ -87,7 +87,7 @@ android {
                 .get()
                 .toInt()
         versionCode = releaseVersionCodeInput?.toIntOrNull() ?: 1
-        versionName = releaseVersionNameInput?.takeIf { it.isNotBlank() } ?: "0.1.0"
+        versionName = releaseVersionNameInput?.takeIf { it.isNotBlank() } ?: "1.0.0"
     }
     packaging {
         resources {

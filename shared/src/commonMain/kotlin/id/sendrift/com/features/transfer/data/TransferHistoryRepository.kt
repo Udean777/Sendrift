@@ -4,9 +4,12 @@ import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import id.sendrift.com.core.database.SendriftDatabase
 import id.sendrift.com.core.database.Transfer_history
+import id.sendrift.com.core.util.parseEnumOrDefault
 import id.sendrift.com.features.transfer.domain.DeviceOS
+import id.sendrift.com.features.transfer.domain.TransferItemKind
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -30,6 +33,8 @@ data class TransferHistoryRecord(
     val isIncoming: Boolean,
     val durationMs: Long,
     val createdAt: Long,
+    val itemKind: TransferItemKind = TransferItemKind.FILE,
+    val textContent: String? = null,
 )
 
 interface TransferHistoryRepository {
@@ -46,7 +51,7 @@ interface TransferHistoryRepository {
 
 class SqlDelightTransferHistoryRepository(
     database: SendriftDatabase,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : TransferHistoryRepository {
     private val queries = database.sendriftDatabaseQueries
 
@@ -86,6 +91,8 @@ class SqlDelightTransferHistoryRepository(
                 is_incoming = if (record.isIncoming) 1L else 0L,
                 duration_ms = record.durationMs,
                 created_at = record.createdAt,
+                item_kind = record.itemKind.name,
+                text_content = record.textContent,
             )
         }
 
@@ -101,14 +108,14 @@ private fun Transfer_history.toDomain(): TransferHistoryRecord =
         sessionId = session_id,
         peerId = peer_id,
         peerName = peer_name,
-        peerOs = DeviceOS.entries.firstOrNull { it.name == peer_os } ?: DeviceOS.ANDROID,
+        peerOs = parseEnumOrDefault(peer_os, DeviceOS.ANDROID),
         fileName = file_name,
         mimeType = mime_type,
         sizeBytes = size_bytes,
-        status =
-            TransferRecordStatus.entries.firstOrNull { it.name == status }
-                ?: TransferRecordStatus.COMPLETED,
+        status = parseEnumOrDefault(status, TransferRecordStatus.COMPLETED),
         isIncoming = is_incoming == 1L,
         durationMs = duration_ms,
         createdAt = created_at,
+        itemKind = parseEnumOrDefault(item_kind, TransferItemKind.FILE),
+        textContent = text_content,
     )

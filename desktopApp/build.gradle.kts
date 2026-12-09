@@ -1,0 +1,71 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    alias(libs.plugins.kotlinMultiplatform)
+    alias(libs.plugins.composeMultiplatform)
+    alias(libs.plugins.composeCompiler)
+    alias(libs.plugins.ktlint)
+}
+
+kotlin {
+    jvm {
+        compilerOptions {
+            jvmTarget = JvmTarget.JVM_17
+        }
+    }
+    sourceSets {
+        jvmMain.dependencies {
+            implementation(project(":shared"))
+            implementation(compose.desktop.currentOs)
+            implementation(libs.compose.material3)
+            implementation(libs.kotlinx.coroutines.swing)
+        }
+    }
+}
+
+val desktopPackageVersion =
+    providers
+        .environmentVariable("VERSION_NAME")
+        .orNull
+        ?.takeIf { it.isNotBlank() }
+        ?: (findProperty("versionName") as String?)?.takeIf { it.isNotBlank() }
+        ?: "1.0.0"
+
+compose.desktop {
+    application {
+        mainClass = "id.sendrift.com.desktop.MainKt"
+        nativeDistributions {
+            targetFormats(TargetFormat.Dmg, TargetFormat.Exe, TargetFormat.Deb)
+            packageName = "Sendrift"
+            packageVersion = desktopPackageVersion
+            includeAllModules = true
+            macOS {
+                bundleID = "id.sendrift.com.desktop"
+                minimumSystemVersion = "13.0"
+                infoPlist {
+                    extraKeysRawXml =
+                        """
+                        <key>NSLocalNetworkUsageDescription</key>
+                        <string>Sendrift discovers nearby devices and transfers files on your local network.</string>
+                        <key>NSBonjourServices</key>
+                        <array><string>_sendrift._tcp</string></array>
+                        """.trimIndent()
+                }
+            }
+            windows {
+                menu = true
+                shortcut = true
+                perUserInstall = true
+                upgradeUuid = "8f4d6a2e-7b1c-4e9f-9a3d-2c5b8e1f4a70"
+            }
+            linux {
+                packageName = "sendrift"
+                debMaintainer = "Sendrift <noreply@sendrift.id>"
+                menuGroup = "Network"
+                appCategory = "Network"
+                shortcut = true
+            }
+        }
+    }
+}

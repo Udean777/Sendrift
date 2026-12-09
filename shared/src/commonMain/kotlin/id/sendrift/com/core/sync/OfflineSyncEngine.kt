@@ -91,7 +91,7 @@ class OfflineSyncEngine(
                             is ConflictOutcome.KeepClient -> {
                                 repository.save(outcome.record)
                                 syncQueue.enqueueUpsert(
-                                    operationId = "$operationId-retry",
+                                    operationId = nextRetryOperationId(operationId),
                                     record = outcome.record,
                                     clientUpdatedAt =
                                         maxOf(
@@ -130,6 +130,17 @@ class OfflineSyncEngine(
                 syncQueue.markFailed(operationId, message)
             }
             return SyncResult.Failed(error = e, pendingCount = syncQueue.listPending().size)
+        }
+    }
+
+    private companion object {
+        val RETRY_SUFFIX_REGEX = Regex("^(.*)-retry(?:-(\\d+))?$")
+
+        fun nextRetryOperationId(operationId: String): String {
+            val match = RETRY_SUFFIX_REGEX.matchEntire(operationId) ?: return "$operationId-retry"
+            val base = match.groupValues[1]
+            val currentAttempt = match.groupValues[2].toIntOrNull() ?: 1
+            return "$base-retry-${currentAttempt + 1}"
         }
     }
 }

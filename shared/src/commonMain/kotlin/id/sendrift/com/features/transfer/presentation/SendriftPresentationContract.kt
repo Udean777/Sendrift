@@ -55,7 +55,6 @@ data class SendriftUiState(
 }
 
 sealed interface SendriftAction {
-    // App lifecycle & discovery
     data object OnForeground : SendriftAction
 
     data object OnBackground : SendriftAction
@@ -66,7 +65,6 @@ sealed interface SendriftAction {
 
     data object RefreshDiscovery : SendriftAction
 
-    // Screen 1: Nearby Devices (with HP A confirmation)
     data class PrepareSendFiles(
         val peer: PeerDevice,
         val items: List<TransferItem>,
@@ -86,7 +84,6 @@ sealed interface SendriftAction {
         val items: List<TransferItem>,
     ) : SendriftAction
 
-    // Screen 2: Active Transfer Queue & HP B confirmation
     data class ReceiveIncomingRequest(
         val session: TransferSession,
         val verificationCode: String = "",
@@ -115,7 +112,6 @@ sealed interface SendriftAction {
 
     data object DismissCompletedOrError : SendriftAction
 
-    // Screen 3: Transfer History & Search + Offline Sync
     data class UpdateSearchQuery(
         val query: String,
     ) : SendriftAction
