@@ -489,7 +489,7 @@ jobs:
             if hdiutil create \
               -volname "Sendrift Installer" \
               -srcfolder "$STAGING" \
-              -ov -format UDZO \
+              -ov -format ULFO \
               "dist/$DMG_NAME"; then
               break
             fi

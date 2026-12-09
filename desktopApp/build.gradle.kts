@@ -39,7 +39,13 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Exe, TargetFormat.Deb)
             packageName = "Sendrift"
             packageVersion = desktopPackageVersion
-            includeAllModules = true
+            modules(
+                "java.instrument",
+                "java.management",
+                "java.sql",
+                "jdk.crypto.ec",
+                "jdk.unsupported",
+            )
             macOS {
                 bundleID = "id.sendrift.com.desktop"
                 minimumSystemVersion = "13.0"
