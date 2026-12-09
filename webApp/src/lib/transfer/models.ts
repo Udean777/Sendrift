@@ -1,0 +1,223 @@
+export const DEFAULT_APPROVAL_TIMEOUT_MS = 45_000;
+export const CHUNK_SIZE_BYTES = 16_384;
+export const MAX_INLINE_TEXT_BYTES = 256 * 1024;
+
+export type TransferItemKind = 'FILE' | 'MEDIA' | 'TEXT' | 'LINK';
+export type TransferDirection = 'SENT' | 'RECEIVED';
+export type TransferRecordStatus = 'COMPLETED' | 'FAILED' | 'CANCELLED' | 'DECLINED';
+
+export interface WebPeerDevice {
+  peerId: string;
+  name: string;
+  os: string;
+  transport?: 'webrtc' | 'relay';
+  joinedAtMs: number;
+}
+
+export interface TransferItem {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  bytesTransferred: number;
+  kind: TransferItemKind;
+  textContent?: string;
+  blobUrl?: string;
+  file?: File;
+}
+
+export interface TransferSession {
+  sessionId: string;
+  peer: WebPeerDevice;
+  items: TransferItem[];
+  isIncoming: boolean;
+}
+
+export type TransferState =
+  | { kind: 'Idle' }
+  | { kind: 'ConfirmingSend'; session: TransferSession }
+  | {
+      kind: 'WaitingForPeerApproval';
+      session: TransferSession;
+      verificationCode: string;
+      expiresAtMs: number;
+    }
+  | {
+      kind: 'AwaitingApproval';
+      session: TransferSession;
+      verificationCode: string;
+      expiresAtMs: number;
+    }
+  | {
+      kind: 'Transferring';
+      session: TransferSession;
+      throughputBytesPerSecond: number;
+    }
+  | {
+      kind: 'Completed';
+      session: TransferSession;
+      durationMs: number;
+    }
+  | {
+      kind: 'Error';
+      message: string;
+      retryable: boolean;
+    };
+
+export interface TransferHistoryRecord {
+  id: string;
+  sessionId: string;
+  peerName: string;
+  peerOs: string;
+  direction: TransferDirection;
+  status: TransferRecordStatus;
+  totalBytes: number;
+  itemCount: number;
+  summary: string;
+  timestampMs: number;
+  durationMs: number;
+}
+
+const textEncoder = new TextEncoder();
+
+export function detectTextTransferKind(rawText: string): TransferItemKind {
+  const trimmed = rawText.trim();
+  if (!trimmed || /\s/.test(trimmed)) {
+    return 'TEXT';
+  }
+  const lower = trimmed.toLowerCase();
+  if (!lower.startsWith('http://') && !lower.startsWith('https://')) {
+    return 'TEXT';
+  }
+  const hostPart = trimmed
+    .slice(trimmed.indexOf('://') + 3)
+    .split('/')[0]
+    .split('?')[0]
+    .split('#')[0];
+  const hostOnly = hostPart.split(':')[0];
+  if (hostOnly && (hostOnly.includes('.') || hostOnly.toLowerCase() === 'localhost')) {
+    return 'LINK';
+  }
+  return 'TEXT';
+}
+
+export function createTextTransferItem(id: string, rawText: string): TransferItem {
+  const normalized = rawText.trim();
+  const kind = detectTextTransferKind(normalized);
+  const byteCount = Math.max(1, textEncoder.encode(normalized).byteLength);
+
+  let fileName: string;
+  if (kind === 'LINK') {
+    const host = normalized
+      .slice(normalized.indexOf('://') + 3)
+      .split('/')[0]
+      .split('?')[0]
+      .split('#')[0]
+      .split(':')[0]
+      .trim();
+    fileName = host ? `Link (${host})` : 'Shared link';
+  } else {
+    const firstLine =
+      normalized
+        .split(/\r?\n/)
+        .find((line) => line.trim().length > 0)
+        ?.trim() ?? '';
+    const snippet = firstLine.length > 32 ? firstLine.slice(0, 32).trimEnd() : firstLine;
+    fileName = snippet ? `Note - ${snippet}` : 'Shared note';
+  }
+
+  return {
+    id,
+    fileName,
+    mimeType: 'text/plain; charset=utf-8',
+    sizeBytes: byteCount,
+    bytesTransferred: 0,
+    kind,
+    textContent: normalized,
+  };
+}
+
+export function createFileTransferItem(id: string, file: File): TransferItem {
+  const mime = (file.type || 'application/octet-stream').toLowerCase();
+  const kind: TransferItemKind =
+    mime.startsWith('image/') || mime.startsWith('video/') || mime.startsWith('audio/')
+      ? 'MEDIA'
+      : 'FILE';
+
+  return {
+    id,
+    fileName: file.name || 'unnamed-file',
+    mimeType: file.type || 'application/octet-stream',
+    sizeBytes: file.size,
+    bytesTransferred: 0,
+    kind,
+    file,
+  };
+}
+
+export function generateId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+export function generateVerificationCode(): string {
+  const array = new Uint32Array(1);
+  crypto.getRandomValues(array);
+  return String(array[0] % 10_000).padStart(4, '0');
+}
+
+export function generateRoomCode(): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const array = new Uint8Array(6);
+  crypto.getRandomValues(array);
+  let code = '';
+  for (let i = 0; i < 6; i += 1) {
+    code += alphabet[array[i] % alphabet.length];
+  }
+  return code;
+}
+
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  const exponent = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+  const value = bytes / 1024 ** exponent;
+  if (exponent === 0) return `${Math.round(value)} B`;
+  return `${value >= 100 ? value.toFixed(0) : value >= 10 ? value.toFixed(1) : value.toFixed(2)} ${units[exponent]}`;
+}
+
+export function formatSpeedMbps(bytesPerSecond: number): string {
+  if (!Number.isFinite(bytesPerSecond) || bytesPerSecond <= 0) return '0.0 Mbps';
+  const mbps = (bytesPerSecond * 8) / 1_000_000;
+  return `${mbps >= 100 ? mbps.toFixed(0) : mbps.toFixed(1)} Mbps`;
+}
+
+export function computeItemProgress(item: TransferItem): number {
+  if (item.sizeBytes <= 0 && item.bytesTransferred > 0) return 1;
+  if (item.sizeBytes <= 0) return 0;
+  return Math.min(1, Math.max(0, item.bytesTransferred / item.sizeBytes));
+}
+
+export function summarizeSessionItems(items: TransferItem[]): string {
+  if (items.length === 0) return 'Empty transfer';
+  if (items.length === 1) return items[0].fileName;
+  return `${items[0].fileName} + ${items.length - 1} more`;
+}
+
+export function detectBrowserOs(): string {
+  if (typeof navigator === 'undefined') return 'WEB';
+  const ua = navigator.userAgent.toLowerCase();
+  if (ua.includes('android')) return 'ANDROID';
+  if (ua.includes('iphone') || ua.includes('ipad') || ua.includes('ipod')) return 'IOS';
+  if (ua.includes('mac os') || ua.includes('macintosh')) return 'MACOS';
+  if (ua.includes('windows')) return 'WINDOWS';
+  if (ua.includes('linux')) return 'LINUX';
+  return 'WEB';
+}

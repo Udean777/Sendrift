@@ -1,6 +1,6 @@
 # Sendrift KMP
 
-Sendrift is a cross-platform peer-to-peer local network file transfer and transfer-history app for **Android**, **iOS**, **macOS**, **Windows**, and **Linux**, built with Kotlin Multiplatform.
+Sendrift is a cross-platform peer-to-peer file transfer and transfer-history app for **Android**, **iOS**, **macOS**, **Windows**, **Linux**, and **Web**, built with Kotlin Multiplatform plus an Astro/WebRTC browser client.
 
 > Looking for installation instructions for any platform? See [docs/INSTALL.md](docs/INSTALL.md).
 > Looking for architecture diagrams, protocol sequences, module layout, or tech stack details? See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -90,7 +90,20 @@ Or pass `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`, `VERS
      build
    ```
 
-### 4. Release CI/CD Setup (GitHub Actions)
+### 4. Web Setup & Deployment (Cloudflare Pages + Workers)
+Sendrift Web (`webApp/` + `webSignaling/`) uses **Bun**, **Astro 5**, **React 19** (isolated to `/app`), and **WebRTC DataChannels** with Cloudflare Durable Objects signaling.
+
+```bash
+# Terminal 1: Signaling server (http://localhost:8787)
+cd webSignaling && bun install && bun run dev
+
+# Terminal 2: Web app & SEO landing hub (http://localhost:4321)
+cd webApp && bun install && bun run dev
+```
+
+For full production deployment instructions on Cloudflare Pages and Cloudflare Workers, see [docs/WEB_DEPLOYMENT.md](docs/WEB_DEPLOYMENT.md).
+
+### 5. Release CI/CD Setup (GitHub Actions)
 Releases are triggered manually from the **Actions → Release** workflow (`workflow_dispatch` on `main`) with a `bump_type` choice (`patch`, `minor`, `major`, or `custom`). Initial release version starts at `1.0.0` and is injected dynamically across Android (`.apk`, `.aab`), macOS (`.dmg` arm64 + `Casks/sendrift-app.rb`), Windows (`.exe` x64), Linux (`.deb` x64), and iOS KMP tests + Release build verification.
 
 Configure these in **Settings → Secrets and variables → Actions**:

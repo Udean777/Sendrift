@@ -1,0 +1,89 @@
+---
+import '@/styles/global.css';
+import SiteHeader from '@/components/layout/SiteHeader.astro';
+import SiteFooter from '@/components/layout/SiteFooter.astro';
+import { DEFAULT_DESCRIPTION, DEFAULT_SITE_URL, SITE_NAME, resolveCanonicalUrl } from '@/lib/seo';
+
+export interface Props {
+  title: string;
+  description?: string;
+  ogImage?: string;
+  noindex?: boolean;
+  workspace?: boolean;
+  jsonLd?: Record<string, unknown> | Array<Record<string, unknown>>;
+  activeNav?: 'home' | 'download' | 'how-it-works' | 'privacy' | 'app';
+}
+
+const {
+  title,
+  description = DEFAULT_DESCRIPTION,
+  ogImage = '/og-image.svg',
+  noindex = false,
+  workspace = false,
+  jsonLd,
+  activeNav,
+} = Astro.props;
+
+const siteBase = Astro.site ?? new URL(DEFAULT_SITE_URL);
+const canonicalUrl = resolveCanonicalUrl(Astro.url.pathname, siteBase);
+const resolvedOgImage = new URL(ogImage, siteBase).href;
+const schemas = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    <meta name="robots" content={noindex ? 'noindex, nofollow' : 'index, follow'} />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F4EFE6" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#14130E" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={SITE_NAME} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={resolvedOgImage} />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={resolvedOgImage} />
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <script is:inline>
+      (() => {
+        try {
+          const saved = localStorage.getItem('sendrift-theme');
+          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (saved === 'dark' || (!saved && prefersDark)) {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (_) {}
+      })();
+    </script>
+
+    {schemas.map((schema) => (
+      <script is:inline type="application/ld+json" set:html={JSON.stringify(schema)} />
+    ))}
+  </head>
+  <body class="flex min-h-screen flex-col bg-[var(--sr-bg)] text-[var(--sr-ink)]">
+    <a
+      href="#main-content"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-[var(--sr-primary)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[var(--sr-on-primary)]"
+    >
+      Skip to content
+    </a>
+    {!workspace && <SiteHeader activeNav={activeNav} />}
+    <main id="main-content" class="flex-1">
+      <slot />
+    </main>
+    {!workspace && <SiteFooter />}
+  </body>
+</html>

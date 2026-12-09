@@ -1,0 +1,212 @@
+package id.sendrift.com.features.transfer.data
+
+import id.sendrift.com.core.util.parseEnumOrDefault
+import id.sendrift.com.features.transfer.domain.DeviceOS
+import id.sendrift.com.features.transfer.domain.PeerDevice
+import id.sendrift.com.features.transfer.domain.TransferItem
+import id.sendrift.com.features.transfer.domain.TransferItemKind
+import id.sendrift.com.features.transfer.domain.TransferSession
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+
+internal const val WS_PEER_HOST_PREFIX = "ws-peer:"
+internal const val RELAY_CHUNK_SIZE_BYTES = 16_384
+
+internal object WebRelayProtocol {
+    const val ENVELOPE_VERSION: Byte = 0x01
+
+    val json =
+        Json {
+            ignoreUnknownKeys = true
+            encodeDefaults = true
+        }
+
+    fun isRelayPeerHost(host: String): Boolean = host.startsWith(WS_PEER_HOST_PREFIX)
+
+    fun extractRelayPeerId(host: String): String? =
+        if (host.startsWith(WS_PEER_HOST_PREFIX)) {
+            host.removePrefix(WS_PEER_HOST_PREFIX).takeIf { it.isNotBlank() }
+        } else {
+            null
+        }
+
+    fun encodeRelayEnvelope(
+        peerId: String,
+        payload: ByteArray,
+    ): ByteArray {
+        val idBytes = peerId.encodeToByteArray()
+        require(idBytes.size in 1..255) { "peerId length must be 1..255 bytes" }
+        val frame = ByteArray(2 + idBytes.size + payload.size)
+        frame[0] = ENVELOPE_VERSION
+        frame[1] = idBytes.size.toByte()
+        idBytes.copyInto(frame, destinationOffset = 2)
+        payload.copyInto(frame, destinationOffset = 2 + idBytes.size)
+        return frame
+    }
+
+    fun decodeRelayEnvelope(frame: ByteArray): Pair<String, ByteArray>? {
+        if (frame.size < 3 || frame[0] != ENVELOPE_VERSION) return null
+        val idLen = frame[1].toInt() and 0xFF
+        if (idLen <= 0 || 2 + idLen > frame.size) return null
+        val peerId = frame.decodeToString(startIndex = 2, endIndex = 2 + idLen)
+        val payload = frame.copyOfRange(2 + idLen, frame.size)
+        return peerId to payload
+    }
+
+    fun encodeWebChunkFrame(
+        itemId: String,
+        chunk: ByteArray,
+        length: Int = chunk.size,
+        startIndex: Int = 0,
+    ): ByteArray {
+        val idBytes = itemId.encodeToByteArray()
+        require(idBytes.size in 1..1024) { "itemId length must be 1..1024 bytes" }
+        require(startIndex >= 0 && length >= 0 && startIndex + length <= chunk.size) {
+            "Invalid chunk bounds"
+        }
+        val frame = ByteArray(4 + idBytes.size + length)
+        PeerWireProtocol.writeIntBigEndian(frame, 0, idBytes.size)
+        idBytes.copyInto(frame, destinationOffset = 4)
+        chunk.copyInto(
+            frame,
+            destinationOffset = 4 + idBytes.size,
+            startIndex = startIndex,
+            endIndex = startIndex + length,
+        )
+        return frame
+    }
+
+    fun decodeWebChunkFrame(frame: ByteArray): Pair<String, ByteArray>? {
+        if (frame.size < 5) return null
+        val idLength = PeerWireProtocol.readIntBigEndian(frame, 0)
+        if (idLength <= 0 || idLength > frame.size - 4) return null
+        val itemId = frame.decodeToString(startIndex = 4, endIndex = 4 + idLength)
+        val data = frame.copyOfRange(4 + idLength, frame.size)
+        return itemId to data
+    }
+}
+
+@Serializable
+internal data class WsPeerSummaryDto(
+    val peerId: String,
+    val name: String,
+    val os: String = "WEB",
+    val transport: String = "webrtc",
+    val joinedAtMs: Long = 0L,
+)
+
+@Serializable
+internal data class WsServerMessageDto(
+    val type: String,
+    val peerId: String? = null,
+    val roomId: String? = null,
+    val roomMode: String? = null,
+    val peers: List<WsPeerSummaryDto> = emptyList(),
+    val peer: WsPeerSummaryDto? = null,
+    val fromPeerId: String? = null,
+    val payload: JsonObject? = null,
+    val message: String? = null,
+)
+
+@Serializable
+internal data class WsRelayControlOutgoingDto(
+    val type: String = "relay-control",
+    val targetPeerId: String,
+    val payload: JsonObject,
+)
+
+@Serializable
+internal data class WebWireItemMeta(
+    val id: String,
+    val fileName: String,
+    val mimeType: String,
+    val sizeBytes: Long,
+    val kind: TransferItemKind = TransferItemKind.FILE,
+    val textContent: String? = null,
+)
+
+@Serializable
+internal data class WebWireOffer(
+    val type: String = "OFFER",
+    val sessionId: String,
+    val verificationCode: String,
+    val senderName: String,
+    val senderOs: String,
+    val items: List<WebWireItemMeta>,
+)
+
+@Serializable
+internal data class WebWireResponse(
+    val type: String = "RESPONSE",
+    val sessionId: String,
+    val decision: String,
+    val reason: String? = null,
+)
+
+@Serializable
+internal data class WebWireFileEvent(
+    val type: String,
+    val sessionId: String,
+    val itemId: String,
+)
+
+@Serializable
+internal data class WebWireSessionAck(
+    val type: String = "SESSION_ACK",
+    val sessionId: String,
+)
+
+@Serializable
+internal data class WebWireCancel(
+    val type: String = "CANCEL",
+    val sessionId: String,
+    val reason: String? = null,
+)
+
+internal fun WsPeerSummaryDto.toPeerDevice(): PeerDevice =
+    PeerDevice(
+        id = "ws:$peerId",
+        name = name,
+        os = parseEnumOrDefault(os, DeviceOS.WEB),
+        host = "$WS_PEER_HOST_PREFIX$peerId",
+        port = 0,
+        isTrusted = false,
+    )
+
+internal fun TransferItem.toWebWireMeta(): WebWireItemMeta =
+    WebWireItemMeta(
+        id = id,
+        fileName = fileName,
+        mimeType = mimeType,
+        sizeBytes = sizeBytes,
+        kind = kind,
+        textContent = textContent,
+    )
+
+internal fun WebWireOffer.toIncomingTransferSession(fromPeerId: String): TransferSession =
+    TransferSession(
+        sessionId = sessionId,
+        peer =
+            PeerDevice(
+                id = "ws:$fromPeerId",
+                name = senderName,
+                os = parseEnumOrDefault(senderOs, DeviceOS.WEB),
+                host = "$WS_PEER_HOST_PREFIX$fromPeerId",
+                port = 0,
+                isTrusted = false,
+            ),
+        items =
+            items.map { item ->
+                TransferItem(
+                    id = item.id,
+                    fileName = sanitizeReceivedFileName(item.fileName),
+                    mimeType = item.mimeType,
+                    sizeBytes = item.sizeBytes,
+                    bytesTransferred = 0L,
+                    kind = item.kind,
+                    textContent = item.textContent,
+                )
+            },
+        isIncoming = true,
+    )

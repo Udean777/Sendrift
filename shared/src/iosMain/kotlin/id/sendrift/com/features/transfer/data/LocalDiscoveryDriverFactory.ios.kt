@@ -86,6 +86,10 @@ actual class LocalDiscoveryDriverFactory {
 
     actual fun createPeerSessionTransport(): PeerSessionTransport = IosNwPeerSessionTransport(sharedNode)
 
+    internal actual fun localIdentity(): LocalDeviceIdentity = identity
+
+    internal actual fun createTransferStorage(): PlatformTransferStorage = IosIncomingStorage()
+
     private companion object {
         const val KEY_DEVICE_ID = "sendrift_device_id"
 

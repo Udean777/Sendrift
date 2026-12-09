@@ -1,0 +1,151 @@
+---
+export interface Props {
+  activeNav?: 'home' | 'download' | 'how-it-works' | 'privacy' | 'app';
+}
+
+const { activeNav } = Astro.props;
+
+const navLinks: Array<{ href: string; label: string; key: NonNullable<Props['activeNav']> }> = [
+  { href: '/', label: 'Home', key: 'home' },
+  { href: '/download', label: 'Download', key: 'download' },
+  { href: '/how-it-works', label: 'How It Works', key: 'how-it-works' },
+];
+
+const mobileLinks: Array<{ href: string; label: string; key: NonNullable<Props['activeNav']> }> = [
+  ...navLinks,
+  { href: '/privacy', label: 'Privacy', key: 'privacy' },
+];
+---
+
+<header class="sticky top-0 z-40 border-b border-[var(--sr-border)] bg-[var(--sr-surface)]/95 backdrop-blur-md">
+  <div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+    <a
+      href="/"
+      class="inline-flex items-center gap-2.5 rounded-lg px-1 py-0.5 text-lg font-bold tracking-tight text-[var(--sr-ink)] no-underline"
+    >
+      <span
+        class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--sr-primary)] text-[var(--sr-on-primary)]"
+        aria-hidden="true"
+      >
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7 17L17 7" />
+          <path d="M7 7h10v10" />
+        </svg>
+      </span>
+      <span>Sendrift</span>
+    </a>
+
+    <nav aria-label="Primary" class="flex items-center gap-1.5 sm:gap-2">
+      <ul class="hidden items-center gap-1 sm:flex">
+        {navLinks.map((item) => {
+          const isActive = activeNav === item.key;
+          return (
+            <li>
+              <a
+                href={item.href}
+                aria-current={isActive ? 'page' : undefined}
+                class:list={[
+                  'rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors no-underline',
+                  isActive
+                    ? 'bg-[var(--sr-primary-container)] text-[var(--sr-on-primary-container)]'
+                    : 'text-[var(--sr-muted)] hover:bg-[var(--sr-surface-variant)] hover:text-[var(--sr-ink)]',
+                ]}
+              >
+                {item.label}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+
+      <button
+        type="button"
+        id="sr-theme-toggle"
+        aria-label="Toggle color theme"
+        class="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg border border-[var(--sr-border)] bg-[var(--sr-surface-variant)] text-[var(--sr-ink)] transition-colors hover:border-[var(--sr-primary)]"
+      >
+        <svg class="h-4 w-4 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z" />
+        </svg>
+        <svg class="hidden h-4 w-4 dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+        </svg>
+      </button>
+
+      <a
+        href="/app"
+        aria-current={activeNav === 'app' ? 'page' : undefined}
+        class="inline-flex min-h-11 items-center rounded-full bg-[var(--sr-primary)] px-3 py-2 text-xs font-semibold text-[var(--sr-on-primary)] no-underline transition-opacity hover:opacity-90 sm:px-3.5 sm:text-sm"
+      >
+        Open Web App
+      </a>
+
+      <button
+        type="button"
+        id="sr-mobile-menu-toggle"
+        aria-label="Toggle navigation menu"
+        aria-expanded="false"
+        aria-controls="sr-mobile-nav"
+        class="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg border border-[var(--sr-border)] bg-[var(--sr-surface-variant)] text-[var(--sr-ink)] sm:hidden"
+      >
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+    </nav>
+  </div>
+
+  <div
+    id="sr-mobile-nav"
+    hidden
+    class="border-t border-[var(--sr-border)] bg-[var(--sr-surface)] px-4 py-3 sm:hidden"
+  >
+    <nav aria-label="Mobile" class="flex flex-col gap-1">
+      {mobileLinks.map((item) => {
+        const isActive = activeNav === item.key;
+        return (
+          <a
+            href={item.href}
+            aria-current={isActive ? 'page' : undefined}
+            class:list={[
+              'flex min-h-11 items-center rounded-lg px-3 py-2.5 text-sm font-semibold no-underline',
+              isActive
+                ? 'bg-[var(--sr-primary-container)] text-[var(--sr-on-primary-container)]'
+                : 'text-[var(--sr-ink)] hover:bg-[var(--sr-surface-variant)]',
+            ]}
+          >
+            {item.label}
+          </a>
+        );
+      })}
+    </nav>
+  </div>
+</header>
+
+<script is:inline>
+  (() => {
+    const themeBtn = document.getElementById('sr-theme-toggle');
+    if (themeBtn) {
+      themeBtn.addEventListener('click', () => {
+        const root = document.documentElement;
+        const nextDark = !root.classList.contains('dark');
+        root.classList.toggle('dark', nextDark);
+        try {
+          localStorage.setItem('sendrift-theme', nextDark ? 'dark' : 'light');
+        } catch (_) {}
+      });
+    }
+
+    const menuBtn = document.getElementById('sr-mobile-menu-toggle');
+    const mobileNav = document.getElementById('sr-mobile-nav');
+    if (menuBtn && mobileNav) {
+      menuBtn.addEventListener('click', () => {
+        const isExpanded = menuBtn.getAttribute('aria-expanded') === 'true';
+        const nextExpanded = !isExpanded;
+        menuBtn.setAttribute('aria-expanded', String(nextExpanded));
+        mobileNav.hidden = !nextExpanded;
+      });
+    }
+  })();
+</script>

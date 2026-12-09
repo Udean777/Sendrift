@@ -30,4 +30,5 @@ fun DeviceOS.displayLabel(): String =
         DeviceOS.MACOS -> "macOS"
         DeviceOS.WINDOWS -> "Windows"
         DeviceOS.LINUX -> "Linux"
+        DeviceOS.WEB -> "Web"
     }

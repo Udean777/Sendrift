@@ -1,12 +1,8 @@
 package id.sendrift.com.ui
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,23 +35,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import id.sendrift.com.features.transfer.domain.DeviceOS
-import id.sendrift.com.features.transfer.presentation.displayLabel
 import kotlinx.coroutines.delay
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
-fun SendriftPanel(
+fun SendriftCard(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surface,
     borderColor: Color = SendriftThemeExtras.palette.border,
-    cornerRadius: Dp = 14.dp,
+    cornerRadius: Dp = 20.dp,
+    contentPadding: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
@@ -63,95 +61,130 @@ fun SendriftPanel(
         shape = RoundedCornerShape(cornerRadius),
         border = BorderStroke(1.dp, borderColor),
     ) {
-        Column(content = content)
+        Column(modifier = Modifier.padding(contentPadding), content = content)
     }
 }
 
 @Composable
-fun StatusTag(
+fun StatusPill(
     label: String,
     containerColor: Color,
     contentColor: Color,
     modifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = null,
 ) {
-    Surface(
-        modifier = modifier,
-        color = containerColor,
-        shape = MaterialTheme.shapes.extraSmall,
+    Row(
+        modifier =
+            modifier
+                .clip(CircleShape)
+                .background(containerColor)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        leading?.invoke()
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium,
             color = contentColor,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            maxLines = 1,
         )
     }
 }
 
 @Composable
-fun OsTag(
-    os: DeviceOS,
+fun CircleIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    size: Dp = 44.dp,
+    iconSize: Dp = 18.dp,
+    enabled: Boolean = true,
 ) {
     val palette = SendriftThemeExtras.palette
-    val (bg, fg) =
-        when (os) {
-            DeviceOS.ANDROID -> palette.emeraldContainer to palette.onEmeraldContainer
-            DeviceOS.IOS, DeviceOS.MACOS -> palette.cobaltContainer to palette.onCobaltContainer
-            DeviceOS.WINDOWS, DeviceOS.LINUX -> palette.amberContainer to palette.onAmberContainer
+    Surface(
+        modifier =
+            modifier
+                .size(size)
+                .clip(CircleShape)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        shape = CircleShape,
+        color = containerColor,
+        border = BorderStroke(1.dp, palette.border),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = if (enabled) contentColor else contentColor.copy(alpha = 0.45f),
+                modifier = Modifier.size(iconSize),
+            )
         }
-    StatusTag(
-        label = os.displayLabel().uppercase(),
-        containerColor = bg,
-        contentColor = fg,
-        modifier = modifier,
-    )
+    }
 }
 
 @Composable
-fun BeaconDot(
-    isActive: Boolean,
-    activeColor: Color,
-    idleColor: Color,
+fun PillActionButton(
+    label: String,
+    background: Color,
+    foreground: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+) {
+    val alpha = if (enabled) 1f else 0.5f
+    Row(
+        modifier =
+            modifier
+                .heightIn(min = 44.dp)
+                .clip(CircleShape)
+                .background(background.copy(alpha = alpha))
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = foreground.copy(alpha = alpha),
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = foreground.copy(alpha = alpha),
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+fun NavCountBadge(
+    count: String,
     modifier: Modifier = Modifier,
 ) {
-    val animatedAlpha =
-        if (isActive) {
-            val transition = rememberInfiniteTransition(label = "beacon_dot")
-            transition.animateFloat(
-                initialValue = 0.35f,
-                targetValue = 1f,
-                animationSpec =
-                    infiniteRepeatable(
-                        animation = tween(durationMillis = 850),
-                        repeatMode = RepeatMode.Reverse,
-                    ),
-                label = "beacon_alpha",
-            )
-        } else {
-            null
-        }
-
+    val palette = SendriftThemeExtras.palette
     Box(
-        modifier = modifier.size(14.dp),
+        modifier =
+            modifier
+                .clip(CircleShape)
+                .background(palette.terracotta)
+                .padding(horizontal = 6.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
-        if (animatedAlpha != null) {
-            Box(
-                modifier =
-                    Modifier
-                        .size(14.dp)
-                        .graphicsLayer { alpha = animatedAlpha.value * 0.35f }
-                        .clip(CircleShape)
-                        .background(activeColor),
-            )
-        }
-        Box(
-            modifier =
-                Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(if (isActive) activeColor else idleColor),
+        Text(
+            text = count,
+            style = SendriftThemeExtras.monoDigitStyle,
+            fontWeight = FontWeight.SemiBold,
+            color = palette.onTerracotta,
         )
     }
 }
@@ -187,7 +220,7 @@ fun InlineTextContentCard(
     val copiedState = rememberTransientState(resetValue = false, duration = 1_800.milliseconds, key1 = text)
 
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(16.dp),
         color = palette.tonalSurface,
         border = BorderStroke(1.dp, palette.border),
         modifier = modifier.fillMaxWidth(),
@@ -201,7 +234,7 @@ fun InlineTextContentCard(
                     text = text,
                     style =
                         if (isLink) {
-                            SendriftThemeExtras.monoDigitStyle.copy(color = palette.cobaltBlue)
+                            SendriftThemeExtras.monoDigitStyle.copy(color = palette.terracotta)
                         } else {
                             textStyle
                         },
@@ -218,8 +251,8 @@ fun InlineTextContentCard(
                         copiedState.value = true
                         onCopy()
                     },
-                    shape = MaterialTheme.shapes.small,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     modifier =
                         Modifier
                             .weight(1f)
@@ -237,13 +270,13 @@ fun InlineTextContentCard(
                 if (isLink) {
                     Button(
                         onClick = onOpenLink,
-                        shape = MaterialTheme.shapes.small,
+                        shape = CircleShape,
                         colors =
                             ButtonDefaults.buttonColors(
-                                containerColor = palette.cobaltBlue,
-                                contentColor = palette.onCobaltBlue,
+                                containerColor = palette.terracotta,
+                                contentColor = palette.onTerracotta,
                             ),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         modifier =
                             Modifier
                                 .weight(1f)
@@ -255,7 +288,7 @@ fun InlineTextContentCard(
                             modifier = Modifier.size(15.dp),
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text("Open Link")
+                        Text("Open link")
                     }
                 }
             }

@@ -15,7 +15,7 @@ import java.util.UUID
 @Suppress("EXPECT_ACTUAL_CLASSIFIERS_ARE_IN_BETA_WARNING")
 actual class LocalDiscoveryDriverFactory(
     dataDirectory: Path,
-    downloadsDirectory: Path,
+    private val downloadsDirectory: Path,
 ) {
     private val identity =
         LocalDeviceIdentity(
@@ -32,6 +32,10 @@ actual class LocalDiscoveryDriverFactory(
     actual fun create(): LocalDiscoveryDriver = JvmLocalDiscoveryDriver(identity, transport)
 
     actual fun createPeerSessionTransport(): PeerSessionTransport = transport
+
+    internal actual fun localIdentity(): LocalDeviceIdentity = identity
+
+    internal actual fun createTransferStorage(): PlatformTransferStorage = JvmIncomingStorage(downloadsDirectory)
 }
 
 @Synchronized

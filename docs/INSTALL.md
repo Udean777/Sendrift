@@ -1,8 +1,18 @@
 # Sendrift Installation Guide
 
-Official installation instructions for **Sendrift** across **Android**, **iOS**, **macOS**, **Windows**, and **Linux**.
+Official installation instructions for **Sendrift** across **Android**, **iOS**, **macOS**, **Windows**, **Linux**, and **Web**.
 
 All release binaries are published on [GitHub Releases](https://github.com/Udean777/Sendrift/releases).
+
+---
+
+## Web (Browser · No Install)
+
+Sendrift Web runs directly in any modern Chromium, Firefox, or Safari browser using encrypted WebRTC DataChannels and two-way 4-digit verification—no installation required.
+
+1. Open **`/app`** on your hosted Sendrift Web instance (for example, your Cloudflare Pages deployment).
+2. Devices on the same network are discovered automatically, or you can pair across networks with a **6-character room code** or shareable `/app?room=XXXXXX` link.
+3. Want to self-host or deploy your own instance? Follow [docs/WEB_DEPLOYMENT.md](WEB_DEPLOYMENT.md).
 
 ---
 

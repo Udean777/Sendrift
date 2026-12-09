@@ -33,6 +33,10 @@ val releaseVersionCodeInput =
 val releaseVersionNameInput =
     providers.environmentVariable("VERSION_NAME").orNull
         ?: (findProperty("versionName") as String?)
+val androidSignalingUrl =
+    providers.environmentVariable("SENDRIFT_SIGNALING_URL").orNull
+        ?: (findProperty("sendriftSignalingUrl") as String?)
+        ?: ""
 val requireReleaseSigning =
     providers.environmentVariable("REQUIRE_RELEASE_SIGNING").orNull?.toBoolean() == true
 
@@ -51,6 +55,7 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
     implementation(libs.compose.ui)
+    implementation(libs.phosphor.icons)
 
     implementation(libs.compose.uiToolingPreview)
     debugImplementation(libs.compose.uiTooling)
@@ -88,6 +93,7 @@ android {
                 .toInt()
         versionCode = releaseVersionCodeInput?.toIntOrNull() ?: 1
         versionName = releaseVersionNameInput?.takeIf { it.isNotBlank() } ?: "1.0.0"
+        manifestPlaceholders["sendriftSignalingUrl"] = androidSignalingUrl
     }
     packaging {
         resources {

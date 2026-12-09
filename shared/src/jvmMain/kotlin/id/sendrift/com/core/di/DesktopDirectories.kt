@@ -21,6 +21,7 @@ internal object DesktopDirectories {
                 DeviceOS.LINUX,
                 DeviceOS.ANDROID,
                 DeviceOS.IOS,
+                DeviceOS.WEB,
                 -> (environmentPath("XDG_DATA_HOME") ?: home.resolve(".local/share")).resolve("sendrift")
             }
 

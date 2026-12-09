@@ -19,6 +19,7 @@ kotlin {
             implementation(project(":shared"))
             implementation(compose.desktop.currentOs)
             implementation(libs.compose.material3)
+            implementation(libs.phosphor.icons)
             implementation(libs.kotlinx.coroutines.swing)
         }
     }

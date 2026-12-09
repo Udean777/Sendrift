@@ -1,0 +1,96 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@import "@fontsource-variable/albert-sans";
+@import "@fontsource-variable/commissioner";
+@import "@fontsource-variable/jetbrains-mono";
+
+:root {
+  color-scheme: light;
+  --sr-bg: #F4EFE6;
+  --sr-surface: #FFFDF9;
+  --sr-surface-variant: #EAE3D5;
+  --sr-border: #D8CFC0;
+  --sr-control-border: #8D716B;
+  --sr-ink: #1F2421;
+  --sr-muted: #575D59;
+  --sr-primary: #B83A21;
+  --sr-on-primary: #FFFFFF;
+  --sr-primary-container: #FCEAE6;
+  --sr-on-primary-container: #7A2110;
+  --sr-secondary: #245C43;
+  --sr-on-secondary: #FFFFFF;
+  --sr-secondary-container: #E0EFE7;
+  --sr-on-secondary-container: #245C43;
+  --sr-danger: #BA1A1A;
+  --sr-on-danger: #FFFFFF;
+  --sr-danger-container: #FFDAD6;
+  --sr-on-danger-container: #93000A;
+  --sr-amber: #B45309;
+  --sr-amber-container: #FEF3C7;
+  --sr-on-amber-container: #78350F;
+  --sr-inset-hover: #E5DDD0;
+  --sr-inset-high: #DED5C6;
+}
+
+:root.dark {
+  color-scheme: dark;
+  --sr-bg: #14130E;
+  --sr-surface: #1D1C16;
+  --sr-surface-variant: #2B2A24;
+  --sr-border: #59413C;
+  --sr-control-border: #A88A84;
+  --sr-ink: #E7E2D9;
+  --sr-muted: #E1BFB8;
+  --sr-primary: #FFB4A4;
+  --sr-on-primary: #640D00;
+  --sr-primary-container: #B83A21;
+  --sr-on-primary-container: #FFDED7;
+  --sr-secondary: #99D3B3;
+  --sr-on-secondary: #003824;
+  --sr-secondary-container: #19533A;
+  --sr-on-secondary-container: #8BC5A6;
+  --sr-danger: #FFB4AB;
+  --sr-on-danger: #690005;
+  --sr-danger-container: #93000A;
+  --sr-on-danger-container: #FFDAD6;
+  --sr-amber: #FBBF24;
+  --sr-amber-container: #47320F;
+  --sr-on-amber-container: #FEF3C7;
+  --sr-inset-hover: #36352F;
+  --sr-inset-high: #3B3933;
+}
+
+@theme {
+  --font-sans: "Commissioner Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Albert Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+body {
+  background-color: var(--sr-bg);
+  color: var(--sr-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 {
+  font-family: var(--font-display);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--sr-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

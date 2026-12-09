@@ -15,10 +15,13 @@ import id.sendrift.com.core.sync.PendingSyncQueue
 import id.sendrift.com.core.sync.SqlDelightPendingSyncQueue
 import id.sendrift.com.core.time.currentTimeMillis
 import id.sendrift.com.features.transfer.data.ChunkedLoopbackTransport
+import id.sendrift.com.features.transfer.data.CompositeDiscoveryDriver
+import id.sendrift.com.features.transfer.data.CompositePeerSessionTransport
 import id.sendrift.com.features.transfer.data.LocalDiscoveryDriverFactory
 import id.sendrift.com.features.transfer.data.SimulatedLocalDiscoveryDriver
 import id.sendrift.com.features.transfer.data.SqlDelightTransferHistoryRepository
 import id.sendrift.com.features.transfer.data.TransferHistoryRepository
+import id.sendrift.com.features.transfer.data.WebRelayBridge
 import id.sendrift.com.features.transfer.domain.ChunkStreamTransport
 import id.sendrift.com.features.transfer.domain.LocalDiscoveryDriver
 import id.sendrift.com.features.transfer.domain.PeerSessionTransport
@@ -40,48 +43,68 @@ const val DEFAULT_SYNC_BASE_URL = "https://sync.sendrift.local"
 
 fun sendriftSharedModule(
     driverFactory: DatabaseDriverFactory,
-    syncBaseUrl: String = DEFAULT_SYNC_BASE_URL,
+    syncBaseUrl: String? = null,
     discoveryDriverFactory: LocalDiscoveryDriverFactory? = null,
     useSimulatedDiscovery: Boolean = false,
+    webSignalingUrl: String? = null,
 ): Module =
     module {
         single { driverFactory.createDriver() }
         single { SendriftDatabase(get()) }
         single<TransferHistoryRepository> { SqlDelightTransferHistoryRepository(get()) }
-        single<PendingSyncQueue> { SqlDelightPendingSyncQueue(get()) }
 
-        single<TokenProvider> { InMemoryTokenProvider() }
-        single {
-            createSendriftHttpClient(
-                engine = createPlatformHttpClientEngine(),
-                tokenProvider = get(),
-            )
-        }
-        single<SendriftSyncApi> { KtorSendriftSyncApi(httpClient = get(), baseUrl = syncBaseUrl) }
-        single<ConflictResolver> { DefaultConflictResolver() }
-        single {
-            OfflineSyncEngine(
-                repository = get(),
-                syncQueue = get(),
-                syncApi = get(),
-                conflictResolver = get(),
-                clockMs = ::currentTimeMillis,
-            )
+        val normalizedSyncBaseUrl = syncBaseUrl?.trim()?.takeIf { it.isNotEmpty() }
+        if (normalizedSyncBaseUrl != null) {
+            single<PendingSyncQueue> { SqlDelightPendingSyncQueue(get()) }
+            single<TokenProvider> { InMemoryTokenProvider() }
+            single {
+                createSendriftHttpClient(
+                    engine = createPlatformHttpClientEngine(),
+                    tokenProvider = get(),
+                )
+            }
+            single<SendriftSyncApi> { KtorSendriftSyncApi(httpClient = get(), baseUrl = normalizedSyncBaseUrl) }
+            single<ConflictResolver> { DefaultConflictResolver() }
+            single {
+                OfflineSyncEngine(
+                    repository = get(),
+                    syncQueue = get(),
+                    syncApi = get(),
+                    conflictResolver = get(),
+                    clockMs = ::currentTimeMillis,
+                )
+            }
         }
 
+        val normalizedSignalingUrl = webSignalingUrl?.trim()?.takeIf { it.isNotEmpty() }
+        if (!useSimulatedDiscovery && discoveryDriverFactory != null && normalizedSignalingUrl != null) {
+            single {
+                WebRelayBridge(
+                    signalingUrl = normalizedSignalingUrl,
+                    identity = discoveryDriverFactory.localIdentity(),
+                    storage = discoveryDriverFactory.createTransferStorage(),
+                )
+            }
+        }
         single<LocalDiscoveryDriver> {
             if (useSimulatedDiscovery || discoveryDriverFactory == null) {
                 SimulatedLocalDiscoveryDriver()
             } else {
-                discoveryDriverFactory.create()
+                val bridge = getOrNull<WebRelayBridge>()
+                CompositeDiscoveryDriver(
+                    primary = discoveryDriverFactory.create(),
+                    secondary = bridge?.discoveryDriver(),
+                )
             }
         }
         single<ChunkStreamTransport> { ChunkedLoopbackTransport() }
-        single<PeerSessionTransport?> {
-            if (useSimulatedDiscovery || discoveryDriverFactory == null) {
-                null
-            } else {
-                discoveryDriverFactory.createPeerSessionTransport()
+        if (!useSimulatedDiscovery && discoveryDriverFactory != null) {
+            single<PeerSessionTransport> {
+                val bridge = getOrNull<WebRelayBridge>()
+                CompositePeerSessionTransport(
+                    primary = discoveryDriverFactory.createPeerSessionTransport(),
+                    secondary = bridge?.sessionTransport(),
+                )
             }
         }
         single<CoroutineScope> { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
@@ -92,7 +115,7 @@ fun sendriftSharedModule(
                 scope = get(),
                 historyRepository = get(),
                 clockMs = ::currentTimeMillis,
-                syncEngine = get(),
+                syncEngine = getOrNull(),
                 peerSessionTransport = getOrNull(),
             )
         }
@@ -100,8 +123,8 @@ fun sendriftSharedModule(
             SendriftTransferStore(
                 stateMachine = get(),
                 historyRepository = get(),
-                pendingSyncQueue = get(),
-                offlineSyncEngine = get(),
+                pendingSyncQueue = getOrNull(),
+                offlineSyncEngine = getOrNull(),
                 parentScope = get(),
             )
         }
@@ -109,10 +132,11 @@ fun sendriftSharedModule(
 
 fun initKoin(
     driverFactory: DatabaseDriverFactory,
-    syncBaseUrl: String = DEFAULT_SYNC_BASE_URL,
+    syncBaseUrl: String? = null,
     platformModules: List<Module> = emptyList(),
     discoveryDriverFactory: LocalDiscoveryDriverFactory? = null,
     useSimulatedDiscovery: Boolean = false,
+    webSignalingUrl: String? = null,
 ): KoinApplication =
     startKoin {
         modules(
@@ -122,6 +146,7 @@ fun initKoin(
                     syncBaseUrl = syncBaseUrl,
                     discoveryDriverFactory = discoveryDriverFactory,
                     useSimulatedDiscovery = useSimulatedDiscovery,
+                    webSignalingUrl = webSignalingUrl,
                 ),
             ) + platformModules,
         )
@@ -129,10 +154,11 @@ fun initKoin(
 
 fun ensureKoinStarted(
     driverFactory: DatabaseDriverFactory,
-    syncBaseUrl: String = DEFAULT_SYNC_BASE_URL,
+    syncBaseUrl: String? = null,
     platformModules: List<Module> = emptyList(),
     discoveryDriverFactory: LocalDiscoveryDriverFactory? = null,
     useSimulatedDiscovery: Boolean = false,
+    webSignalingUrl: String? = null,
 ): Koin =
     KoinPlatformTools.defaultContext().getOrNull()
         ?: initKoin(
@@ -141,6 +167,7 @@ fun ensureKoinStarted(
             platformModules = platformModules,
             discoveryDriverFactory = discoveryDriverFactory,
             useSimulatedDiscovery = useSimulatedDiscovery,
+            webSignalingUrl = webSignalingUrl,
         ).koin
 
 object SendriftSharedContainer : KoinComponent {
@@ -150,5 +177,5 @@ object SendriftSharedContainer : KoinComponent {
 
     fun getHistoryRepository(): TransferHistoryRepository = get()
 
-    fun getOfflineSyncEngine(): OfflineSyncEngine = get()
+    fun getOfflineSyncEngine(): OfflineSyncEngine? = getKoin().getOrNull()
 }

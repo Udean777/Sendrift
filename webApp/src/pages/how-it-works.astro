@@ -1,0 +1,97 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { DEFAULT_SITE_URL, buildBreadcrumbListJsonLd } from '@/lib/seo';
+
+const siteBase = Astro.site ?? new URL(DEFAULT_SITE_URL);
+const breadcrumbSchema = buildBreadcrumbListJsonLd(
+  [
+    { name: 'Home', path: '/' },
+    { name: 'How It Works', path: '/how-it-works' },
+  ],
+  siteBase.href,
+);
+---
+
+<BaseLayout
+  title="How Sendrift Works — Local LAN TCP & Browser WebRTC P2P"
+  description="Learn how Sendrift discovers nearby devices, protects transfers with two-way 4-digit verification, and streams files directly peer-to-peer without cloud storage."
+  jsonLd={breadcrumbSchema}
+  activeNav="how-it-works"
+>
+  <article class="mx-auto max-w-4xl px-4 py-12 sm:px-6 sm:py-16">
+    <header class="space-y-4 border-b border-[var(--sr-border)] pb-8">
+      <span class="inline-flex rounded-full bg-[var(--sr-primary-container)] px-3 py-1 text-xs font-semibold text-[var(--sr-on-primary-container)]">
+        Architecture &amp; Protocol
+      </span>
+      <h1 class="text-3xl font-bold tracking-tight text-[var(--sr-ink)] sm:text-4xl">
+        How Sendrift transfers files peer-to-peer
+      </h1>
+      <p class="text-base leading-relaxed text-[var(--sr-muted)]">
+        Sendrift pairs two complementary transport layers—direct LAN TCP on native apps and encrypted WebRTC DataChannels on the Web—while enforcing the same two-way consent flow everywhere.
+      </p>
+    </header>
+
+    <div class="mt-10 space-y-10">
+      <section class="space-y-3">
+        <h2 class="text-xl font-bold text-[var(--sr-ink)]">1. Discovery: Native mDNS vs. Web Signaling</h2>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div class="rounded-[20px] border border-[var(--sr-border)] bg-[var(--sr-surface)] p-5">
+            <h3 class="text-sm font-bold text-[var(--sr-ink)]">Native Apps (Android, iOS, Desktop)</h3>
+            <p class="mt-2 text-sm leading-relaxed text-[var(--sr-muted)]">
+              Devices advertise <code class="font-mono text-xs text-[var(--sr-ink)]">_sendrift._tcp</code> over mDNS/Bonjour while in the foreground and discover peers directly on your local Wi-Fi or Ethernet subnet—no internet required.
+            </p>
+          </div>
+          <div class="rounded-[20px] border border-[var(--sr-border)] bg-[var(--sr-surface)] p-5">
+            <h3 class="text-sm font-bold text-[var(--sr-ink)]">Sendrift Web (Browsers)</h3>
+            <p class="mt-2 text-sm leading-relaxed text-[var(--sr-muted)]">
+              Because browsers sandbox mDNS and raw TCP sockets, Sendrift Web uses an ephemeral WebSocket signaling room (matching same-network peers via a daily-salted IP hash, or pairing across networks via a 6-character room code).
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="space-y-3">
+        <h2 class="text-xl font-bold text-[var(--sr-ink)]">2. Two-Way Confirmation &amp; 4-Digit Code</h2>
+        <ol class="list-decimal space-y-2.5 pl-5 text-sm leading-relaxed text-[var(--sr-muted)]">
+          <li>
+            <strong class="text-[var(--sr-ink)]">Sender confirmation:</strong> You pick files, text, or a link and confirm the target device before an offer leaves your device.
+          </li>
+          <li>
+            <strong class="text-[var(--sr-ink)]">4-digit verification &amp; 45s timeout:</strong> Both sender and receiver display the same 4-digit code. The receiver sees the sender&apos;s name, platform, and file summary and has 45 seconds to accept or decline.
+          </li>
+          <li>
+            <strong class="text-[var(--sr-ink)]">Automatic BUSY protection:</strong> If a device is already handling another session, incoming offers are declined cleanly with <code class="font-mono text-xs text-[var(--sr-ink)]">BUSY</code>.
+          </li>
+        </ol>
+      </section>
+
+      <section class="space-y-3">
+        <h2 class="text-xl font-bold text-[var(--sr-ink)]">3. Direct Encrypted Chunk Streaming</h2>
+        <p class="text-sm leading-relaxed text-[var(--sr-muted)]">
+          Once accepted, Sendrift streams framed 16 KB–64 KB chunks directly between devices with live Mbps throughput calculation and cancellation support from either side. On the Web, all file bytes travel over DTLS-encrypted <code class="font-mono text-xs text-[var(--sr-ink)]">RTCDataChannel</code> streams with <code class="font-mono text-xs text-[var(--sr-ink)]">bufferedAmount</code> backpressure control—never touching an intermediary file server.
+        </p>
+      </section>
+
+      <section class="rounded-[20px] border border-[var(--sr-border)] bg-[var(--sr-surface)] p-6">
+        <h2 class="text-lg font-bold text-[var(--sr-ink)]">Ready to try it right now?</h2>
+        <p class="mt-1 text-sm text-[var(--sr-muted)]">
+          Open the browser transfer workspace or grab the native installers for your devices.
+        </p>
+        <div class="mt-4 flex flex-wrap gap-3">
+          <a
+            href="/app"
+            class="inline-flex items-center rounded-full bg-[var(--sr-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--sr-on-primary)] no-underline hover:opacity-90"
+          >
+            Open Web App
+          </a>
+          <a
+            href="/download"
+            class="inline-flex items-center rounded-xl border border-[var(--sr-border)] bg-[var(--sr-surface-variant)] px-4 py-2.5 text-sm font-semibold text-[var(--sr-ink)] no-underline hover:border-[var(--sr-primary)]"
+          >
+            Download Apps
+          </a>
+        </div>
+      </section>
+    </div>
+  </article>
+</BaseLayout>

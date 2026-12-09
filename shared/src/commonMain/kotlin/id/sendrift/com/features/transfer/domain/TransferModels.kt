@@ -9,6 +9,7 @@ enum class DeviceOS {
     MACOS,
     WINDOWS,
     LINUX,
+    WEB,
 }
 
 @Serializable

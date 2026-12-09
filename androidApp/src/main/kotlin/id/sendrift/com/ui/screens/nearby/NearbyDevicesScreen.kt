@@ -3,15 +3,20 @@ package id.sendrift.com.ui.screens.nearby
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,40 +24,57 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import id.sendrift.com.features.transfer.domain.DeviceOS
 import id.sendrift.com.features.transfer.domain.DiscoveryStatus
 import id.sendrift.com.features.transfer.domain.PeerDevice
 import id.sendrift.com.features.transfer.domain.TransferItemKind
+import id.sendrift.com.features.transfer.domain.TransferState
 import id.sendrift.com.features.transfer.domain.createTextTransferItem
 import id.sendrift.com.features.transfer.presentation.SendriftAction
-import id.sendrift.com.ui.SendriftTheme
+import id.sendrift.com.ui.AndroidViewport
+import id.sendrift.com.ui.SendriftCard
+import id.sendrift.com.ui.SendriftIcons
+import id.sendrift.com.ui.SendriftThemeExtras
 import id.sendrift.com.ui.readClipboardPlainText
-import id.sendrift.com.ui.resolveClipboardTransferItem
 import id.sendrift.com.ui.resolveTransferItems
+import id.sendrift.com.ui.screens.transfer.TransferStrip
 import kotlinx.coroutines.launch
 
 @Composable
-fun NearbyDevicesScreen(
+internal fun NearbyDevicesScreen(
     peers: List<PeerDevice>,
     discoveryStatus: DiscoveryStatus,
     isDiscovering: Boolean,
     isAutoDiscoveryPaused: Boolean,
     isTransferActive: Boolean,
+    transferState: TransferState,
+    viewport: AndroidViewport,
+    sidebarOpen: Boolean,
+    onOpenTransfers: () -> Unit,
     onAction: (SendriftAction) -> Unit,
     modifier: Modifier = Modifier,
+    showDockedStrip: Boolean = true,
+    scrollable: Boolean = true,
+    horizontalPadding: Dp = 20.dp,
+    bottomPadding: Dp = 20.dp,
     onShowMessage: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var selectedPeerId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingPickerPeer by remember { mutableStateOf<PeerDevice?>(null) }
-    var sendSourcePeer by remember { mutableStateOf<PeerDevice?>(null) }
     var textComposerPeer by remember { mutableStateOf<PeerDevice?>(null) }
+    var textComposerMode by remember { mutableStateOf(ComposerMode.NOTE) }
+
+    val selectedPeer = peers.firstOrNull { it.id == selectedPeerId } ?: peers.firstOrNull()
 
     val filePickerLauncher =
         rememberLauncherForActivityResult(
@@ -63,7 +85,11 @@ fun NearbyDevicesScreen(
             if (targetPeer != null && uris.isNotEmpty()) {
                 scope.launch {
                     val items = resolveTransferItems(context, uris, TransferItemKind.FILE)
-                    onAction(SendriftAction.PrepareSendFiles(peer = targetPeer, items = items))
+                    if (items.isNotEmpty()) {
+                        onAction(SendriftAction.PrepareSendFiles(peer = targetPeer, items = items))
+                    } else {
+                        onShowMessage("Could not read selected files.")
+                    }
                 }
             }
         }
@@ -77,67 +103,53 @@ fun NearbyDevicesScreen(
             if (targetPeer != null && uris.isNotEmpty()) {
                 scope.launch {
                     val items = resolveTransferItems(context, uris, TransferItemKind.MEDIA)
-                    onAction(SendriftAction.PrepareSendFiles(peer = targetPeer, items = items))
+                    if (items.isNotEmpty()) {
+                        onAction(SendriftAction.PrepareSendFiles(peer = targetPeer, items = items))
+                    } else {
+                        onShowMessage("Could not read selected media.")
+                    }
                 }
             }
         }
 
     NearbyDevicesContent(
         peers = peers,
+        selectedPeer = selectedPeer,
         discoveryStatus = discoveryStatus,
         isDiscovering = isDiscovering,
         isAutoDiscoveryPaused = isAutoDiscoveryPaused,
         isTransferActive = isTransferActive,
-        onRefresh = { onAction(SendriftAction.RefreshDiscovery) },
-        onToggleDiscovery = {
-            if (isDiscovering) {
-                onAction(SendriftAction.StopDiscovery)
-            } else {
-                onAction(SendriftAction.StartDiscovery)
-            }
-        },
+        transferState = transferState,
+        viewport = viewport,
+        sidebarOpen = sidebarOpen,
+        showDockedStrip = showDockedStrip,
+        scrollable = scrollable,
+        horizontalPadding = horizontalPadding,
+        bottomPadding = bottomPadding,
+        onSelectPeer = { selectedPeerId = it.id },
         onStartDiscovery = { onAction(SendriftAction.StartDiscovery) },
-        onOpenSendSheet = { peer -> sendSourcePeer = peer },
+        onPickFiles = { peer ->
+            pendingPickerPeer = peer
+            filePickerLauncher.launch(arrayOf("*/*"))
+        },
+        onPickMedia = { peer ->
+            pendingPickerPeer = peer
+            mediaPickerLauncher.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
+            )
+        },
+        onOpenComposer = { peer, mode ->
+            textComposerMode = mode
+            textComposerPeer = peer
+        },
+        onOpenTransfers = onOpenTransfers,
         modifier = modifier,
     )
-
-    sendSourcePeer?.let { targetPeer ->
-        SendSourceSheet(
-            peer = targetPeer,
-            onDismiss = { sendSourcePeer = null },
-            onPickFiles = {
-                sendSourcePeer = null
-                pendingPickerPeer = targetPeer
-                filePickerLauncher.launch(arrayOf("*/*"))
-            },
-            onPickMedia = {
-                sendSourcePeer = null
-                pendingPickerPeer = targetPeer
-                mediaPickerLauncher.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
-                )
-            },
-            onComposeText = {
-                sendSourcePeer = null
-                textComposerPeer = targetPeer
-            },
-            onSendClipboard = {
-                sendSourcePeer = null
-                scope.launch {
-                    val item = resolveClipboardTransferItem(context)
-                    if (item != null) {
-                        onAction(SendriftAction.PrepareSendFiles(peer = targetPeer, items = listOf(item)))
-                    } else {
-                        onShowMessage("Clipboard is empty. Copy text, a link, or an image first.")
-                    }
-                }
-            },
-        )
-    }
 
     textComposerPeer?.let { targetPeer ->
         TextComposerSheet(
             peer = targetPeer,
+            mode = textComposerMode,
             onDismiss = { textComposerPeer = null },
             onPasteFromClipboard = { readClipboardPlainText(context) },
             onSend = { rawText ->
@@ -156,104 +168,244 @@ fun NearbyDevicesScreen(
 @Composable
 internal fun NearbyDevicesContent(
     peers: List<PeerDevice>,
+    selectedPeer: PeerDevice?,
     discoveryStatus: DiscoveryStatus,
     isDiscovering: Boolean,
     isAutoDiscoveryPaused: Boolean,
     isTransferActive: Boolean,
-    onRefresh: () -> Unit,
-    onToggleDiscovery: () -> Unit,
+    transferState: TransferState,
+    viewport: AndroidViewport,
+    sidebarOpen: Boolean,
+    showDockedStrip: Boolean,
+    scrollable: Boolean,
+    horizontalPadding: Dp,
+    bottomPadding: Dp,
+    onSelectPeer: (PeerDevice) -> Unit,
     onStartDiscovery: () -> Unit,
-    onOpenSendSheet: (PeerDevice) -> Unit,
+    onPickFiles: (PeerDevice) -> Unit,
+    onPickMedia: (PeerDevice) -> Unit,
+    onOpenComposer: (PeerDevice, ComposerMode) -> Unit,
+    onOpenTransfers: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val palette = SendriftThemeExtras.palette
+    val canSend = !isAutoDiscoveryPaused && !isTransferActive && selectedPeer != null
+    val isCompact = viewport == AndroidViewport.COMPACT
+    val headingStyle =
+        when (viewport) {
+            AndroidViewport.COMPACT -> MaterialTheme.typography.titleSmall
+            AndroidViewport.EXPANDED -> MaterialTheme.typography.titleLarge
+            else -> MaterialTheme.typography.titleMedium
+        }
+    val headingColor =
+        if (isCompact) {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        } else {
+            MaterialTheme.colorScheme.onBackground
+        }
+
+    val scrollModifier =
+        if (scrollable) {
+            modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        } else {
+            modifier.fillMaxWidth()
+        }
+
     Column(
         modifier =
-            modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp),
+            scrollModifier
+                .padding(horizontal = horizontalPadding)
+                .padding(top = 4.dp, bottom = bottomPadding),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        Spacer(Modifier.height(14.dp))
-        DiscoveryHeaderCard(
-            discoveryStatus = discoveryStatus,
-            isDiscovering = isDiscovering,
-            isAutoDiscoveryPaused = isAutoDiscoveryPaused,
-            peerCount = peers.size,
-            onRefresh = onRefresh,
-            onToggleDiscovery = onToggleDiscovery,
-        )
-
-        Spacer(Modifier.height(14.dp))
-
-        if (peers.isEmpty()) {
-            EmptyDiscoveryState(
-                discoveryStatus = discoveryStatus,
-                isDiscovering = isDiscovering,
-                onStartDiscovery = onStartDiscovery,
-            )
-        } else {
-            Text(
-                text = "NEARBY PEERS (${peers.size})",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-            )
-            Spacer(Modifier.height(4.dp))
-            LazyColumn(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .testTag("nearby_peers_list"),
-                contentPadding = PaddingValues(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+        // 1. Nearby Devices
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                items(
-                    items = peers,
-                    key = { it.id },
-                    contentType = { "peer_device" },
-                ) { peer ->
-                    PeerDeviceCard(
-                        peer = peer,
-                        isTransferActive = isTransferActive,
-                        onOpenSendSheet = { onOpenSendSheet(peer) },
+                Text(
+                    text = "1. Pick a nearby device",
+                    style = headingStyle,
+                    color = headingColor,
+                )
+                if (!isAutoDiscoveryPaused && selectedPeer != null) {
+                    Text(
+                        text = "${selectedPeer.name} selected",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.onTerracottaContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-        }
-    }
-}
 
-@Preview(showBackground = true)
-@Composable
-internal fun NearbyDevicesContentPreview() {
-    val previewPeers =
-        listOf(
-            PeerDevice(
-                id = "peer-1",
-                name = "Pixel 9 Pro",
-                host = "192.168.1.42",
-                port = 52891,
-                os = DeviceOS.ANDROID,
-                isTrusted = true,
-            ),
-            PeerDevice(
-                id = "peer-2",
-                name = "MacBook Pro",
-                host = "192.168.1.18",
-                port = 52891,
-                os = DeviceOS.MACOS,
-            ),
-        )
-    SendriftTheme {
-        NearbyDevicesContent(
-            peers = previewPeers,
-            discoveryStatus = DiscoveryStatus.Scanning(peers = previewPeers),
-            isDiscovering = true,
-            isAutoDiscoveryPaused = false,
-            isTransferActive = false,
-            onRefresh = {},
-            onToggleDiscovery = {},
-            onStartDiscovery = {},
-            onOpenSendSheet = {},
-        )
+            if (isAutoDiscoveryPaused ||
+                peers.isEmpty() ||
+                discoveryStatus is DiscoveryStatus.Error ||
+                discoveryStatus is DiscoveryStatus.PermissionDenied
+            ) {
+                EmptyDiscoveryState(
+                    discoveryStatus = discoveryStatus,
+                    isDiscovering = isDiscovering,
+                    isAutoDiscoveryPaused = isAutoDiscoveryPaused,
+                    onStartDiscovery = onStartDiscovery,
+                )
+            } else if (isCompact) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .testTag("nearby_peers_list"),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    peers.forEach { peer ->
+                        PeerDeviceTile(
+                            peer = peer,
+                            selected = peer.id == selectedPeer?.id,
+                            showSelectedTag = false,
+                            compact = true,
+                            onClick = { onSelectPeer(peer) },
+                            modifier = Modifier.width(144.dp),
+                        )
+                    }
+                }
+            } else {
+                val columns =
+                    if (viewport == AndroidViewport.MEDIUM && sidebarOpen) {
+                        3
+                    } else {
+                        2
+                    }
+                Column(
+                    modifier = Modifier.fillMaxWidth().testTag("nearby_peers_list"),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    peers.chunked(columns).forEach { rowPeers ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            rowPeers.forEach { peer ->
+                                PeerDeviceTile(
+                                    peer = peer,
+                                    selected = peer.id == selectedPeer?.id,
+                                    showSelectedTag = viewport == AndroidViewport.EXPANDED,
+                                    compact = false,
+                                    onClick = { onSelectPeer(peer) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            repeat(columns - rowPeers.size) {
+                                Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Tactile 2x2 Send Tray
+        SendriftCard(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = if (viewport == AndroidViewport.EXPANDED) 20.dp else 16.dp,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val targetName =
+                        if (!isAutoDiscoveryPaused && selectedPeer != null) {
+                            selectedPeer.name
+                        } else {
+                            "a nearby device"
+                        }
+                    Text(
+                        text = "2. Send to $targetName",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        imageVector = SendriftIcons.ArrowOutward,
+                        contentDescription = null,
+                        tint = palette.terracotta,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+
+                val isHorizontalTile = !isCompact
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        SendActionTile(
+                            icon = SendriftIcons.File,
+                            label = "Files",
+                            description = "Docs, archives",
+                            containerColor = palette.terracottaContainer,
+                            iconTint = palette.terracotta,
+                            horizontal = isHorizontalTile,
+                            enabled = canSend,
+                            onClick = { selectedPeer?.let(onPickFiles) },
+                            modifier = Modifier.weight(1f),
+                        )
+                        SendActionTile(
+                            icon = SendriftIcons.Photo,
+                            label = if (viewport == AndroidViewport.EXPANDED) "Photos & media" else "Photos",
+                            description = "Camera & video",
+                            containerColor = palette.tonalSurface,
+                            iconTint = palette.sage,
+                            horizontal = isHorizontalTile,
+                            enabled = canSend,
+                            onClick = { selectedPeer?.let(onPickMedia) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        SendActionTile(
+                            icon = SendriftIcons.TextNote,
+                            label = "Quick note",
+                            description = "Short message",
+                            containerColor = palette.tonalSurface,
+                            iconTint = MaterialTheme.colorScheme.onSurface,
+                            horizontal = isHorizontalTile,
+                            enabled = canSend,
+                            onClick = { selectedPeer?.let { onOpenComposer(it, ComposerMode.NOTE) } },
+                            modifier = Modifier.weight(1f),
+                        )
+                        SendActionTile(
+                            icon = SendriftIcons.Link,
+                            label = "Share link",
+                            description = "Paste a URL",
+                            containerColor = palette.tonalSurface,
+                            iconTint = MaterialTheme.colorScheme.onSurface,
+                            horizontal = isHorizontalTile,
+                            enabled = canSend,
+                            onClick = { selectedPeer?.let { onOpenComposer(it, ComposerMode.LINK) } },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+
+        if (showDockedStrip && isCompact) {
+            TransferStrip(
+                state = transferState,
+                onOpen = onOpenTransfers,
+            )
+            Spacer(Modifier.height(4.dp))
+        }
     }
 }
