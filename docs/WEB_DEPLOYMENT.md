@@ -39,7 +39,34 @@ Prerequisites: **Bun 1.4.5+**
 
 ---
 
-## 2. Deploy `webSignaling` to Cloudflare Workers
+## 2. Automated Deployment via GitHub Actions (Recommended)
+
+The workflow [`.github/workflows/web-deploy.yml`](../.github/workflows/web-deploy.yml) deploys both **`webSignaling`** (Cloudflare Workers + Durable Objects) and **`webApp`** (Cloudflare Pages) automatically on every push to `main` touching `webApp/**` or `webSignaling/**`, or manually via **Actions -> Deploy Web & Signaling (Cloudflare) -> Run workflow**.
+
+### Required GitHub Repository Secrets
+Add these under **Settings -> Secrets and variables -> Actions -> Secrets**:
+
+| Secret | How to obtain |
+|---|---|
+| `CLOUDFLARE_API_TOKEN` | Cloudflare Dashboard -> **My Profile -> API Tokens -> Create Token** with permissions: **Account -> Workers Scripts: Edit**, **Account -> Cloudflare Pages: Edit**, and **Account -> Account Settings: Read** |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Dashboard -> **Workers & Pages -> Overview** (right sidebar: **Account ID**) |
+
+### Optional GitHub Repository Variables
+Add these under **Settings -> Secrets and variables -> Actions -> Variables** (only needed if you customize project names, custom domains, or native Web relay):
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `CLOUDFLARE_PAGES_PROJECT` | `sendrift` | Cloudflare Pages project name (auto-created on first deploy) |
+| `PUBLIC_SITE_URL` | `https://<project>.pages.dev` | Custom domain URL for canonical links, sitemap, and `robots.txt` |
+| `PUBLIC_SIGNALING_URL` | Auto-detected from deployed Worker (`wss://.../ws`) | Override if using a custom Worker domain |
+| `ALLOWED_ORIGINS` | Value in `webSignaling/wrangler.jsonc` | Comma-separated allowed origins when attaching a custom domain |
+| `SENDRIFT_SIGNALING_URL` | *(empty — LAN only)* | Passed into [`.github/workflows/release.yml`](../.github/workflows/release.yml) so released Android, macOS, Windows, and Linux builds connect to Sendrift Web via your deployed Worker (`wss://<worker>/ws`) |
+
+---
+
+## 3. Manual CLI Deployment (Alternative)
+
+### Deploy `webSignaling` to Cloudflare Workers
 
 1. Authenticate Wrangler with your Cloudflare account:
    ```bash

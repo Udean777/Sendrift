@@ -205,6 +205,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           REQUIRE_RELEASE_SIGNING: "true"
+          SENDRIFT_SIGNALING_URL: ${{ vars.SENDRIFT_SIGNALING_URL }}
         run: ./gradlew :androidApp:bundleRelease :androidApp:assembleRelease --no-daemon
 
       - name: Verify release signatures, version metadata, and alignment
@@ -391,6 +392,7 @@ jobs:
       - name: Run JVM tests and build macOS app bundle
         env:
           VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
+          SENDRIFT_SIGNALING_URL: ${{ vars.SENDRIFT_SIGNALING_URL }}
         run: ./gradlew :shared:jvmTest :desktopApp:createDistributable --no-daemon
 
       - name: Verify macOS app bundle and version metadata
@@ -578,6 +580,7 @@ jobs:
       - name: Run JVM tests and build Windows EXE
         env:
           VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
+          SENDRIFT_SIGNALING_URL: ${{ vars.SENDRIFT_SIGNALING_URL }}
         run: .\gradlew.bat :shared:jvmTest :desktopApp:packageExe --no-daemon
 
       - name: Collect and verify Windows EXE
@@ -636,6 +639,7 @@ jobs:
       - name: Run JVM tests and build Linux DEB
         env:
           VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
+          SENDRIFT_SIGNALING_URL: ${{ vars.SENDRIFT_SIGNALING_URL }}
         run: ./gradlew :shared:jvmTest :desktopApp:packageDeb --no-daemon
 
       - name: Collect and verify Linux DEB

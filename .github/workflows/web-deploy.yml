@@ -1,0 +1,178 @@
+name: Deploy Web & Signaling (Cloudflare)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'webApp/**'
+      - 'webSignaling/**'
+      - '.github/workflows/web-deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy-signaling:
+    name: Deploy Signaling Worker (Cloudflare Workers)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: webSignaling
+    outputs:
+      worker_url: ${{ steps.deploy.outputs.worker_url }}
+      signaling_ws_url: ${{ steps.deploy.outputs.signaling_ws_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Validate Cloudflare credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN secret"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID secret"; exit 1; }
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck & test signaling worker
+        run: |
+          bun run typecheck
+          bun run test
+
+      - name: Deploy Worker & Durable Object
+        id: deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ALLOWED_ORIGINS_OVERRIDE: ${{ vars.ALLOWED_ORIGINS }}
+          CUSTOM_SIGNALING_URL: ${{ vars.PUBLIC_SIGNALING_URL }}
+        run: |
+          set -euo pipefail
+          DEPLOY_LOG="$RUNNER_TEMP/wrangler-worker-deploy.log"
+          if [ -n "$ALLOWED_ORIGINS_OVERRIDE" ]; then
+            bunx wrangler deploy --var "ALLOWED_ORIGINS:${ALLOWED_ORIGINS_OVERRIDE}" 2>&1 | tee "$DEPLOY_LOG"
+          else
+            bunx wrangler deploy 2>&1 | tee "$DEPLOY_LOG"
+          fi
+
+          DETECTED_URL=$(grep -Eo 'https://[a-zA-Z0-9._-]+\.workers\.dev' "$DEPLOY_LOG" | head -n 1 || true)
+          if [ -n "$CUSTOM_SIGNALING_URL" ]; then
+            WS_URL="$CUSTOM_SIGNALING_URL"
+            HTTP_URL=$(printf '%s' "$CUSTOM_SIGNALING_URL" | sed -E 's#^wss://#https://#; s#^ws://#http://#; s#/ws$##')
+          elif [ -n "$DETECTED_URL" ]; then
+            HTTP_URL="$DETECTED_URL"
+            WS_URL="${DETECTED_URL/https:\/\//wss://}/ws"
+          else
+            echo "::error::Could not detect deployed Workers URL and vars.PUBLIC_SIGNALING_URL is not set."
+            exit 1
+          fi
+
+          echo "worker_url=$HTTP_URL" >> "$GITHUB_OUTPUT"
+          echo "signaling_ws_url=$WS_URL" >> "$GITHUB_OUTPUT"
+          echo "Deployed Worker: $HTTP_URL (WS: $WS_URL)"
+
+      - name: Verify Worker health endpoint
+        env:
+          WORKER_URL: ${{ steps.deploy.outputs.worker_url }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5; do
+            if curl -fsS "${WORKER_URL}/health" | grep -q '"status":"ok"'; then
+              echo "Health check passed: ${WORKER_URL}/health"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::Worker health check failed for ${WORKER_URL}/health"
+          exit 1
+
+  deploy-web:
+    name: Deploy Web App (Cloudflare Pages)
+    needs: deploy-signaling
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: webApp
+    env:
+      ASTRO_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build & verify Web App + SEO gate
+        env:
+          PUBLIC_SIGNALING_URL: ${{ vars.PUBLIC_SIGNALING_URL || needs.deploy-signaling.outputs.signaling_ws_url }}
+          PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || format('https://{0}.pages.dev', vars.CLOUDFLARE_PAGES_PROJECT || 'sendrift') }}
+        run: |
+          set -euo pipefail
+          echo "Building webApp with PUBLIC_SITE_URL=$PUBLIC_SITE_URL"
+          echo "Building webApp with PUBLIC_SIGNALING_URL=$PUBLIC_SIGNALING_URL"
+          bun run typecheck
+          bun run test
+          bun run build
+          bun run verify:seo
+
+      - name: Ensure Cloudflare Pages project exists
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'sendrift' }}
+        run: |
+          bunx wrangler@4.10.0 pages project create "$PAGES_PROJECT" --production-branch=main || true
+
+      - name: Deploy static site to Cloudflare Pages
+        id: pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'sendrift' }}
+        run: |
+          set -euo pipefail
+          PAGES_LOG="$RUNNER_TEMP/wrangler-pages-deploy.log"
+          bunx wrangler@4.10.0 pages deploy dist \
+            --project-name="$PAGES_PROJECT" \
+            --branch=main \
+            --commit-dirty=true 2>&1 | tee "$PAGES_LOG"
+
+          DEPLOY_URL=$(grep -Eo 'https://[a-zA-Z0-9._-]+\.pages\.dev' "$PAGES_LOG" | tail -n 1 || true)
+          echo "deploy_url=$DEPLOY_URL" >> "$GITHUB_OUTPUT"
+
+      - name: Write deployment summary
+        env:
+          PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'sendrift' }}
+          PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || format('https://{0}.pages.dev', vars.CLOUDFLARE_PAGES_PROJECT || 'sendrift') }}
+          SIGNALING_WS_URL: ${{ vars.PUBLIC_SIGNALING_URL || needs.deploy-signaling.outputs.signaling_ws_url }}
+          PREVIEW_URL: ${{ steps.pages.outputs.deploy_url }}
+        run: |
+          {
+            echo "## Sendrift Cloudflare Deployment"
+            echo ""
+            echo "- **Web App (Pages):** ${PUBLIC_SITE_URL}"
+            if [ -n "$PREVIEW_URL" ]; then
+              echo "- **Deployment URL:** ${PREVIEW_URL}"
+            fi
+            echo "- **Signaling Worker (WebSocket):** \`${SIGNALING_WS_URL}\`"
+            echo "- **Pages Project:** \`${PAGES_PROJECT}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
