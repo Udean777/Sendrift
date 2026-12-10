@@ -363,6 +363,23 @@ internal class PeerWireSessionRunner(
             var sentForItem = 0L
             var chunksSinceEmit = 0
 
+            suspend fun emitChunkProgressIfNeeded(
+                bytesTransferred: Long,
+                force: Boolean,
+            ) {
+                chunksSinceEmit++
+                if (chunksSinceEmit >= progressEmitIntervalChunks || force) {
+                    emitProgress(
+                        ChunkProgress(
+                            itemId = item.id,
+                            bytesTransferred = bytesTransferred,
+                            throughputBytesPerSecond = computeThroughputBytesPerSecond(totalSent, startedAt),
+                        ),
+                    )
+                    chunksSinceEmit = 0
+                }
+            }
+
             if (inlineText != null) {
                 val textBytes = inlineText.encodeToByteArray()
                 var offset = 0
@@ -379,17 +396,7 @@ internal class PeerWireSessionRunner(
                     offset += chunkLen
                     sentForItem += chunkLen
                     totalSent += chunkLen
-                    chunksSinceEmit++
-                    if (chunksSinceEmit >= progressEmitIntervalChunks || offset >= textBytes.size) {
-                        emitProgress(
-                            ChunkProgress(
-                                itemId = item.id,
-                                bytesTransferred = sentForItem,
-                                throughputBytesPerSecond = computeThroughputBytesPerSecond(totalSent, startedAt),
-                            ),
-                        )
-                        chunksSinceEmit = 0
-                    }
+                    emitChunkProgressIfNeeded(bytesTransferred = sentForItem, force = offset >= textBytes.size)
                 }
             } else {
                 val reader = storage.openOutgoingReader(item)
@@ -402,17 +409,10 @@ internal class PeerWireSessionRunner(
                         previewBuffer?.append(buffer, read)
                         sentForItem += read
                         totalSent += read
-                        chunksSinceEmit++
-                        if (chunksSinceEmit >= progressEmitIntervalChunks || sentForItem >= item.sizeBytes) {
-                            emitProgress(
-                                ChunkProgress(
-                                    itemId = item.id,
-                                    bytesTransferred = sentForItem.coerceAtMost(item.sizeBytes),
-                                    throughputBytesPerSecond = computeThroughputBytesPerSecond(totalSent, startedAt),
-                                ),
-                            )
-                            chunksSinceEmit = 0
-                        }
+                        emitChunkProgressIfNeeded(
+                            bytesTransferred = sentForItem.coerceAtMost(item.sizeBytes),
+                            force = sentForItem >= item.sizeBytes,
+                        )
                     }
                     check(reader.readChunk(buffer, 1) <= 0) { "${item.fileName} changed during transfer" }
                 } finally {
@@ -568,8 +568,12 @@ internal class PeerWireSessionRunner(
                     ),
                 )
             } catch (failure: Throwable) {
-                withContext(NonCancellable) {
-                    target?.abort()
+                try {
+                    withContext(NonCancellable) {
+                        target?.abort()
+                    }
+                } catch (cleanupFailure: Throwable) {
+                    if (cleanupFailure !== failure) failure.addSuppressed(cleanupFailure)
                 }
                 throw failure
             }

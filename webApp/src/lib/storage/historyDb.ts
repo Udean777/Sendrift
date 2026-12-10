@@ -93,7 +93,7 @@ export function createHistoryStore(): HistoryStore {
       try {
         await withStore('readwrite', (store) => store.delete(id));
       } catch {
-        // Ignore storage failure
+        // Memory fallback already removed the record for this session.
       }
     },
 
@@ -103,7 +103,7 @@ export function createHistoryStore(): HistoryStore {
       try {
         await withStore('readwrite', (store) => store.clear());
       } catch {
-        // Ignore storage failure
+        // Memory fallback already cleared records for this session.
       }
     },
   };

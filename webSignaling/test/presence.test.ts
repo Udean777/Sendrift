@@ -10,6 +10,10 @@ vi.mock('cloudflare:workers', () => ({
 function socket(peerId: string, lastSeenAtMs?: number) {
   let attachment: unknown = {
     peerId,
+    name: 'Test peer',
+    os: 'WEB',
+    transport: 'webrtc',
+    joinedAtMs: 0,
     roomId: 'lan:test',
     roomMode: 'lan',
     lastSeenAtMs,

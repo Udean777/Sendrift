@@ -11,6 +11,9 @@ import {
   formatSpeedMbps,
   generateRoomCode,
   generateVerificationCode,
+  getLiveTransferMetrics,
+  isTransferBusy,
+  normalizeRoomCode,
 } from '../src/lib/transfer/models';
 import {
   type WireControlMessage,
@@ -21,6 +24,7 @@ import {
   parseWireControlMessage,
 } from '../src/lib/transfer/wireProtocol';
 import { PeerTransferEngine } from '../src/lib/webrtc/peerTransferEngine';
+import { ProgressReporter } from '../src/lib/webrtc/progressReporter';
 
 describe('transfer models & formatters', () => {
   it('detects URLs vs plain text notes accurately', () => {
@@ -295,5 +299,90 @@ describe('PeerTransferEngine relay flow control', () => {
     await sendPromise;
     expect(engine.getState().kind).toBe('Completed');
     engine.destroy();
+  });
+
+  it('normalizes room codes, evaluates busy/metrics helpers, and throttles progress snapshots', () => {
+    expect(normalizeRoomCode(' ab12cd ')).toBe('AB12CD');
+    expect(normalizeRoomCode('short')).toBeNull();
+    expect(normalizeRoomCode('BAD!99')).toBeNull();
+    expect(normalizeRoomCode(null)).toBeNull();
+
+    expect(isTransferBusy({ kind: 'Idle' })).toBe(false);
+    expect(isTransferBusy({ kind: 'Error', message: 'fail', retryable: true })).toBe(false);
+
+    const peer: WebPeerDevice = {
+      peerId: 'p1',
+      name: 'Phone',
+      os: 'ANDROID',
+      joinedAtMs: 0,
+    };
+    const transferring: TransferState = {
+      kind: 'Transferring',
+      session: {
+        sessionId: 's1',
+        peer,
+        isIncoming: true,
+        items: [
+          {
+            id: 'i1',
+            fileName: 'a.bin',
+            mimeType: 'application/octet-stream',
+            sizeBytes: 200,
+            bytesTransferred: 50,
+            kind: 'FILE',
+          },
+        ],
+      },
+      throughputBytesPerSecond: 1000,
+    };
+    expect(isTransferBusy(transferring)).toBe(true);
+    expect(getLiveTransferMetrics(transferring)).toEqual({ isIncoming: true, label: '25%' });
+    expect(getLiveTransferMetrics({ kind: 'Idle' })).toBeNull();
+
+    const reporter = new ProgressReporter(100);
+    reporter.reset(1000);
+    expect(reporter.maybeReport(1000, false, 1050)).not.toBeNull();
+    expect(reporter.maybeReport(2000, false, 1100)).toBeNull();
+    expect(reporter.maybeReport(3000, true, 1120)).not.toBeNull();
+    expect(reporter.maybeReport(4000, false, 1250)?.throughputBytesPerSecond).toBeGreaterThan(0);
+  });
+});
+
+describe('transfer cancellation lifecycle', () => {
+  it('keeps the next relay session active while cancelled history is saved', async () => {
+    let finishSave = () => {};
+    const saved = new Promise<void>((resolve) => { finishSave = resolve; });
+    const engine = new PeerTransferEngine({
+      getLocalIdentity: () => ({ name: 'Sender', os: 'WEB' }),
+      sendSignal: () => {},
+      sendRelayControl: () => true,
+      sendRelayBinary: () => true,
+      getRelayBufferedAmount: () => 0,
+      historyStore: { ...createMemoryHistoryStore(), addRecord: () => saved },
+      onStateChange: () => {},
+      onToast: () => {},
+      onHistoryUpdated: () => {},
+    });
+    const peer: WebPeerDevice = {
+      peerId: 'receiver', name: 'Receiver', os: 'WEB', transport: 'relay', joinedAtMs: 0,
+    };
+    try {
+      engine.prepareSend(peer, [createTextTransferItem('first', 'first')]);
+      const first = engine.confirmSend();
+      const cancellation = engine.cancelActive();
+      expect(engine.getState().kind).toBe('Idle');
+      engine.prepareSend(peer, [createTextTransferItem('second', 'second')]);
+      const second = engine.confirmSend();
+      const nextState = engine.getState();
+      finishSave();
+      await Promise.all([first, cancellation]);
+      expect(engine.getState()).toBe(nextState);
+      expect(nextState.kind).toBe('WaitingForPeerApproval');
+      engine.destroy();
+      await second;
+    } finally {
+      finishSave();
+      engine.destroy();
+    }
   });
 });

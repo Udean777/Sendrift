@@ -10,8 +10,14 @@ import id.sendrift.com.features.transfer.presentation.SendriftTransferStore
 import id.sendrift.com.notifications.TransferForegroundService
 import id.sendrift.com.notifications.TransferNotifications
 import id.sendrift.com.notifications.matches
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 
 internal class SendriftApplication : Application() {
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
     lateinit var store: SendriftTransferStore
         private set
     lateinit var transferNotifications: TransferNotifications
@@ -21,7 +27,13 @@ internal class SendriftApplication : Application() {
         super.onCreate()
         SendriftAndroidContainer.start(this)
         store = SendriftAndroidContainer.getTransferStore()
-        transferNotifications = TransferNotifications(this, store)
+        transferNotifications = TransferNotifications(this, store, applicationScope).also { it.start() }
+    }
+
+    override fun onTerminate() {
+        transferNotifications.close()
+        applicationScope.cancel()
+        super.onTerminate()
     }
 
     fun dispatch(action: SendriftAction) {

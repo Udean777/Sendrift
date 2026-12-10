@@ -222,3 +222,51 @@ export function detectBrowserOs(): string {
   if (ua.includes('linux')) return 'LINUX';
   return 'WEB';
 }
+
+export const ROOM_CODE_PATTERN = /^[A-Z0-9]{6}$/;
+
+export function normalizeRoomCode(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const normalized = raw.trim().toUpperCase();
+  return ROOM_CODE_PATTERN.test(normalized) ? normalized : null;
+}
+
+export function isTransferBusy(state: TransferState): boolean {
+  return (
+    state.kind === 'ConfirmingSend' ||
+    state.kind === 'WaitingForPeerApproval' ||
+    state.kind === 'AwaitingApproval' ||
+    state.kind === 'Transferring'
+  );
+}
+
+export function isTransferApprovalPending(
+  state: TransferState,
+): state is Extract<
+  TransferState,
+  { kind: 'ConfirmingSend' | 'WaitingForPeerApproval' | 'AwaitingApproval' }
+> {
+  return (
+    state.kind === 'ConfirmingSend' ||
+    state.kind === 'WaitingForPeerApproval' ||
+    state.kind === 'AwaitingApproval'
+  );
+}
+
+export interface LiveTransferMetrics {
+  isIncoming: boolean;
+  label: string;
+}
+
+export function getLiveTransferMetrics(state: TransferState): LiveTransferMetrics | null {
+  if (state.kind === 'Transferring') {
+    const total = state.session.items.reduce((sum, item) => sum + item.sizeBytes, 0);
+    const done = state.session.items.reduce((sum, item) => sum + item.bytesTransferred, 0);
+    const percent = total > 0 ? Math.round(Math.min(1, done / total) * 100) : 0;
+    return { isIncoming: state.session.isIncoming, label: `${percent}%` };
+  }
+  if (isTransferApprovalPending(state)) {
+    return { isIncoming: state.session.isIncoming, label: 'Review' };
+  }
+  return null;
+}

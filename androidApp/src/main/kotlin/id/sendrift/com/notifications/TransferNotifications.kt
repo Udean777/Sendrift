@@ -19,16 +19,17 @@ import id.sendrift.com.features.transfer.domain.TransferState
 import id.sendrift.com.features.transfer.presentation.SendriftAction
 import id.sendrift.com.features.transfer.presentation.SendriftTransferStore
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 internal class TransferNotifications(
     private val context: Context,
     private val store: SendriftTransferStore,
+    private val scope: CoroutineScope,
 ) {
     private val manager = context.getSystemService(NotificationManager::class.java)
     private var shownOfferId: String? = null
+    private var observerJob: Job? = null
 
     init {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -37,9 +38,19 @@ internal class TransferNotifications(
                 NotificationChannel(PROGRESS_CHANNEL, "Transfer progress", NotificationManager.IMPORTANCE_LOW),
             )
         }
-        CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
-            store.transferState.collect { refreshOffer() }
-        }
+    }
+
+    fun start() {
+        if (observerJob?.isActive == true) return
+        observerJob =
+            scope.launch {
+                store.transferState.collect { refreshOffer() }
+            }
+    }
+
+    fun close() {
+        observerJob?.cancel()
+        observerJob = null
     }
 
     fun refreshOffer() {

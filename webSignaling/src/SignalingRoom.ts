@@ -231,8 +231,21 @@ export class SignalingRoom extends DurableObject {
   }
 
   private getAttachment(ws: WebSocket): PeerAttachment | null {
-    const raw = ws.deserializeAttachment() as PeerAttachment | null;
-    return raw && typeof raw.peerId === 'string' ? raw : null;
+    const raw: unknown = ws.deserializeAttachment();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const { peerId, name, os, transport, roomId, roomMode, joinedAtMs, lastSeenAtMs } =
+      raw as Record<string, unknown>;
+    if (
+      typeof peerId !== 'string' || !peerId.trim() ||
+      typeof roomId !== 'string' || !roomId.trim() ||
+      typeof name !== 'string' || typeof os !== 'string' ||
+      (transport !== 'webrtc' && transport !== 'relay') ||
+      (roomMode !== 'lan' && roomMode !== 'code') ||
+      typeof joinedAtMs !== 'number' || !Number.isFinite(joinedAtMs) || joinedAtMs < 0 ||
+      (lastSeenAtMs !== undefined &&
+        (typeof lastSeenAtMs !== 'number' || !Number.isFinite(lastSeenAtMs) || lastSeenAtMs < 0))
+    ) return null;
+    return { peerId, name, os, transport, roomId, roomMode, joinedAtMs, lastSeenAtMs };
   }
 
   private livePeers(now: number): (PeerAttachment & { lastSeenAtMs: number })[] {

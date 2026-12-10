@@ -64,14 +64,7 @@ export class SignalingClient {
   disconnect(): void {
     this.closedByUser = true;
     this.clearTimers();
-    if (this.ws) {
-      try {
-        this.ws.close(1000, 'Client disconnected');
-      } catch {
-        // Ignore close error
-      }
-      this.ws = null;
-    }
+    this.closeSocket('Client disconnected');
     this.peers = [];
     this.options.onPeersChange([]);
     this.options.onStatusChange('disconnected');
@@ -81,19 +74,22 @@ export class SignalingClient {
     this.roomCode = roomCode ? roomCode.trim().toUpperCase() : null;
     this.reconnectAttempt = 0;
     this.clearTimers();
-    if (this.ws) {
-      try {
-        this.ws.close(1000, 'Switching room');
-      } catch {
-        // Ignore close error
-      }
-      this.ws = null;
-    }
+    this.closeSocket('Switching room');
     this.peers = [];
     this.options.onPeersChange([]);
     if (!this.closedByUser) {
       this.openSocket(false);
     }
+  }
+
+  private closeSocket(reason: string): void {
+    if (!this.ws) return;
+    try {
+      this.ws.close(1000, reason);
+    } catch {
+      // Closing an already-closing or errored WebSocket is safe to ignore.
+    }
+    this.ws = null;
   }
 
   rename(name: string): void {

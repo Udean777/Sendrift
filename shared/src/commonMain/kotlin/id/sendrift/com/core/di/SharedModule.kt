@@ -83,6 +83,7 @@ fun sendriftSharedModule(
                     signalingUrl = normalizedSignalingUrl,
                     identity = discoveryDriverFactory.localIdentity(),
                     storage = discoveryDriverFactory.createTransferStorage(),
+                    parentScope = get(),
                 )
             }
         }
