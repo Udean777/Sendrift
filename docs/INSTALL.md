@@ -50,8 +50,7 @@ curl -fsSL https://raw.githubusercontent.com/Udean777/Sendrift/main/scripts/inst
 ### Option 2: Homebrew Cask
 
 ```bash
-brew tap Udean777/sendrift https://github.com/Udean777/Sendrift.git
-brew install --cask Udean777/sendrift/sendrift-app
+brew tap Udean777/sendrift https://github.com/Udean777/Sendrift.git && brew install --cask Udean777/sendrift/sendrift-app
 ```
 
 ### Option 3: Manual `.dmg`

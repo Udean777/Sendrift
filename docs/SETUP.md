@@ -14,8 +14,21 @@ This guide covers building, running, signing, and releasing Sendrift locally and
 ```bash
 git clone https://github.com/Udean777/Sendrift.git
 cd Sendrift
+
+# Run all automated checks (Web Signaling, Web App + SEO, KMP, Android, Desktop)
+make check
+
+# Or run the KMP/Android/iOS pre-push gate
 bash scripts/verify_before_push.sh
 ```
+
+The root [`Makefile`](../Makefile) also provides shortcuts using your auto-detected LAN IP (`LAN_IP`):
+
+- `make ip` — Print detected `LAN_IP`, signaling URL, and Web App URL
+- `make dev` — Run `webSignaling`, `webApp`, Android (if connected via `adb`), and Desktop together
+- `make web` — Run `webSignaling` + `webApp` together (`make web-signal` / `make web-app` individually)
+- `make android` / `make desktop` — Launch Android or Desktop connected to the local signaling server
+- `make ios` (`make ios-sim` / `make ios-device` / `make ios-list`) — Build and launch on iOS device or Simulator
 
 ## 2. Android
 

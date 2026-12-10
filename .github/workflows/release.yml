@@ -529,15 +529,14 @@ jobs:
         run: |
           cat << 'EOF' > dist/INSTALL_GUIDE.txt
           =========================================================
-          Sendrift Installation Guide (macOS Apple Silicon)
+          Sendrift Installation Guide (macOS 13+ Apple Silicon)
           =========================================================
 
           Option 1: One-line CLI Installer (Recommended, handles Gatekeeper automatically)
             curl -fsSL https://raw.githubusercontent.com/Udean777/Sendrift/main/scripts/install-macos.sh | bash
 
           Option 2: Homebrew Cask
-            brew tap Udean777/sendrift https://github.com/Udean777/Sendrift.git
-            brew install --cask Udean777/sendrift/sendrift-app
+            brew tap Udean777/sendrift https://github.com/Udean777/Sendrift.git && brew install --cask Udean777/sendrift/sendrift-app
 
           Option 3: Manual DMG
             1. Open the downloaded DMG installer file.
@@ -546,7 +545,7 @@ jobs:
                - Either open System Settings -> Privacy & Security and click "Open Anyway",
                - Or open Terminal and run:
                    xattr -cr /Applications/Sendrift.app
-            4. Launch Sendrift from Launchpad or Applications.
+            4. Launch Sendrift from Launchpad or Applications and allow Local Network access when prompted.
           =========================================================
           EOF
 
@@ -787,18 +786,28 @@ jobs:
             - **`INSTALL_GUIDE.txt`**: macOS installation & Gatekeeper guide
             - **`SHA256SUMS.txt`**: Cryptographic verification checksums
 
-            > Full installation instructions for all platforms (Android, macOS, Windows, Linux): **[docs/INSTALL.md](https://github.com/Udean777/Sendrift/blob/main/docs/INSTALL.md)**
+            > Full installation instructions for all platforms (Android, iOS, macOS, Windows, Linux, and Web): **[docs/INSTALL.md](https://github.com/Udean777/Sendrift/blob/main/docs/INSTALL.md)**
 
-            ### macOS Installation (Apple Silicon)
-            **Option 1: One-line CLI Installer (Recommended — verifies SHA-256 & bypasses Gatekeeper automatically)**
+            ### Web (Browser · No Install)
+            Open **`/app`** on your hosted Sendrift Web instance (devices on the same network are discovered automatically, or pair across networks with a **6-character room code** or `/app?room=XXXXXX` link).
+
+            ### Android
+            1. Download **`Sendrift-latest.apk`** (or **`Sendrift-v${{ needs.prepare.outputs.version_name }}-${{ needs.prepare.outputs.version_code }}.apk`**) and open it on your device.
+            2. Allow **Install unknown apps** if prompted, then tap **Install**.
+            3. Grant **Nearby devices / Wi-Fi** permissions on launch.
+
+            ### iOS
+            Prebuilt `.ipa` releases are not published yet. Build and run from source via `iosApp/iosApp.xcodeproj` in Xcode 16+.
+
+            ### macOS (Apple Silicon `arm64`, macOS 13+)
+            **Option 1: One-line CLI Installer (Recommended — verifies SHA-256 & clears Gatekeeper automatically)**
             ```bash
             curl -fsSL https://raw.githubusercontent.com/Udean777/Sendrift/main/scripts/install-macos.sh | bash
             ```
 
             **Option 2: Homebrew Cask**
             ```bash
-            brew tap Udean777/sendrift https://github.com/Udean777/Sendrift.git
-            brew install --cask Udean777/sendrift/sendrift-app
+            brew tap Udean777/sendrift https://github.com/Udean777/Sendrift.git && brew install --cask Udean777/sendrift/sendrift-app
             ```
 
             **Option 3: Manual DMG**
@@ -807,8 +816,14 @@ jobs:
                ```bash
                xattr -cr /Applications/Sendrift.app
                ```
+            3. Allow **Local Network** access on first launch.
 
-            ### Linux Installation (Debian / Ubuntu x64)
+            ### Windows (`x64`)
+            1. Run **`Sendrift-v${{ needs.prepare.outputs.version_name }}-Windows-x64.exe`** (upgrades work in-place via fixed `upgradeUuid`).
+            2. If **Windows Defender SmartScreen** appears, click **More info** → **Run anyway**.
+            3. Allow **Private networks** on the **Windows Firewall** prompt on first launch.
+
+            ### Linux (Debian / Ubuntu `x86_64`)
             **Option 1: One-line CLI Installer (verifies SHA-256 & installs via `apt-get`)**
             ```bash
             curl -fsSL https://raw.githubusercontent.com/Udean777/Sendrift/main/scripts/install-linux.sh | bash
@@ -818,6 +833,11 @@ jobs:
             ```bash
             sudo apt install ./Sendrift-v${{ needs.prepare.outputs.version_name }}-Linux-x64.deb
             ```
+
+            ### Verifying Downloads (`SHA256SUMS.txt`)
+            - **macOS:** `shasum -a 256 -c SHA256SUMS.txt --ignore-missing`
+            - **Linux:** `sha256sum -c SHA256SUMS.txt --ignore-missing`
+            - **Windows (PowerShell):** `Get-FileHash .\Sendrift-v${{ needs.prepare.outputs.version_name }}-Windows-x64.exe -Algorithm SHA256`
 
             Verified Android signed release artifacts, macOS DMG, Windows EXE, Linux DEB, and iOS KMP tests + Release build for version `${{ needs.prepare.outputs.version_name }}` (`${{ needs.prepare.outputs.version_code }}`).
           files: dist/*
