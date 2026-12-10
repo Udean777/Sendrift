@@ -43,10 +43,13 @@ private struct ConfirmationSheetItem: Identifiable {
 struct ContentView: View {
     let dispatch: (SendriftAction) -> Void
     @Environment(\.colorScheme) private var systemColorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var dockTabNamespace
     @State private var observableStore = SendriftObservableStore()
     @State private var selectedTab: SendriftTab = .nearby
     @State private var sidebarOpen: Bool = true
     @State private var themeOverride: ColorScheme? = nil
+    @State private var lastConfirmationItem: ConfirmationSheetItem? = nil
 
     private var effectiveDark: Bool {
         (themeOverride ?? systemColorScheme) == .dark
@@ -112,6 +115,73 @@ struct ContentView: View {
                 }
             }
             .background(SendriftColors.canvas.ignoresSafeArea())
+            .overlay(alignment: .bottom) {
+                if let banner = observableStore.bannerMessage {
+                    SendriftInteractiveToastBanner(message: banner, tone: .info) {
+                        withAnimation(SendriftMotion.smoothEase(reduceMotion: reduceMotion, duration: 0.16)) {
+                            observableStore.bannerMessage = nil
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, viewport == .compact ? 84 : 20)
+                    .transition(SendriftMotion.toastTransition(reduceMotion: reduceMotion))
+                }
+            }
+            .overlay {
+                let currentPrompt = confirmationItem ?? lastConfirmationItem
+                SendriftModalOverlay(
+                    isPresented: confirmationItem != nil,
+                    presentation: .adaptive,
+                    dismissible: currentPrompt?.isIncoming == false,
+                    onDismiss: {
+                        if let current = confirmationItem {
+                            if current.isIncoming {
+                                dispatch(SendriftActionDeclineTransfer(sessionId: current.session.sessionId))
+                            } else {
+                                dispatch(SendriftActionCancelSendConfirmation(sessionId: current.session.sessionId))
+                            }
+                        }
+                    }
+                ) {
+                    if let item = currentPrompt {
+                        ConfirmationTransferSheetView(
+                            session: item.session,
+                            localDeviceName: localDeviceName,
+                            isIncoming: item.isIncoming,
+                            verificationCode: item.verificationCode,
+                            expiresAtMs: item.expiresAtMs,
+                            onPrimary: {
+                                if item.isIncoming {
+                                    dispatch(SendriftActionAcceptTransfer(sessionId: item.session.sessionId))
+                                } else {
+                                    dispatch(SendriftActionConfirmSend(sessionId: item.session.sessionId))
+                                }
+                            },
+                            onSecondary: {
+                                if item.isIncoming {
+                                    dispatch(SendriftActionDeclineTransfer(sessionId: item.session.sessionId))
+                                } else {
+                                    dispatch(SendriftActionCancelSendConfirmation(sessionId: item.session.sessionId))
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+            .onChange(of: confirmationItem?.id) { _, _ in
+                if let confirmationItem {
+                    lastConfirmationItem = confirmationItem
+                }
+            }
+            .animation(SendriftMotion.smoothEase(reduceMotion: reduceMotion), value: observableStore.bannerMessage != nil)
+        }
+        .task(id: observableStore.bannerMessage) {
+            guard let current = observableStore.bannerMessage else { return }
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled, observableStore.bannerMessage == current else { return }
+            withAnimation(SendriftMotion.smoothEase(reduceMotion: reduceMotion, duration: 0.16)) {
+                observableStore.bannerMessage = nil
+            }
         }
         .preferredColorScheme(themeOverride)
         .onChange(of: themeOverride, initial: true) { _, overrideScheme in
@@ -131,70 +201,6 @@ struct ContentView: View {
         .tint(SendriftColors.terracotta)
         .task {
             await observableStore.observeLifecycle()
-        }
-        .sheet(
-            item: Binding(
-                get: { confirmationItem },
-                set: { newItem in
-                    if newItem == nil, let current = confirmationItem {
-                        if current.isIncoming {
-                            dispatch(
-                                SendriftActionDeclineTransfer(sessionId: current.session.sessionId)
-                            )
-                        } else {
-                            dispatch(
-                                SendriftActionCancelSendConfirmation(sessionId: current.session.sessionId)
-                            )
-                        }
-                    }
-                }
-            )
-        ) { item in
-            ConfirmationTransferSheetView(
-                session: item.session,
-                localDeviceName: localDeviceName,
-                isIncoming: item.isIncoming,
-                verificationCode: item.verificationCode,
-                expiresAtMs: item.expiresAtMs,
-                onPrimary: {
-                    if item.isIncoming {
-                        dispatch(
-                            SendriftActionAcceptTransfer(sessionId: item.session.sessionId)
-                        )
-                    } else {
-                        dispatch(
-                            SendriftActionConfirmSend(sessionId: item.session.sessionId)
-                        )
-                    }
-                },
-                onSecondary: {
-                    if item.isIncoming {
-                        dispatch(
-                            SendriftActionDeclineTransfer(sessionId: item.session.sessionId)
-                        )
-                    } else {
-                        dispatch(
-                            SendriftActionCancelSendConfirmation(sessionId: item.session.sessionId)
-                        )
-                    }
-                }
-            )
-            .interactiveDismissDisabled(item.isIncoming)
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
-        }
-        .alert(
-            "Sendrift",
-            isPresented: Binding(
-                get: { observableStore.bannerMessage != nil },
-                set: { if !$0 { observableStore.bannerMessage = nil } }
-            )
-        ) {
-            Button("OK", role: .cancel) {
-                observableStore.bannerMessage = nil
-            }
-        } message: {
-            Text(observableStore.bannerMessage ?? "")
         }
     }
 
@@ -235,7 +241,11 @@ struct ContentView: View {
                             sidebarOpen: false,
                             showDockedStrip: true,
                             bottomPadding: 92,
-                            onOpenTransfers: { selectedTab = .queue },
+                            onOpenTransfers: {
+                                withAnimation(SendriftMotion.smoothEase(reduceMotion: reduceMotion)) {
+                                    selectedTab = .queue
+                                }
+                            },
                             onAction: dispatch
                         )
                     case .queue:
@@ -245,8 +255,16 @@ struct ContentView: View {
                             inline: false,
                             bottomPadding: 92,
                             onAction: dispatch,
-                            onNavigateToNearby: { selectedTab = .nearby },
-                            onNavigateToHistory: { selectedTab = .history }
+                            onNavigateToNearby: {
+                                withAnimation(SendriftMotion.smoothEase(reduceMotion: reduceMotion)) {
+                                    selectedTab = .nearby
+                                }
+                            },
+                            onNavigateToHistory: {
+                                withAnimation(SendriftMotion.smoothEase(reduceMotion: reduceMotion)) {
+                                    selectedTab = .history
+                                }
+                            }
                         )
                     case .history:
                         HistoryView(
@@ -258,6 +276,8 @@ struct ContentView: View {
                         )
                     }
                 }
+                .id(selectedTab)
+                .transition(SendriftMotion.screenTransition(reduceMotion: reduceMotion))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 compactBottomBar
@@ -316,6 +336,7 @@ struct ContentView: View {
                         ? "Paused"
                         : "Live · \(observableStore.state.discoveredPeers.count) nearby"
                     Button {
+                        SendriftHaptics.selection()
                         if observableStore.state.isDiscovering {
                             dispatch(SendriftActionStopDiscovery.shared)
                         } else {
@@ -328,8 +349,11 @@ struct ContentView: View {
                             foreground: live ? SendriftColors.onSageContainer : SendriftColors.onAmberContainer,
                             systemImage: observableStore.state.isDiscovering ? "pause.fill" : "play.fill"
                         )
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.96))
+                    .accessibilityHint(observableStore.state.isDiscovering ? "Double-tap to pause discovery" : "Double-tap to resume discovery")
                     .fixedSize()
 
                 case .queue:
@@ -370,18 +394,20 @@ struct ContentView: View {
                     let selected = selectedTab == tab
                     let showLabel = selected || !showSatellite
                     Button {
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                        SendriftHaptics.selection()
+                        withAnimation(SendriftMotion.snappySpring(reduceMotion: reduceMotion)) {
                             selectedTab = tab
                         }
                     } label: {
                         HStack(spacing: showLabel ? 6 : 0) {
                             Image(systemName: tab.systemImage)
                                 .font(.system(size: 15, weight: selected ? .semibold : .regular))
+                                .accessibilityHidden(true)
                             if showLabel {
                                 Text(tab.mobileTitle)
                                     .font(.caption.weight(.semibold))
                                     .lineLimit(1)
-                                    .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.92)))
                             }
                             if tab == .queue && isTransferActive && !showSatellite {
                                 Text("1")
@@ -395,12 +421,18 @@ struct ContentView: View {
                         .padding(.horizontal, showLabel ? 14 : 12)
                         .frame(minHeight: 44)
                         .foregroundStyle(selected ? SendriftColors.onTerracottaContainer : SendriftColors.inkSecondary)
-                        .background(
-                            Capsule().fill(selected ? SendriftColors.terracottaContainer : Color.clear)
-                        )
+                        .background {
+                            if selected {
+                                Capsule()
+                                    .fill(SendriftColors.terracottaContainer)
+                                    .matchedGeometryEffect(id: "dockActivePill", in: dockTabNamespace)
+                            }
+                        }
+                        .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(tab.mobileTitle)
+                    .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.96))
+                    .accessibilityLabel(tab == .queue && isTransferActive ? "\(tab.mobileTitle), 1 active" : tab.mobileTitle)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
             .padding(5)
@@ -409,7 +441,8 @@ struct ContentView: View {
 
             if showSatellite, let satellite {
                 Button {
-                    withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                    SendriftHaptics.selection()
+                    withAnimation(SendriftMotion.snappySpring(reduceMotion: reduceMotion)) {
                         selectedTab = .queue
                     }
                 } label: {
@@ -417,25 +450,27 @@ struct ContentView: View {
                         Image(systemName: satellite.isIncoming ? "arrow.down" : "arrow.up")
                             .font(.system(size: 13, weight: .bold))
                             .foregroundStyle(SendriftColors.inverseAccent)
+                            .accessibilityHidden(true)
                         Text(satellite.label)
                             .font(.subheadline.weight(.bold).monospacedDigit())
                             .foregroundStyle(SendriftColors.inverseAccent)
                             .lineLimit(1)
+                            .contentTransition(.numericText())
                     }
                     .padding(.horizontal, 14)
                     .frame(height: 54)
                     .background(Capsule().fill(SendriftColors.inverseSurface))
                     .overlay(
-                        Capsule().stroke(SendriftColors.onInverseSurface.opacity(0.14), lineWidth: 1)
+                        Capsule().stroke(SendriftColors.outline.opacity(0.4), lineWidth: 1)
                     )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.96))
                 .accessibilityLabel("Open active transfer \(satellite.label)")
-                .transition(.scale(scale: 0.88).combined(with: .opacity))
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.88).combined(with: .opacity))
             }
         }
-        .animation(.spring(response: 0.28, dampingFraction: 0.82), value: showSatellite)
-        .animation(.spring(response: 0.28, dampingFraction: 0.82), value: selectedTab)
+        .animation(SendriftMotion.snappySpring(reduceMotion: reduceMotion), value: showSatellite)
+        .animation(SendriftMotion.snappySpring(reduceMotion: reduceMotion), value: selectedTab)
         .padding(.horizontal, 16)
         .padding(.bottom, 12)
     }
@@ -456,6 +491,7 @@ struct ContentView: View {
         return HStack(spacing: 0) {
             if sidebarOpen {
                 sidebarView(viewport: viewport, width: sidebarWidth)
+                    .transition(reduceMotion ? .opacity : .move(edge: .leading).combined(with: .opacity))
                 Rectangle()
                     .fill(SendriftColors.border)
                     .frame(width: 1)
@@ -470,9 +506,11 @@ struct ContentView: View {
                             CircleIconButtonView(
                                 systemImage: "sidebar.left",
                                 accessibilityLabel: "Show sidebar",
-                                size: 36
+                                size: 44
                             ) {
-                                sidebarOpen = true
+                                withAnimation(SendriftMotion.smoothEase(reduceMotion: reduceMotion)) {
+                                    sidebarOpen = true
+                                }
                             }
                             SendriftLogoMark(size: 26)
                             Text("Sendrift")
@@ -490,8 +528,9 @@ struct ContentView: View {
                         CircleIconButtonView(
                             systemImage: effectiveDark ? "sun.max" : "moon",
                             accessibilityLabel: effectiveDark ? "Switch to light theme" : "Switch to dark theme",
-                            size: 36
+                            size: 44
                         ) {
+                            SendriftHaptics.selection()
                             themeOverride = effectiveDark ? .light : .dark
                         }
                     }
@@ -624,9 +663,11 @@ struct ContentView: View {
                         systemImage: "sidebar.left",
                         accessibilityLabel: "Hide sidebar",
                         background: SendriftColors.tonalSurface,
-                        size: 34
+                        size: 44
                     ) {
-                        sidebarOpen = false
+                        withAnimation(SendriftMotion.smoothEase(reduceMotion: reduceMotion)) {
+                            sidebarOpen = false
+                        }
                     }
                 }
 
@@ -634,11 +675,15 @@ struct ContentView: View {
                     ForEach(SendriftTab.allCases, id: \.self) { tab in
                         let selected = selectedTab == tab
                         Button {
-                            selectedTab = tab
+                            SendriftHaptics.selection()
+                            withAnimation(SendriftMotion.smoothEase(reduceMotion: reduceMotion)) {
+                                selectedTab = tab
+                            }
                         } label: {
                             HStack(spacing: 10) {
                                 Image(systemName: tab.systemImage)
                                     .font(.system(size: 15, weight: selected ? .semibold : .regular))
+                                    .accessibilityHidden(true)
                                 Text(tab.sidebarTitle)
                                     .font(.subheadline.weight(.semibold))
                                     .lineLimit(1)
@@ -658,8 +703,10 @@ struct ContentView: View {
                             .background(
                                 Capsule().fill(selected ? SendriftColors.terracottaContainer : Color.clear)
                             )
+                            .contentShape(Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.98))
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }
 
@@ -683,6 +730,7 @@ struct ContentView: View {
 
                     HStack(spacing: 6) {
                         Button {
+                            SendriftHaptics.selection()
                             if observableStore.state.isDiscovering {
                                 dispatch(SendriftActionStopDiscovery.shared)
                             } else {
@@ -692,25 +740,26 @@ struct ContentView: View {
                             Text(observableStore.state.isDiscovering ? "Pause" : "Resume")
                                 .font(.caption.weight(.medium))
                                 .frame(maxWidth: .infinity)
-                                .frame(height: 34)
+                                .frame(minHeight: 44)
                                 .foregroundStyle(SendriftColors.inkPrimary)
                                 .background(Capsule().fill(SendriftColors.surface))
-                                .overlay(Capsule().stroke(SendriftColors.border, lineWidth: 1))
+                                .overlay(Capsule().stroke(SendriftColors.outline, lineWidth: 1))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.96))
 
                         Button {
+                            SendriftHaptics.impact(.light)
                             dispatch(SendriftActionRefreshDiscovery.shared)
                         } label: {
                             Text("Refresh")
                                 .font(.caption.weight(.medium))
                                 .frame(maxWidth: .infinity)
-                                .frame(height: 34)
+                                .frame(minHeight: 44)
                                 .foregroundStyle(SendriftColors.inkPrimary)
                                 .background(Capsule().fill(SendriftColors.surface))
-                                .overlay(Capsule().stroke(SendriftColors.border, lineWidth: 1))
+                                .overlay(Capsule().stroke(SendriftColors.outline, lineWidth: 1))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.96))
                     }
                 }
                 .padding(12)
@@ -885,27 +934,33 @@ private struct ConfirmationTransferSheetView: View {
             // Decision Footer
             Divider().overlay(SendriftColors.border)
             HStack(spacing: 12) {
-                Button(action: onSecondary) {
+                Button {
+                    SendriftHaptics.impact(.light)
+                    onSecondary()
+                } label: {
                     Text(isIncoming ? "Decline" : "Cancel")
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
-                        .frame(height: 46)
+                        .frame(minHeight: 46)
                         .foregroundStyle(isIncoming ? SendriftColors.onDangerContainer : SendriftColors.inkPrimary)
                         .background(
                             Capsule().fill(isIncoming ? SendriftColors.dangerContainer : SendriftColors.tonalSurface)
                         )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.97))
 
-                Button(action: onPrimary) {
+                Button {
+                    SendriftHaptics.notify(.success)
+                    onPrimary()
+                } label: {
                     Text(isIncoming ? "Accept transfer" : "Send offer")
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
-                        .frame(height: 46)
+                        .frame(minHeight: 46)
                         .foregroundStyle(SendriftColors.onTerracotta)
                         .background(Capsule().fill(SendriftColors.terracotta))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.97))
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 14)

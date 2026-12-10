@@ -1,13 +1,14 @@
 package id.sendrift.com.ui.screens.history
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -16,6 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -25,6 +28,10 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,12 +47,18 @@ import id.sendrift.com.features.transfer.data.TransferRecordStatus
 import id.sendrift.com.features.transfer.domain.DeviceOS
 import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.presentation.SendriftAction
+import id.sendrift.com.ui.PillActionButton
+import id.sendrift.com.ui.SendriftAlertModal
 import id.sendrift.com.ui.SendriftCard
 import id.sendrift.com.ui.SendriftIcons
+import id.sendrift.com.ui.SendriftMotion
 import id.sendrift.com.ui.SendriftTheme
 import id.sendrift.com.ui.SendriftThemeExtras
 import id.sendrift.com.ui.copyTextToClipboard
+import id.sendrift.com.ui.focusRing
 import id.sendrift.com.ui.openUriExternal
+import id.sendrift.com.ui.rememberReducedMotion
+import id.sendrift.com.ui.tactilePress
 
 @Composable
 fun HistoryScreen(
@@ -93,6 +106,7 @@ internal fun HistoryContent(
     modifier: Modifier = Modifier,
 ) {
     val palette = SendriftThemeExtras.palette
+    var showClearAllConfirm by remember { mutableStateOf(false) }
 
     Column(
         modifier =
@@ -106,6 +120,9 @@ internal fun HistoryContent(
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { onAction(SendriftAction.UpdateSearchQuery(it)) },
+            label = {
+                Text("Search history")
+            },
             placeholder = {
                 Text(
                     text = "Search files, links, or devices",
@@ -139,7 +156,7 @@ internal fun HistoryContent(
                     focusedContainerColor = MaterialTheme.colorScheme.surface,
                     unfocusedContainerColor = MaterialTheme.colorScheme.surface,
                     focusedBorderColor = palette.terracotta,
-                    unfocusedBorderColor = palette.border,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
                 ),
             modifier =
                 Modifier
@@ -152,6 +169,7 @@ internal fun HistoryContent(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .selectableGroup()
                     .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -177,10 +195,19 @@ internal fun HistoryContent(
             )
         }
 
-        LocalHistorySummaryRow(recordCount = historyRecords.size)
+        LocalHistorySummaryRow(
+            recordCount = historyRecords.size,
+            onClearAll = { showClearAllConfirm = true },
+        )
 
         if (historyRecords.isEmpty()) {
-            EmptyHistoryCard(isFiltered = searchQuery.isNotBlank() || selectedStatusFilter != null)
+            EmptyHistoryCard(
+                isFiltered = searchQuery.isNotBlank() || selectedStatusFilter != null,
+                onClearFilters = {
+                    onAction(SendriftAction.UpdateSearchQuery(""))
+                    onAction(SendriftAction.SelectStatusFilter(null))
+                },
+            )
         } else {
             LazyColumn(
                 modifier =
@@ -197,11 +224,25 @@ internal fun HistoryContent(
                         onCopyText = onCopyText,
                         onOpenLink = onOpenLink,
                         onDelete = { onAction(SendriftAction.DeleteHistoryRecord(record.id)) },
+                        modifier = Modifier.animateItem(),
                     )
                 }
             }
         }
     }
+
+    SendriftAlertModal(
+        visible = showClearAllConfirm,
+        title = "Clear transfer history?",
+        description = "This removes all locally stored transfer records on this device. This action cannot be undone.",
+        confirmLabel = "Clear all",
+        destructive = true,
+        onDismiss = { showClearAllConfirm = false },
+        onConfirm = {
+            showClearAllConfirm = false
+            onAction(SendriftAction.ClearAllHistory)
+        },
+    )
 }
 
 @Composable
@@ -211,24 +252,53 @@ private fun OutcomeFilterPill(
     onClick: () -> Unit,
 ) {
     val palette = SendriftThemeExtras.palette
+    val reducedMotion = rememberReducedMotion()
+    val interactionSource = remember { MutableInteractionSource() }
+    val bg by animateColorAsState(
+        targetValue = if (selected) palette.terracotta else MaterialTheme.colorScheme.surface,
+        animationSpec = SendriftMotion.colorSpec(reducedMotion),
+        label = "filterChipBg",
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) palette.onTerracotta else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = SendriftMotion.colorSpec(reducedMotion),
+        label = "filterChipFg",
+    )
     Surface(
         modifier =
             Modifier
-                .heightIn(min = 36.dp)
+                .heightIn(min = 44.dp)
+                .tactilePress(interactionSource, pressedScale = 0.96f)
+                .focusRing(interactionSource, CircleShape)
                 .clip(CircleShape)
-                .clickable(role = Role.Tab, onClick = onClick),
+                .selectable(
+                    selected = selected,
+                    interactionSource = interactionSource,
+                    indication = androidx.compose.material3.ripple(),
+                    role = Role.Tab,
+                    onClick = onClick,
+                ),
         shape = CircleShape,
-        color = if (selected) palette.terracotta else MaterialTheme.colorScheme.surface,
-        border = if (selected) null else BorderStroke(1.dp, palette.border),
+        color = bg,
+        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
         ) {
+            if (selected) {
+                Icon(
+                    imageVector = SendriftIcons.Check,
+                    contentDescription = null,
+                    tint = fg,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (selected) palette.onTerracotta else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = fg,
             )
         }
     }
@@ -237,6 +307,7 @@ private fun OutcomeFilterPill(
 @Composable
 private fun LocalHistorySummaryRow(
     recordCount: Int,
+    onClearAll: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -249,19 +320,28 @@ private fun LocalHistorySummaryRow(
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        Text(
-            text = "Stored locally on this device",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Stored locally", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (recordCount > 0) {
+                PillActionButton(
+                    label = "Clear all",
+                    background = SendriftThemeExtras.palette.dangerContainer,
+                    foreground = SendriftThemeExtras.palette.onDangerContainer,
+                    onClick = onClearAll,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+        }
     }
 }
 
 @Composable
 private fun EmptyHistoryCard(
     isFiltered: Boolean,
+    onClearFilters: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val palette = SendriftThemeExtras.palette
     SendriftCard(modifier = modifier.fillMaxWidth(), contentPadding = 20.dp) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -284,6 +364,15 @@ private fun EmptyHistoryCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
+            if (isFiltered) {
+                Spacer(Modifier.heightIn(min = 4.dp))
+                PillActionButton(
+                    label = "Clear filters",
+                    background = palette.tonalSurface,
+                    foreground = MaterialTheme.colorScheme.onSurface,
+                    onClick = onClearFilters,
+                )
+            }
         }
     }
 }

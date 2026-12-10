@@ -28,9 +28,11 @@ struct NearbyDevicesView: View {
     let onOpenTransfers: () -> Void
     let onAction: (SendriftAction) -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectedPeerId: String? = nil
     @State private var pickerTargetPeer: PeerDevice?
     @State private var composerTarget: IosComposerTarget?
+    @State private var lastComposerTarget: IosComposerTarget?
     @State private var showFileImporter = false
     @State private var showPhotosPicker = false
     @State private var selectedPhotoItems: [PhotosPickerItem] = []
@@ -71,24 +73,6 @@ struct NearbyDevicesView: View {
                 contentStack
             }
         }
-        .sheet(item: $composerTarget) { target in
-            TextComposerSheetView(
-                peer: target.peer,
-                mode: target.mode,
-                onCancel: { composerTarget = nil },
-                onSend: { rawText in
-                    composerTarget = nil
-                    let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
-                    let item = TransferModelsKt.createTextTransferItem(
-                        id: "text-\(nowMs)",
-                        rawText: rawText
-                    )
-                    onAction(SendriftActionPrepareSendFiles(peer: target.peer, items: [item]))
-                }
-            )
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
-        }
         .photosPicker(
             isPresented: $showPhotosPicker,
             selection: $selectedPhotoItems,
@@ -118,27 +102,86 @@ struct NearbyDevicesView: View {
                 onAction(SendriftActionPrepareSendFiles(peer: targetPeer, items: items))
             }
         }
-        .alert("Join with a room code", isPresented: $showRoomDialog) {
-            TextField("6-character room code", text: $roomInput)
-                .textInputAutocapitalization(.characters)
-                .autocorrectionDisabled()
-            Button("Join room") {
-                onAction(SendriftActionSetRelayRoom(code: roomInput))
+        .onChange(of: composerTarget?.id) { _, _ in
+            if let composerTarget {
+                lastComposerTarget = composerTarget
             }
-            Button("Cancel", role: .cancel) {}
         }
-        .alert(
-            "Sendrift",
-            isPresented: Binding(
-                get: { localNoticeMessage != nil },
-                set: { if !$0 { localNoticeMessage = nil } }
-            )
-        ) {
-            Button("OK", role: .cancel) {
+        .overlay {
+            let currentComposer = composerTarget ?? lastComposerTarget
+            SendriftModalOverlay(
+                isPresented: composerTarget != nil,
+                presentation: .adaptive,
+                dismissible: true,
+                onDismiss: { composerTarget = nil }
+            ) {
+                if let target = currentComposer {
+                    TextComposerSheetView(
+                        peer: target.peer,
+                        mode: target.mode,
+                        onCancel: { composerTarget = nil },
+                        onSend: { rawText in
+                            composerTarget = nil
+                            let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+                            let item = TransferModelsKt.createTextTransferItem(
+                                id: "text-\(nowMs)",
+                                rawText: rawText
+                            )
+                            onAction(SendriftActionPrepareSendFiles(peer: target.peer, items: [item]))
+                        }
+                    )
+                }
+            }
+        }
+        .overlay {
+            SendriftAlertModal(
+                isPresented: showRoomDialog,
+                title: "Join with a room code",
+                description: "Enter the 6-character code shown on the other device.",
+                confirmLabel: "Join room",
+                onDismiss: { showRoomDialog = false },
+                onConfirm: {
+                    showRoomDialog = false
+                    onAction(SendriftActionSetRelayRoom(code: roomInput))
+                }
+            ) {
+                TextField("6-character room code", text: $roomInput)
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                    .font(.body.monospaced())
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 44)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(SendriftColors.canvas)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(SendriftColors.outline, lineWidth: 1)
+                    )
+                    .accessibilityLabel("6-character room code")
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if let notice = localNoticeMessage {
+                SendriftInteractiveToastBanner(message: notice, tone: .info) {
+                    withAnimation(SendriftMotion.smoothEase(reduceMotion: reduceMotion, duration: 0.16)) {
+                        localNoticeMessage = nil
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, bottomPadding)
+                .transition(SendriftMotion.toastTransition(reduceMotion: reduceMotion))
+            }
+        }
+        .animation(SendriftMotion.smoothEase(reduceMotion: reduceMotion), value: localNoticeMessage != nil)
+        .task(id: localNoticeMessage) {
+            guard let current = localNoticeMessage else { return }
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled, localNoticeMessage == current else { return }
+            withAnimation(SendriftMotion.smoothEase(reduceMotion: reduceMotion, duration: 0.16)) {
                 localNoticeMessage = nil
             }
-        } message: {
-            Text(localNoticeMessage ?? "")
         }
     }
 
@@ -244,13 +287,25 @@ struct NearbyDevicesView: View {
             : displayOSName(peer.os)
 
         return Button {
-            selectedPeerId = peer.id
+            SendriftHaptics.selection()
+            withAnimation(SendriftMotion.smoothEase(reduceMotion: reduceMotion, duration: SendriftMotion.colorDuration)) {
+                selectedPeerId = peer.id
+            }
         } label: {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Image(systemName: deviceSymbolName(for: peer.os))
-                        .font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(selected ? SendriftColors.onTerracotta : SendriftColors.inkSecondary)
+                    HStack(spacing: 6) {
+                        Image(systemName: deviceSymbolName(for: peer.os))
+                            .font(.system(size: 20, weight: .medium))
+                            .foregroundStyle(selected ? SendriftColors.onTerracotta : SendriftColors.inkSecondary)
+                            .accessibilityHidden(true)
+                        if selected {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(SendriftColors.onTerracotta)
+                                .accessibilityHidden(true)
+                        }
+                    }
                     Spacer()
                     StatusPillView(
                         label: "LAN",
@@ -278,10 +333,11 @@ struct NearbyDevicesView: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(selected ? Color.clear : SendriftColors.border, lineWidth: 1)
+                    .stroke(selected ? Color.clear : SendriftColors.outline, lineWidth: 1)
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.98))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func sendTrayCard(isCompact: Bool) -> some View {
@@ -312,7 +368,9 @@ struct NearbyDevicesView: View {
                     label: "Files",
                     description: "Docs, archives",
                     background: SendriftColors.terracottaContainer,
-                    iconColor: SendriftColors.terracotta,
+                    iconColor: SendriftColors.onTerracottaContainer,
+                    labelColor: SendriftColors.onTerracottaContainer,
+                    descriptionColor: SendriftColors.onTerracottaContainer.opacity(0.88),
                     horizontal: horizontalTile
                 ) {
                     guard let peer = selectedPeer else { return }
@@ -368,19 +426,25 @@ struct NearbyDevicesView: View {
         description: String,
         background: Color,
         iconColor: Color,
+        labelColor: Color = SendriftColors.inkPrimary,
+        descriptionColor: Color = SendriftColors.inkSecondary,
         horizontal: Bool,
         action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
+        Button {
+            SendriftHaptics.impact(.light)
+            action()
+        } label: {
             Group {
                 if horizontal {
                     HStack(spacing: 12) {
                         Image(systemName: systemImage)
                             .font(.system(size: 19, weight: .medium))
                             .foregroundStyle(iconColor)
+                            .accessibilityHidden(true)
                         Text(label)
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(SendriftColors.inkPrimary)
+                            .foregroundStyle(labelColor)
                             .lineLimit(1)
                         Spacer(minLength: 0)
                     }
@@ -392,14 +456,15 @@ struct NearbyDevicesView: View {
                         Image(systemName: systemImage)
                             .font(.system(size: 20, weight: .medium))
                             .foregroundStyle(iconColor)
+                            .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(label)
                                 .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(SendriftColors.inkPrimary)
+                                .foregroundStyle(labelColor)
                                 .lineLimit(1)
                             Text(description)
                                 .font(.caption)
-                                .foregroundStyle(SendriftColors.inkSecondary)
+                                .foregroundStyle(descriptionColor)
                                 .lineLimit(1)
                         }
                     }
@@ -413,7 +478,7 @@ struct NearbyDevicesView: View {
             )
             .opacity(canSend ? 1.0 : 0.5)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.97))
         .disabled(!canSend)
     }
 
@@ -438,6 +503,15 @@ struct NearbyDevicesView: View {
         }
 
         return VStack(spacing: 8) {
+            if isErrorStatus {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(SendriftColors.onDangerContainer)
+                    .accessibilityHidden(true)
+            } else if !isAutoDiscoveryPaused && !reduceMotion {
+                ProgressView()
+                    .tint(SendriftColors.sage)
+            }
             Text(title)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(isErrorStatus ? SendriftColors.onDangerContainer : SendriftColors.inkPrimary)
@@ -448,16 +522,17 @@ struct NearbyDevicesView: View {
                 .multilineTextAlignment(.center)
             if isAutoDiscoveryPaused || isErrorStatus {
                 Button {
+                    SendriftHaptics.impact(.light)
                     onAction(SendriftActionStartDiscovery.shared)
                 } label: {
                     Text(isErrorStatus ? "Try again" : "Resume discovery")
                         .font(.caption.weight(.semibold))
                         .padding(.horizontal, 16)
-                        .frame(height: 38)
+                        .frame(minHeight: 44)
                         .foregroundStyle(SendriftColors.inkPrimary)
                         .background(Capsule().fill(SendriftColors.tonalSurface))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.96))
                 .padding(.top, 4)
             }
         }

@@ -179,11 +179,16 @@ export function TransferPanel({
           </article>
         ) : (
           <div className="sr-card sr-empty">
-            {state.kind === 'Error' ? <>
-              <p className="sr-heading-label sr-accent">Transfer interrupted</p>
-              <p className="sr-small sr-muted">{state.message}</p>
-              <button type="button" className="sr-button" onClick={onReset}>Back to ready</button>
-            </> : <>
+            {state.kind === 'Error' ? (
+              <div role="alert" className="sr-section" style={{ justifyItems: 'center' }}>
+                <p className="sr-heading-label sr-accent sr-inline">
+                  <Icon name="error" size={16} />
+                  Transfer interrupted
+                </p>
+                <p className="sr-small sr-muted">{state.message}</p>
+                <button type="button" className="sr-button" onClick={onReset}>Back to ready</button>
+              </div>
+            ) : <>
               <p className="sr-heading-label">No active transfer</p>
               <p className="sr-small sr-muted">
                 {inline

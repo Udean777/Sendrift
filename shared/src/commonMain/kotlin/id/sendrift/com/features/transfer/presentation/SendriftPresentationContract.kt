@@ -153,6 +153,8 @@ sealed interface SendriftAction {
         val recordId: String,
     ) : SendriftAction
 
+    data object ClearAllHistory : SendriftAction
+
     data object SyncNow : SendriftAction
 }
 

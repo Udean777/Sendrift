@@ -1,7 +1,10 @@
 package id.sendrift.com.ui.screens.transfer
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +26,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,9 +46,13 @@ import id.sendrift.com.features.transfer.presentation.formatThroughput
 import id.sendrift.com.ui.PillActionButton
 import id.sendrift.com.ui.SendriftCard
 import id.sendrift.com.ui.SendriftIcons
+import id.sendrift.com.ui.SendriftMotion
 import id.sendrift.com.ui.SendriftThemeExtras
 import id.sendrift.com.ui.StatusPill
 import id.sendrift.com.ui.components.VerificationDetails
+import id.sendrift.com.ui.focusRing
+import id.sendrift.com.ui.rememberReducedMotion
+import id.sendrift.com.ui.tactilePress
 
 @Composable
 internal fun TransferStrip(
@@ -57,14 +66,31 @@ internal fun TransferStrip(
     val done = transferring?.session?.items?.sumOf { it.bytesTransferred } ?: 0L
     val progress = if (total > 0L) (done.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
 
+    val reducedMotion = rememberReducedMotion()
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress,
+        animationSpec = SendriftMotion.progressSpec(reducedMotion),
+        label = "stripProgress",
+    )
+    val stripInteraction = remember { MutableInteractionSource() }
+    val stripShape = RoundedCornerShape(20.dp)
+
     Surface(
         modifier =
             modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .clickable(role = Role.Button, onClick = onOpen),
-        shape = RoundedCornerShape(20.dp),
+                .tactilePress(stripInteraction, pressedScale = 0.985f)
+                .focusRing(stripInteraction, stripShape)
+                .clip(stripShape)
+                .clickable(
+                    interactionSource = stripInteraction,
+                    indication = androidx.compose.material3.ripple(),
+                    role = Role.Button,
+                    onClick = onOpen,
+                ),
+        shape = stripShape,
         color = palette.inverseSurface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -137,9 +163,9 @@ internal fun TransferStrip(
             }
             if (transferring != null) {
                 LinearProgressIndicator(
-                    progress = { progress },
+                    progress = { animatedProgress },
                     modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                    color = palette.terracotta,
+                    color = palette.inverseAccent,
                     trackColor = Color(0xFF575D59),
                     strokeCap = StrokeCap.Round,
                 )
@@ -317,9 +343,15 @@ internal fun ActiveSessionCard(
                 )
             }
 
+            val reducedMotion = rememberReducedMotion()
+            val animatedProgress by animateFloatAsState(
+                targetValue = progress,
+                animationSpec = SendriftMotion.progressSpec(reducedMotion),
+                label = "activeSessionProgress",
+            )
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 LinearProgressIndicator(
-                    progress = { progress },
+                    progress = { animatedProgress },
                     modifier = Modifier.fillMaxWidth().height(10.dp).clip(CircleShape),
                     color = palette.terracotta,
                     trackColor = palette.tonalSurface,
@@ -443,6 +475,12 @@ internal fun TransferErrorCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            Icon(
+                imageVector = SendriftIcons.Warning,
+                contentDescription = null,
+                tint = palette.onDangerContainer,
+                modifier = Modifier.size(22.dp),
+            )
             Text(
                 text = "Transfer interrupted",
                 style = MaterialTheme.typography.titleSmall,

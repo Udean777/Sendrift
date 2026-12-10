@@ -19,15 +19,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -41,7 +37,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.domain.TransferSession
@@ -50,6 +45,7 @@ import id.sendrift.com.ui.CircleIconButton
 import id.sendrift.com.ui.PillActionButton
 import id.sendrift.com.ui.SendriftCard
 import id.sendrift.com.ui.SendriftIcons
+import id.sendrift.com.ui.SendriftModalOverlay
 import id.sendrift.com.ui.SendriftThemeExtras
 import id.sendrift.com.ui.StatusPill
 import id.sendrift.com.ui.deviceOsIcon
@@ -128,46 +124,37 @@ private fun ConfirmationTransferPrompt(
                 .toDp() >= 600.dp
         }
 
-    TransferPrompt(onDismiss = onSecondary) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .imePadding(),
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding(),
+    ) {
+        // Contextual Task Header
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Contextual Task Header
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            CircleIconButton(
+                icon = SendriftIcons.ArrowBack,
+                contentDescription = "Go back",
+                size = 44.dp,
+                onClick = onSecondary,
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                CircleIconButton(
-                    icon = SendriftIcons.ArrowBack,
-                    contentDescription = "Go back",
-                    size = 44.dp,
-                    onClick = onSecondary,
+                Text(
+                    text = if (isIncoming) "Incoming transfer" else "Confirm transfer",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = if (isIncoming) "Incoming transfer" else "Confirm transfer",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (!isWidePrompt) {
-                        StatusPill(
-                            label = badgeLabel,
-                            containerColor = palette.amberContainer,
-                            contentColor = palette.onAmberContainer,
-                        )
-                    }
-                }
-                if (isWidePrompt) {
+                if (!isWidePrompt) {
                     StatusPill(
                         label = badgeLabel,
                         containerColor = palette.amberContainer,
@@ -175,298 +162,305 @@ private fun ConfirmationTransferPrompt(
                     )
                 }
             }
+            if (isWidePrompt) {
+                StatusPill(
+                    label = badgeLabel,
+                    containerColor = palette.amberContainer,
+                    contentColor = palette.onAmberContainer,
+                )
+            }
+        }
 
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // Participants Card (stacked on compact mobile so icons & names never get squeezed)
+            SendriftCard(
+                modifier = Modifier.fillMaxWidth(),
+                containerColor = palette.tonalSurface,
+                contentPadding = 14.dp,
             ) {
-                // Participants Card (stacked on compact mobile so icons & names never get squeezed)
-                SendriftCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    containerColor = palette.tonalSurface,
-                    contentPadding = 14.dp,
-                ) {
-                    val fromIcon = if (isIncoming) deviceOsIcon(session.peer.os) else SendriftIcons.Phone
-                    val toIcon = if (isIncoming) SendriftIcons.Phone else deviceOsIcon(session.peer.os)
-                    if (isWidePrompt) {
+                val fromIcon = if (isIncoming) deviceOsIcon(session.peer.os) else SendriftIcons.Phone
+                val toIcon = if (isIncoming) SendriftIcons.Phone else deviceOsIcon(session.peer.os)
+                if (isWidePrompt) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.weight(1f),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surface),
+                                contentAlignment = Alignment.Center,
                             ) {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .size(40.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.surface),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = fromIcon,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = if (isIncoming) "From" else "From (You)",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Text(
-                                        text = fromName,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                            Icon(
-                                imageVector = SendriftIcons.ArrowForward,
-                                contentDescription = null,
-                                tint = palette.terracotta,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-                            ) {
-                                Column(
-                                    modifier = Modifier.weight(1f, fill = false),
-                                    horizontalAlignment = Alignment.End,
-                                ) {
-                                    Text(
-                                        text = if (isIncoming) "To (You)" else "To",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Text(
-                                        text = toName,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .size(40.dp)
-                                            .clip(CircleShape)
-                                            .background(palette.terracottaContainer),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = toIcon,
-                                        contentDescription = null,
-                                        tint = palette.onTerracottaContainer,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .size(40.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.surface),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = fromIcon,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    Text(
-                                        text = if (isIncoming) "From" else "From (You)",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Text(
-                                        text = fromName,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier.width(40.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = SendriftIcons.ArrowDown,
-                                        contentDescription = null,
-                                        tint = palette.terracotta,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
-                                HorizontalDivider(
-                                    modifier = Modifier.weight(1f),
-                                    color = palette.border,
+                                Icon(
+                                    imageVector = fromIcon,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(18.dp),
                                 )
                             }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .size(40.dp)
-                                            .clip(CircleShape)
-                                            .background(palette.terracottaContainer),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = toIcon,
-                                        contentDescription = null,
-                                        tint = palette.onTerracottaContainer,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    Text(
-                                        text = if (isIncoming) "To (You)" else "To",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Text(
-                                        text = toName,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (isIncoming) "From" else "From (You)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = fromName,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
-                    }
-                }
-
-                // 4-Digit Verification Code Card
-                if (verificationCode.isNotBlank()) {
-                    SendriftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 20.dp) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        Icon(
+                            imageVector = SendriftIcons.ArrowForward,
+                            contentDescription = null,
+                            tint = palette.terracotta,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
                         ) {
-                            Text(
-                                text = "4-digit verification code",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = "Verify that ${session.peer.name} shows this exact code before accepting.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                            )
-                            VerificationDetails(verificationCode, expiresAtMs)
+                            Column(
+                                modifier = Modifier.weight(1f, fill = false),
+                                horizontalAlignment = Alignment.End,
+                            ) {
+                                Text(
+                                    text = if (isIncoming) "To (You)" else "To",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = toName,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(palette.terracottaContainer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = toIcon,
+                                    contentDescription = null,
+                                    tint = palette.onTerracottaContainer,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
                         }
                     }
-                }
-
-                // Payload Review List
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
+                } else {
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text(
-                            text = if (isIncoming) "Items to receive" else "Items to send",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                        val count = session.items.size
-                        val total = formatBytes(session.items.sumOf { it.sizeBytes })
-                        Text(
-                            text = "$count ${if (count == 1) "item" else "items"} · $total",
-                            style = SendriftThemeExtras.monoDigitStyle,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    SendriftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
-                        session.items.forEachIndexed { index, item ->
-                            if (index > 0) {
-                                HorizontalDivider(color = palette.border)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surface),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = fromIcon,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(18.dp),
+                                )
                             }
-                            PayloadReviewRow(item = item)
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = if (isIncoming) "From" else "From (You)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = fromName,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier.width(40.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = SendriftIcons.ArrowDown,
+                                    contentDescription = null,
+                                    tint = palette.terracotta,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                            HorizontalDivider(
+                                modifier = Modifier.weight(1f),
+                                color = palette.border,
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(palette.terracottaContainer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = toIcon,
+                                    contentDescription = null,
+                                    tint = palette.onTerracottaContainer,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = if (isIncoming) "To (You)" else "To",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = toName,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // Two-Way Decision Footer
-            HorizontalDivider(color = palette.border)
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
+            // 4-Digit Verification Code Card
+            if (verificationCode.isNotBlank()) {
+                SendriftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 20.dp) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = "4-digit verification code",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Verify that ${session.peer.name} shows this exact code before accepting.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                        VerificationDetails(verificationCode, expiresAtMs)
+                    }
+                }
+            }
+
+            // Payload Review List
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PillActionButton(
-                        label = secondaryLabel,
-                        background = if (isIncoming) palette.dangerContainer else palette.tonalSurface,
-                        foreground = if (isIncoming) palette.onDangerContainer else MaterialTheme.colorScheme.onSurface,
-                        onClick = onSecondary,
-                        modifier = Modifier.weight(1f).testTag(secondaryTestTag),
+                    Text(
+                        text = if (isIncoming) "Items to receive" else "Items to send",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
                     )
-                    PillActionButton(
-                        label = primaryLabel,
-                        background = palette.terracotta,
-                        foreground = palette.onTerracotta,
-                        onClick = onPrimary,
-                        modifier = Modifier.weight(1f).testTag(primaryTestTag),
+                    val count = session.items.size
+                    val total = formatBytes(session.items.sumOf { it.sizeBytes })
+                    Text(
+                        text = "$count ${if (count == 1) "item" else "items"} · $total",
+                        style = SendriftThemeExtras.monoDigitStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                SendriftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+                    session.items.forEachIndexed { index, item ->
+                        if (index > 0) {
+                            HorizontalDivider(color = palette.border)
+                        }
+                        PayloadReviewRow(item = item)
+                    }
+                }
+            }
+        }
+
+        // Two-Way Decision Footer
+        HorizontalDivider(color = palette.border)
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                PillActionButton(
+                    label = secondaryLabel,
+                    background = if (isIncoming) palette.dangerContainer else palette.tonalSurface,
+                    foreground = if (isIncoming) palette.onDangerContainer else MaterialTheme.colorScheme.onSurface,
+                    onClick = onSecondary,
+                    modifier = Modifier.weight(1f).testTag(secondaryTestTag),
+                )
+                PillActionButton(
+                    label = primaryLabel,
+                    background = palette.terracotta,
+                    foreground = palette.onTerracotta,
+                    onClick = onPrimary,
+                    modifier = Modifier.weight(1f).testTag(primaryTestTag),
+                )
             }
         }
     }
@@ -564,40 +558,17 @@ private fun PayloadReviewRow(item: TransferItem) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TransferPrompt(
     onDismiss: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    val wideOrLandscape =
-        with(LocalDensity.current) {
-            val size = LocalWindowInfo.current.containerSize
-            size.width.toDp() >= 600.dp
-        }
-    if (wideOrLandscape) {
-        Dialog(onDismissRequest = onDismiss) {
-            Surface(
-                modifier = Modifier.widthIn(min = 340.dp, max = 440.dp).fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.background,
-            ) {
-                content()
-            }
-        }
-    } else {
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            sheetState =
-                rememberBottomSheetState(
-                    initialValue = SheetValue.Hidden,
-                    enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-                ),
-            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-            containerColor = MaterialTheme.colorScheme.background,
-        ) {
-            content()
-        }
+    SendriftModalOverlay(
+        visible = true,
+        onDismiss = onDismiss,
+        dismissible = true,
+    ) {
+        content()
     }
 }
 
@@ -669,7 +640,7 @@ internal fun VerificationDetails(
                     ) {
                         value = ((expiresAtMs - System.currentTimeMillis() + 999) / 1000).coerceAtLeast(0)
                         while (value > 0) {
-                            delay(250)
+                            delay(1000)
                             value = ((expiresAtMs - System.currentTimeMillis() + 999) / 1000).coerceAtLeast(0)
                         }
                     }

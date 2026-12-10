@@ -3,7 +3,6 @@ package id.sendrift.com.ui.screens.nearby
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,9 +13,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -44,8 +44,10 @@ import id.sendrift.com.features.transfer.domain.createTextTransferItem
 import id.sendrift.com.features.transfer.presentation.SendriftAction
 import id.sendrift.com.features.transfer.presentation.SendriftUiState
 import id.sendrift.com.ui.AndroidViewport
+import id.sendrift.com.ui.SendriftAlertModal
 import id.sendrift.com.ui.SendriftCard
 import id.sendrift.com.ui.SendriftIcons
+import id.sendrift.com.ui.SendriftModalOverlay
 import id.sendrift.com.ui.SendriftThemeExtras
 import id.sendrift.com.ui.readClipboardPlainText
 import id.sendrift.com.ui.resolveTransferItems
@@ -148,22 +150,35 @@ internal fun NearbyDevicesScreen(
         modifier = modifier,
     )
 
-    textComposerPeer?.let { targetPeer ->
-        TextComposerSheet(
-            peer = targetPeer,
-            mode = textComposerMode,
-            onDismiss = { textComposerPeer = null },
-            onPasteFromClipboard = { readClipboardPlainText(context) },
-            onSend = { rawText ->
-                textComposerPeer = null
-                val item =
-                    createTextTransferItem(
-                        id = "text-${System.currentTimeMillis()}",
-                        rawText = rawText,
-                    )
-                onAction(SendriftAction.PrepareSendFiles(peer = targetPeer, items = listOf(item)))
-            },
-        )
+    var lastComposerPeer by remember { mutableStateOf<PeerDevice?>(null) }
+    var lastComposerMode by rememberSaveable { mutableStateOf(ComposerMode.NOTE) }
+    if (textComposerPeer != null) {
+        lastComposerPeer = textComposerPeer
+        lastComposerMode = textComposerMode
+    }
+
+    SendriftModalOverlay(
+        visible = textComposerPeer != null,
+        onDismiss = { textComposerPeer = null },
+        dismissible = true,
+    ) {
+        lastComposerPeer?.let { targetPeer ->
+            TextComposerSheet(
+                peer = targetPeer,
+                mode = lastComposerMode,
+                onDismiss = { textComposerPeer = null },
+                onPasteFromClipboard = { readClipboardPlainText(context) },
+                onSend = { rawText ->
+                    textComposerPeer = null
+                    val item =
+                        createTextTransferItem(
+                            id = "text-${System.currentTimeMillis()}",
+                            rawText = rawText,
+                        )
+                    onAction(SendriftAction.PrepareSendFiles(peer = targetPeer, items = listOf(item)))
+                },
+            )
+        }
     }
 }
 
@@ -199,27 +214,22 @@ private fun RelayRoomControls(
         }
     }
 
-    if (showRoomDialog) {
-        AlertDialog(
-            onDismissRequest = { showRoomDialog = false },
-            title = { Text("Join with a room code") },
-            text = {
-                OutlinedTextField(
-                    value = roomInput,
-                    onValueChange = { roomInput = it },
-                    label = { Text("6-character room code") },
-                    singleLine = true,
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    showRoomDialog = false
-                    onAction(SendriftAction.SetRelayRoom(roomInput))
-                }) { Text("Join room") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRoomDialog = false }) { Text("Cancel") }
-            },
+    SendriftAlertModal(
+        visible = showRoomDialog,
+        title = "Join with a room code",
+        confirmLabel = "Join room",
+        onDismiss = { showRoomDialog = false },
+        onConfirm = {
+            showRoomDialog = false
+            onAction(SendriftAction.SetRelayRoom(roomInput))
+        },
+    ) {
+        OutlinedTextField(
+            value = roomInput,
+            onValueChange = { roomInput = it.uppercase() },
+            label = { Text("6-character room code") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
@@ -315,22 +325,21 @@ internal fun NearbyDevicesContent(
                     onStartDiscovery = onStartDiscovery,
                 )
             } else if (isCompact) {
-                Row(
+                LazyRow(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
                             .testTag("nearby_peers_list"),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    peers.forEach { peer ->
+                    items(peers, key = { it.id }) { peer ->
                         PeerDeviceTile(
                             peer = peer,
                             selected = peer.id == selectedPeer?.id,
                             showSelectedTag = false,
                             compact = true,
                             onClick = { onSelectPeer(peer) },
-                            modifier = Modifier.width(144.dp),
+                            modifier = Modifier.width(144.dp).animateItem(),
                         )
                     }
                 }
@@ -413,7 +422,9 @@ internal fun NearbyDevicesContent(
                             label = "Files",
                             description = "Docs, archives",
                             containerColor = palette.terracottaContainer,
-                            iconTint = palette.terracotta,
+                            iconTint = palette.onTerracottaContainer,
+                            contentColor = palette.onTerracottaContainer,
+                            secondaryContentColor = palette.onTerracottaContainer.copy(alpha = 0.88f),
                             horizontal = isHorizontalTile,
                             enabled = canSend,
                             onClick = { selectedPeer?.let(onPickFiles) },

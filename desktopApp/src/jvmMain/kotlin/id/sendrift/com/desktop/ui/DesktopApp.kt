@@ -1,13 +1,22 @@
 package id.sendrift.com.desktop.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,13 +34,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,8 +56,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -101,17 +108,14 @@ internal fun DesktopWindow(
     var sidebarOpen by remember { mutableStateOf(true) }
     var choosing by remember { mutableStateOf(false) }
     var currentViewport by remember { mutableStateOf(DesktopViewport.EXPANDED) }
-    val snackbar = remember { SnackbarHostState() }
+    val toastController = rememberDesktopToastController()
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(store) {
         store.events.collect { event ->
             when (event) {
                 is SendriftUiEvent.Message -> {
-                    scope.launch {
-                        snackbar.currentSnackbarData?.dismiss()
-                        snackbar.showSnackbar(event.text)
-                    }
+                    toastController.show(event.text, DesktopToastTone.INFO)
                 }
             }
         }
@@ -136,7 +140,6 @@ internal fun DesktopWindow(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize().padding(padding),
@@ -175,7 +178,7 @@ internal fun DesktopWindow(
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (failure: Exception) {
-                            launch { snackbar.showSnackbar(failure.message ?: "Unable to open selected files") }
+                            toastController.show(failure.message ?: "Unable to open selected files", DesktopToastTone.ERROR)
                         } finally {
                             choosing = false
                         }
@@ -185,6 +188,14 @@ internal fun DesktopWindow(
                     val item = createTextTransferItem(UUID.randomUUID().toString(), rawText)
                     store.dispatch(SendriftAction.PrepareSendFiles(peer, listOf(item)))
                 },
+            )
+
+            DesktopToastOverlay(
+                controller = toastController,
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = if (viewport == DesktopViewport.COMPACT) 82.dp else 0.dp),
             )
         }
     }
@@ -234,24 +245,32 @@ internal fun DesktopContent(
         )
     } else {
         Row(modifier = modifier.fillMaxSize()) {
-            if (sidebarOpen) {
-                WorkspaceSidebar(
-                    state = state,
-                    viewport = viewport,
-                    page = page,
-                    localDeviceName = localDeviceName,
-                    isTransferActive = isTransferActive,
-                    onHideSidebar = { onToggleSidebar(false) },
-                    navigate = navigate,
-                    dispatch = dispatch,
-                )
-                Box(
-                    modifier =
-                        Modifier
-                            .width(1.dp)
-                            .fillMaxHeight()
-                            .background(palette.border),
-                )
+            AnimatedVisibility(
+                visible = sidebarOpen,
+                enter =
+                    fadeIn(tween(DesktopMotion.SCREEN_MS, easing = FastOutSlowInEasing)) +
+                        expandHorizontally(tween(DesktopMotion.SCREEN_MS, easing = FastOutSlowInEasing)),
+                exit = fadeOut(tween(160)) + shrinkHorizontally(tween(160)),
+            ) {
+                Row(modifier = Modifier.fillMaxHeight()) {
+                    WorkspaceSidebar(
+                        state = state,
+                        viewport = viewport,
+                        page = page,
+                        localDeviceName = localDeviceName,
+                        isTransferActive = isTransferActive,
+                        onHideSidebar = { onToggleSidebar(false) },
+                        navigate = navigate,
+                        dispatch = dispatch,
+                    )
+                    Box(
+                        modifier =
+                            Modifier
+                                .width(1.dp)
+                                .fillMaxHeight()
+                                .background(palette.border),
+                    )
+                }
             }
 
             Column(
@@ -274,19 +293,72 @@ internal fun DesktopContent(
                             .padding(horizontal = horizontalPadding, vertical = 8.dp),
                     contentAlignment = Alignment.TopStart,
                 ) {
-                    when (page) {
-                        DesktopPage.NEARBY -> {
-                            val showSplit = viewport == DesktopViewport.EXPANDED || !sidebarOpen
-                            if (showSplit) {
-                                Row(
-                                    modifier = Modifier.fillMaxSize(),
-                                    horizontalArrangement = Arrangement.spacedBy(18.dp),
-                                ) {
+                    AnimatedContent(
+                        targetState = page,
+                        transitionSpec = {
+                            val forward = targetState.ordinal >= initialState.ordinal
+                            val offset = { size: Int -> if (forward) size / 18 else -size / 18 }
+                            (
+                                fadeIn(tween(DesktopMotion.SCREEN_MS, easing = FastOutSlowInEasing)) +
+                                    slideInHorizontally(tween(DesktopMotion.SCREEN_MS, easing = FastOutSlowInEasing), offset)
+                            ) togetherWith
+                                (
+                                    fadeOut(tween(140)) +
+                                        slideOutHorizontally(tween(140)) { size -> -offset(size) }
+                                )
+                        },
+                        label = "desktopPageContent",
+                    ) { currentPage ->
+                        when (currentPage) {
+                            DesktopPage.NEARBY -> {
+                                val showSplit = viewport == DesktopViewport.EXPANDED || !sidebarOpen
+                                if (showSplit) {
+                                    Row(
+                                        modifier = Modifier.fillMaxSize(),
+                                        horizontalArrangement = Arrangement.spacedBy(18.dp),
+                                    ) {
+                                        Column(
+                                            modifier =
+                                                Modifier
+                                                    .weight(7f)
+                                                    .fillMaxHeight()
+                                                    .verticalScroll(rememberScrollState()),
+                                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                                        ) {
+                                            DevicesPane(
+                                                state = state,
+                                                viewport = viewport,
+                                                sidebarOpen = sidebarOpen,
+                                                choosing = choosing,
+                                                dispatch = dispatch,
+                                                chooseFor = chooseFor,
+                                                sendTextFor = sendTextFor,
+                                            )
+                                        }
+                                        Column(
+                                            modifier =
+                                                Modifier
+                                                    .weight(5f)
+                                                    .fillMaxHeight()
+                                                    .verticalScroll(rememberScrollState()),
+                                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                                        ) {
+                                            TransferPane(
+                                                state = state.transferState,
+                                                recent = recentCompleted,
+                                                recentRecords = state.historyRecords,
+                                                inline = true,
+                                                dispatch = dispatch,
+                                                onNavigateDevices = { navigate(DesktopPage.NEARBY) },
+                                                onNavigateHistory = { navigate(DesktopPage.HISTORY) },
+                                            )
+                                        }
+                                    }
+                                } else {
                                     Column(
                                         modifier =
                                             Modifier
-                                                .weight(7f)
-                                                .fillMaxHeight()
+                                                .fillMaxSize()
                                                 .verticalScroll(rememberScrollState()),
                                         verticalArrangement = Arrangement.spacedBy(16.dp),
                                     ) {
@@ -299,15 +371,6 @@ internal fun DesktopContent(
                                             chooseFor = chooseFor,
                                             sendTextFor = sendTextFor,
                                         )
-                                    }
-                                    Column(
-                                        modifier =
-                                            Modifier
-                                                .weight(5f)
-                                                .fillMaxHeight()
-                                                .verticalScroll(rememberScrollState()),
-                                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                                    ) {
                                         TransferPane(
                                             state = state.transferState,
                                             recent = recentCompleted,
@@ -319,47 +382,52 @@ internal fun DesktopContent(
                                         )
                                     }
                                 }
-                            } else {
-                                Column(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxSize()
-                                            .verticalScroll(rememberScrollState()),
-                                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                                ) {
-                                    DevicesPane(
-                                        state = state,
-                                        viewport = viewport,
-                                        sidebarOpen = sidebarOpen,
-                                        choosing = choosing,
-                                        dispatch = dispatch,
-                                        chooseFor = chooseFor,
-                                        sendTextFor = sendTextFor,
-                                    )
-                                    TransferPane(
-                                        state = state.transferState,
-                                        recent = recentCompleted,
-                                        recentRecords = state.historyRecords,
-                                        inline = true,
-                                        dispatch = dispatch,
-                                        onNavigateDevices = { navigate(DesktopPage.NEARBY) },
-                                        onNavigateHistory = { navigate(DesktopPage.HISTORY) },
-                                    )
-                                }
                             }
-                        }
 
-                        DesktopPage.TRANSFER -> {
-                            if (viewport == DesktopViewport.EXPANDED) {
-                                Row(
-                                    modifier = Modifier.fillMaxSize(),
-                                    horizontalArrangement = Arrangement.spacedBy(18.dp),
-                                ) {
+                            DesktopPage.TRANSFER -> {
+                                if (viewport == DesktopViewport.EXPANDED) {
+                                    Row(
+                                        modifier = Modifier.fillMaxSize(),
+                                        horizontalArrangement = Arrangement.spacedBy(18.dp),
+                                    ) {
+                                        Column(
+                                            modifier =
+                                                Modifier
+                                                    .weight(7f)
+                                                    .fillMaxHeight()
+                                                    .verticalScroll(rememberScrollState()),
+                                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                                        ) {
+                                            TransferPane(
+                                                state = state.transferState,
+                                                recent = recentCompleted,
+                                                recentRecords = state.historyRecords,
+                                                inline = false,
+                                                showRecent = false,
+                                                dispatch = dispatch,
+                                                onNavigateDevices = { navigate(DesktopPage.NEARBY) },
+                                                onNavigateHistory = { navigate(DesktopPage.HISTORY) },
+                                            )
+                                        }
+                                        Column(
+                                            modifier =
+                                                Modifier
+                                                    .weight(5f)
+                                                    .fillMaxHeight()
+                                                    .verticalScroll(rememberScrollState()),
+                                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                                        ) {
+                                            RecentTransfersPanel(
+                                                records = state.historyRecords,
+                                                onViewAll = { navigate(DesktopPage.HISTORY) },
+                                            )
+                                        }
+                                    }
+                                } else {
                                     Column(
                                         modifier =
                                             Modifier
-                                                .weight(7f)
-                                                .fillMaxHeight()
+                                                .fillMaxSize()
                                                 .verticalScroll(rememberScrollState()),
                                         verticalArrangement = Arrangement.spacedBy(16.dp),
                                     ) {
@@ -368,54 +436,22 @@ internal fun DesktopContent(
                                             recent = recentCompleted,
                                             recentRecords = state.historyRecords,
                                             inline = false,
-                                            showRecent = false,
                                             dispatch = dispatch,
                                             onNavigateDevices = { navigate(DesktopPage.NEARBY) },
                                             onNavigateHistory = { navigate(DesktopPage.HISTORY) },
                                         )
                                     }
-                                    Column(
-                                        modifier =
-                                            Modifier
-                                                .weight(5f)
-                                                .fillMaxHeight()
-                                                .verticalScroll(rememberScrollState()),
-                                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                                    ) {
-                                        RecentTransfersPanel(
-                                            records = state.historyRecords,
-                                            onViewAll = { navigate(DesktopPage.HISTORY) },
-                                        )
-                                    }
-                                }
-                            } else {
-                                Column(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxSize()
-                                            .verticalScroll(rememberScrollState()),
-                                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                                ) {
-                                    TransferPane(
-                                        state = state.transferState,
-                                        recent = recentCompleted,
-                                        recentRecords = state.historyRecords,
-                                        inline = false,
-                                        dispatch = dispatch,
-                                        onNavigateDevices = { navigate(DesktopPage.NEARBY) },
-                                        onNavigateHistory = { navigate(DesktopPage.HISTORY) },
-                                    )
                                 }
                             }
-                        }
 
-                        DesktopPage.HISTORY -> {
-                            HistoryPane(
-                                state = state,
-                                viewport = viewport,
-                                dispatch = dispatch,
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                            DesktopPage.HISTORY -> {
+                                HistoryPane(
+                                    state = state,
+                                    viewport = viewport,
+                                    dispatch = dispatch,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                         }
                     }
                 }
@@ -522,29 +558,40 @@ private fun CompactWorkspaceShell(
                                 } else {
                                     "Live · ${state.discoveredPeers.size} nearby"
                                 }
-                            StatusPill(
-                                label = statusText,
-                                background = if (live) palette.sageContainer else palette.amberContainer,
-                                foreground = if (live) palette.onSageContainer else palette.onAmberContainer,
-                                modifier =
-                                    Modifier
-                                        .pointerHoverIcon(PointerIcon.Hand)
-                                        .clickable(role = Role.Button) {
-                                            if (state.isAutoDiscoveryPaused) {
-                                                dispatch(SendriftAction.StartDiscovery)
-                                            } else {
-                                                dispatch(SendriftAction.StopDiscovery)
-                                            }
-                                        },
-                                leading = {
-                                    Icon(
-                                        imageVector = if (state.isAutoDiscoveryPaused) DesktopIcons.Play else DesktopIcons.Pause,
-                                        contentDescription = null,
-                                        tint = if (live) palette.onSageContainer else palette.onAmberContainer,
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                },
-                            )
+                            val statusInteraction = remember { MutableInteractionSource() }
+                            DesktopTooltip(
+                                text = if (state.isAutoDiscoveryPaused) "Resume local discovery" else "Pause local discovery",
+                            ) {
+                                StatusPill(
+                                    label = statusText,
+                                    background = if (live) palette.sageContainer else palette.amberContainer,
+                                    foreground = if (live) palette.onSageContainer else palette.onAmberContainer,
+                                    modifier =
+                                        Modifier
+                                            .heightIn(min = 38.dp)
+                                            .desktopInteractive(statusInteraction, CircleShape, pressedScale = 0.96f)
+                                            .clip(CircleShape)
+                                            .clickable(
+                                                interactionSource = statusInteraction,
+                                                indication = androidx.compose.material3.ripple(),
+                                                role = Role.Button,
+                                            ) {
+                                                if (state.isAutoDiscoveryPaused) {
+                                                    dispatch(SendriftAction.StartDiscovery)
+                                                } else {
+                                                    dispatch(SendriftAction.StopDiscovery)
+                                                }
+                                            },
+                                    leading = {
+                                        Icon(
+                                            imageVector = if (state.isAutoDiscoveryPaused) DesktopIcons.Play else DesktopIcons.Pause,
+                                            contentDescription = null,
+                                            tint = if (live) palette.onSageContainer else palette.onAmberContainer,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    },
+                                )
+                            }
                         }
 
                         DesktopPage.TRANSFER -> {
@@ -590,51 +637,68 @@ private fun CompactWorkspaceShell(
                 Box(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 8.dp),
                 ) {
-                    when (page) {
-                        DesktopPage.NEARBY -> {
-                            Column(
-                                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                                verticalArrangement = Arrangement.spacedBy(20.dp),
-                            ) {
-                                DevicesPane(
+                    AnimatedContent(
+                        targetState = page,
+                        transitionSpec = {
+                            val forward = targetState.ordinal >= initialState.ordinal
+                            val offset = { size: Int -> if (forward) size / 14 else -size / 14 }
+                            (
+                                fadeIn(tween(DesktopMotion.SCREEN_MS, easing = FastOutSlowInEasing)) +
+                                    slideInHorizontally(tween(DesktopMotion.SCREEN_MS, easing = FastOutSlowInEasing), offset)
+                            ) togetherWith
+                                (
+                                    fadeOut(tween(140)) +
+                                        slideOutHorizontally(tween(140)) { size -> -offset(size) }
+                                )
+                        },
+                        label = "compactPageContent",
+                    ) { currentPage ->
+                        when (currentPage) {
+                            DesktopPage.NEARBY -> {
+                                Column(
+                                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                                ) {
+                                    DevicesPane(
+                                        state = state,
+                                        viewport = DesktopViewport.COMPACT,
+                                        sidebarOpen = false,
+                                        choosing = choosing,
+                                        dispatch = dispatch,
+                                        chooseFor = chooseFor,
+                                        sendTextFor = sendTextFor,
+                                    )
+                                    TransferStrip(
+                                        state = state.transferState,
+                                        onOpen = { navigate(DesktopPage.TRANSFER) },
+                                    )
+                                    Spacer(Modifier.height(84.dp))
+                                }
+                            }
+
+                            DesktopPage.TRANSFER -> {
+                                Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                                    TransferPane(
+                                        state = state.transferState,
+                                        recent = recentCompleted,
+                                        recentRecords = state.historyRecords,
+                                        inline = false,
+                                        dispatch = dispatch,
+                                        onNavigateDevices = { navigate(DesktopPage.NEARBY) },
+                                        onNavigateHistory = { navigate(DesktopPage.HISTORY) },
+                                    )
+                                    Spacer(Modifier.height(84.dp))
+                                }
+                            }
+
+                            DesktopPage.HISTORY -> {
+                                HistoryPane(
                                     state = state,
                                     viewport = DesktopViewport.COMPACT,
-                                    sidebarOpen = false,
-                                    choosing = choosing,
                                     dispatch = dispatch,
-                                    chooseFor = chooseFor,
-                                    sendTextFor = sendTextFor,
+                                    modifier = Modifier.padding(bottom = 84.dp),
                                 )
-                                TransferStrip(
-                                    state = state.transferState,
-                                    onOpen = { navigate(DesktopPage.TRANSFER) },
-                                )
-                                Spacer(Modifier.height(84.dp))
                             }
-                        }
-
-                        DesktopPage.TRANSFER -> {
-                            Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                                TransferPane(
-                                    state = state.transferState,
-                                    recent = recentCompleted,
-                                    recentRecords = state.historyRecords,
-                                    inline = false,
-                                    dispatch = dispatch,
-                                    onNavigateDevices = { navigate(DesktopPage.NEARBY) },
-                                    onNavigateHistory = { navigate(DesktopPage.HISTORY) },
-                                )
-                                Spacer(Modifier.height(84.dp))
-                            }
-                        }
-
-                        DesktopPage.HISTORY -> {
-                            HistoryPane(
-                                state = state,
-                                viewport = DesktopViewport.COMPACT,
-                                dispatch = dispatch,
-                                modifier = Modifier.padding(bottom = 84.dp),
-                            )
                         }
                     }
                 }
@@ -706,30 +770,50 @@ private fun FloatingSplitDock(
             border = BorderStroke(1.dp, palette.border),
         ) {
             Row(
-                modifier = Modifier.padding(5.dp),
+                modifier = Modifier.padding(5.dp).selectableGroup(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 DesktopPage.entries.forEach { destination ->
                     val selected = destination == page
                     val showLabel = selected || !showSatellite
-                    val bg = if (selected) palette.terracottaContainer else Color.Transparent
-                    val fg =
-                        if (selected) {
-                            palette.onTerracottaContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
+                    val tabInteraction = remember { MutableInteractionSource() }
+                    val hovered by tabInteraction.collectIsHoveredAsState()
+                    val bg by animateColorAsState(
+                        targetValue =
+                            when {
+                                selected -> palette.terracottaContainer
+                                hovered -> palette.inset
+                                else -> Color.Transparent
+                            },
+                        animationSpec = DesktopMotion.colorSpec(),
+                        label = "dockTabBg",
+                    )
+                    val fg by animateColorAsState(
+                        targetValue =
+                            if (selected) {
+                                palette.onTerracottaContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        animationSpec = DesktopMotion.colorSpec(),
+                        label = "dockTabFg",
+                    )
 
                     Row(
                         modifier =
                             Modifier
                                 .heightIn(min = 44.dp)
+                                .desktopInteractive(tabInteraction, CircleShape, pressedScale = 0.96f)
                                 .clip(CircleShape)
                                 .background(bg)
-                                .pointerHoverIcon(PointerIcon.Hand)
-                                .clickable(role = Role.Tab) { onSelectPage(destination) }
-                                .padding(horizontal = if (showLabel) 14.dp else 12.dp, vertical = 6.dp),
+                                .selectable(
+                                    selected = selected,
+                                    interactionSource = tabInteraction,
+                                    indication = androidx.compose.material3.ripple(),
+                                    role = Role.Tab,
+                                    onClick = { onSelectPage(destination) },
+                                ).padding(horizontal = if (showLabel) 14.dp else 12.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -770,16 +854,21 @@ private fun FloatingSplitDock(
             exit = fadeOut() + shrinkHorizontally(),
         ) {
             if (satellite != null) {
+                val satInteraction = remember { MutableInteractionSource() }
                 Surface(
                     modifier =
                         Modifier
                             .height(54.dp)
+                            .desktopInteractive(satInteraction, CircleShape, pressedScale = 0.96f)
                             .clip(CircleShape)
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .clickable(role = Role.Button) { onSelectPage(DesktopPage.TRANSFER) },
+                            .clickable(
+                                interactionSource = satInteraction,
+                                indication = androidx.compose.material3.ripple(),
+                                role = Role.Button,
+                            ) { onSelectPage(DesktopPage.TRANSFER) },
                     shape = CircleShape,
                     color = palette.inverseSurface,
-                    border = BorderStroke(1.dp, palette.onInverseSurface.copy(alpha = 0.14f)),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp),
@@ -863,35 +952,60 @@ private fun WorkspaceSidebar(
                             )
                         }
                     }
-                    CircleIconButton(
-                        icon = DesktopIcons.Sidebar,
-                        contentDescription = "Hide sidebar",
-                        containerColor = palette.inset,
-                        size = 32.dp,
-                        onClick = onHideSidebar,
-                    )
+                    DesktopTooltip("Hide sidebar") {
+                        CircleIconButton(
+                            icon = DesktopIcons.Sidebar,
+                            contentDescription = "Hide sidebar",
+                            containerColor = palette.inset,
+                            size = 36.dp,
+                            onClick = onHideSidebar,
+                        )
+                    }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(
+                    modifier = Modifier.selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     DesktopPage.entries.forEach { destination ->
                         val selected = destination == page
-                        val bg = if (selected) palette.terracottaContainer else Color.Transparent
-                        val fg =
-                            if (selected) {
-                                palette.onTerracottaContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
+                        val navInteraction = remember { MutableInteractionSource() }
+                        val hovered by navInteraction.collectIsHoveredAsState()
+                        val bg by animateColorAsState(
+                            targetValue =
+                                when {
+                                    selected -> palette.terracottaContainer
+                                    hovered -> palette.inset
+                                    else -> Color.Transparent
+                                },
+                            animationSpec = DesktopMotion.colorSpec(),
+                            label = "sidebarNavBg",
+                        )
+                        val fg by animateColorAsState(
+                            targetValue =
+                                when {
+                                    selected -> palette.onTerracottaContainer
+                                    hovered -> MaterialTheme.colorScheme.onSurface
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            animationSpec = DesktopMotion.colorSpec(),
+                            label = "sidebarNavFg",
+                        )
                         Row(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 44.dp)
+                                    .desktopInteractive(navInteraction, CircleShape, pressedScale = 0.98f)
                                     .clip(CircleShape)
                                     .background(bg)
-                                    .pointerHoverIcon(PointerIcon.Hand)
-                                    .clickable(role = Role.Tab) { navigate(destination) }
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    .selectable(
+                                        selected = selected,
+                                        interactionSource = navInteraction,
+                                        indication = androidx.compose.material3.ripple(),
+                                        role = Role.Tab,
+                                        onClick = { navigate(destination) },
+                                    ).padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
@@ -1021,11 +1135,13 @@ private fun WorkspaceTopBar(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (!sidebarOpen) {
-                CircleIconButton(
-                    icon = DesktopIcons.Sidebar,
-                    contentDescription = "Show sidebar",
-                    onClick = onShowSidebar,
-                )
+                DesktopTooltip("Show sidebar") {
+                    CircleIconButton(
+                        icon = DesktopIcons.Sidebar,
+                        contentDescription = "Show sidebar",
+                        onClick = onShowSidebar,
+                    )
+                }
                 SendriftLogoMark(size = 26.dp)
                 Text(
                     text = "Sendrift",
@@ -1045,11 +1161,13 @@ private fun WorkspaceTopBar(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            CircleIconButton(
-                icon = if (darkTheme) DesktopIcons.LightMode else DesktopIcons.DarkMode,
-                contentDescription = if (darkTheme) "Switch to light theme" else "Switch to dark theme",
-                onClick = onToggleTheme,
-            )
+            DesktopTooltip(if (darkTheme) "Switch to light theme" else "Switch to dark theme") {
+                CircleIconButton(
+                    icon = if (darkTheme) DesktopIcons.LightMode else DesktopIcons.DarkMode,
+                    contentDescription = if (darkTheme) "Switch to light theme" else "Switch to dark theme",
+                    onClick = onToggleTheme,
+                )
+            }
         }
     }
 }
@@ -1062,20 +1180,33 @@ internal fun CircleIconButton(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surface,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
-    size: androidx.compose.ui.unit.Dp = 36.dp,
+    size: androidx.compose.ui.unit.Dp = 40.dp,
     enabled: Boolean = true,
 ) {
     val palette = DesktopThemeExtras.palette
+    val interactionSource = remember { MutableInteractionSource() }
+    val hovered by interactionSource.collectIsHoveredAsState()
+    val bg by animateColorAsState(
+        targetValue = if (enabled && hovered) palette.insetHover else containerColor,
+        animationSpec = DesktopMotion.colorSpec(),
+        label = "circleIconBg",
+    )
     Surface(
         modifier =
             modifier
                 .size(size)
+                .desktopInteractive(interactionSource, CircleShape, enabled = enabled, pressedScale = 0.94f)
                 .clip(CircleShape)
-                .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
-                .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = androidx.compose.material3.ripple(),
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = onClick,
+                ),
         shape = CircleShape,
-        color = containerColor,
-        border = BorderStroke(1.dp, palette.border),
+        color = bg,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
@@ -1095,16 +1226,28 @@ private fun SidebarPillAction(
     modifier: Modifier = Modifier,
 ) {
     val palette = DesktopThemeExtras.palette
+    val interactionSource = remember { MutableInteractionSource() }
+    val hovered by interactionSource.collectIsHoveredAsState()
+    val bg by animateColorAsState(
+        targetValue = if (hovered) palette.insetHover else MaterialTheme.colorScheme.surface,
+        animationSpec = DesktopMotion.colorSpec(),
+        label = "sidebarPillBg",
+    )
     Surface(
         modifier =
             modifier
-                .heightIn(min = 34.dp)
+                .heightIn(min = 38.dp)
+                .desktopInteractive(interactionSource, CircleShape, pressedScale = 0.96f)
                 .clip(CircleShape)
-                .pointerHoverIcon(PointerIcon.Hand)
-                .clickable(role = Role.Button, onClick = onClick),
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = androidx.compose.material3.ripple(),
+                    role = Role.Button,
+                    onClick = onClick,
+                ),
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, palette.border),
+        color = bg,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
         Box(
             contentAlignment = Alignment.Center,

@@ -8,7 +8,8 @@ import {
   createTextTransferItem,
   generateId,
 } from '../../lib/transfer/models';
-import { deviceIcon, Icon, transportLabel, WorkspaceDialog } from './WorkspaceUI';
+import { deviceIcon, Icon, transportLabel } from './WorkspaceUI';
+import { SendriftModal } from './SendriftOverlays';
 
 interface DevicesPanelProps {
   peers: WebPeerDevice[];
@@ -132,7 +133,7 @@ export function DevicesPanel({
           {!paused && selectedPeer && <span className="sr-label sr-selected-label sr-truncate">{selectedPeer.name} selected</span>}
         </div>
         {paused || peers.length === 0 ? (
-          <div className="sr-card sr-empty">
+          <div className="sr-card sr-empty" aria-live="polite">
             <p className="sr-heading-label">{emptyHeading}</p>
             <p className="sr-small sr-muted">{emptyDescription}</p>
             {!paused && <button type="button" className="sr-text-button" onClick={onOpenSettings}>Connect with a room code</button>}
@@ -280,8 +281,14 @@ export function DevicesPanel({
           </form>
         </div>
       </section>
-      {composer && (
-        <WorkspaceDialog titleId="composer-title" onClose={() => setComposer(null)}>
+      <SendriftModal
+        open={composer !== null}
+        titleId="composer-title"
+        variant="sheet"
+        closeOnBackdrop
+        onClose={() => setComposer(null)}
+      >
+        {composer && (
           <form className="sr-form" onSubmit={(event) => { event.preventDefault(); submitText(); }}>
             <div className="sr-between">
               <h2 id="composer-title" className="sr-headline">{composer.kind === 'link' ? 'Share link' : 'Quick note'}</h2>
@@ -299,8 +306,8 @@ export function DevicesPanel({
             {error && <p role="alert" className="sr-small sr-accent">{error}</p>}
             <button type="submit" className="sr-button sr-primary" disabled={!composerPeer || !canSend}>Review transfer</button>
           </form>
-        </WorkspaceDialog>
-      )}
+        )}
+      </SendriftModal>
     </div>
   );
 }

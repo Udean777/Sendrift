@@ -169,6 +169,10 @@ class TransferStateMachineTest {
         override suspend fun deleteById(id: String) {
             saved.value = saved.value.filterNot { it.id == id }
         }
+
+        override suspend fun clearAll() {
+            saved.value = emptyList()
+        }
     }
 
     @Test

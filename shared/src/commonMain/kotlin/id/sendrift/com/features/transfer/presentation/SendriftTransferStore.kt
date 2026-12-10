@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -166,6 +167,7 @@ class SendriftTransferStore(
             is SendriftAction.UpdateSearchQuery -> searchQuery.value = action.query
             is SendriftAction.SelectStatusFilter -> statusFilter.value = action.status
             is SendriftAction.DeleteHistoryRecord -> deleteRecord(action.recordId)
+            SendriftAction.ClearAllHistory -> clearAllHistory()
             SendriftAction.SyncNow -> triggerSync()
             else -> Unit
         }
@@ -183,6 +185,19 @@ class SendriftTransferStore(
                 engine.deleteOptimistically(recordId)
             } else {
                 historyRepository.deleteById(recordId)
+            }
+        }
+    }
+
+    private fun clearAllHistory() {
+        storeScope.launch {
+            val engine = offlineSyncEngine
+            if (engine == null) {
+                historyRepository.clearAll()
+            } else {
+                historyRepository.observeAll().first().forEach { record ->
+                    engine.deleteOptimistically(record.id)
+                }
             }
         }
     }
@@ -247,6 +262,7 @@ private fun SendriftAction.toTransferIntentOrNull(): TransferIntent? =
         is SendriftAction.UpdateSearchQuery,
         is SendriftAction.SelectStatusFilter,
         is SendriftAction.DeleteHistoryRecord,
+        SendriftAction.ClearAllHistory,
         SendriftAction.SyncNow,
         -> null
     }

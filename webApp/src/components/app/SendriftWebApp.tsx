@@ -17,8 +17,9 @@ import {
 import { ApprovalModal } from './ApprovalModal';
 import { DevicesPanel } from './DevicesPanel';
 import { HistoryPanel } from './HistoryPanel';
+import { SendriftModal, SendriftToastViewport, type ToastItem, type ToastTone } from './SendriftOverlays';
 import { TransferPanel, TransferStrip } from './TransferPanel';
-import { Icon, SendriftLogo, WorkspaceDialog } from './WorkspaceUI';
+import { Icon, SendriftLogo } from './WorkspaceUI';
 
 type AppTab = 'devices' | 'transfer' | 'history';
 
@@ -51,13 +52,20 @@ export function SendriftWebApp({ signalingUrl }: SendriftWebAppProps) {
   const [peers, setPeers] = useState<WebPeerDevice[]>([]);
   const [transferState, setTransferState] = useState<TransferState>({ kind: 'Idle' });
   const [historyRecords, setHistoryRecords] = useState<TransferHistoryRecord[]>([]);
-  const [toast, setToast] = useState<string | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [toast, setToast] = useState<ToastItem | null>(null);
+  const [toastClosing, setToastClosing] = useState(false);
   const [inviteCopied, setInviteCopied] = useState(false);
 
   const peersRef = useRef<WebPeerDevice[]>([]);
   const identityRef = useRef({ name: 'Web Browser', os: 'WEB' });
   const signalingRef = useRef<SignalingClient | null>(null);
   const engineRef = useRef<PeerTransferEngine | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const toastCloseTimerRef = useRef<number | null>(null);
+  const toastIdRef = useRef(0);
+  const showSidebarBtnRef = useRef<HTMLButtonElement>(null);
+  const hideSidebarBtnRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     peersRef.current = peers;
@@ -67,16 +75,45 @@ export function SendriftWebApp({ signalingUrl }: SendriftWebAppProps) {
     identityRef.current = { name: deviceName, os: deviceOs };
   }, [deviceName, deviceOs]);
 
-  const showToast = useCallback((message: string) => {
-    setToast(message);
-    window.setTimeout(() => {
-      setToast((current) => (current === message ? null : current));
-    }, 4000);
+  const dismissToast = useCallback(() => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    if (toastCloseTimerRef.current !== null) {
+      window.clearTimeout(toastCloseTimerRef.current);
+    }
+    setToastClosing(true);
+    toastCloseTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      setToastClosing(false);
+      toastCloseTimerRef.current = null;
+    }, 150);
   }, []);
 
+  const scheduleToastDismiss = useCallback(() => {
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
+      dismissToast();
+    }, 4000);
+  }, [dismissToast]);
+
+  const showToast = useCallback((message: string, tone: ToastTone = 'info') => {
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    if (toastCloseTimerRef.current !== null) window.clearTimeout(toastCloseTimerRef.current);
+    setToastClosing(false);
+    toastIdRef.current += 1;
+    setToast({ id: toastIdRef.current, text: message, tone });
+    scheduleToastDismiss();
+  }, [scheduleToastDismiss]);
+
   const refreshHistory = useCallback(async () => {
-    const records = await historyStore.listRecords();
-    setHistoryRecords(records);
+    try {
+      const records = await historyStore.listRecords();
+      setHistoryRecords(records);
+    } finally {
+      setHistoryLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -175,7 +212,7 @@ export function SendriftWebApp({ signalingUrl }: SendriftWebAppProps) {
       // Ignore storage error
     }
     signalingRef.current?.rename(cleaned);
-    showToast(`Device name updated to "${cleaned}".`);
+    showToast(`Device name updated to "${cleaned}".`, 'success');
   };
 
   const handleSwitchToAutoLan = () => {
@@ -191,7 +228,7 @@ export function SendriftWebApp({ signalingUrl }: SendriftWebAppProps) {
   const handleJoinRoom = (codeInput: string) => {
     const normalized = codeInput.trim().toUpperCase();
     if (!/^[A-Z0-9]{6}$/.test(normalized)) {
-      showToast('Room code must be 6 letters or numbers.');
+      showToast('Room code must be 6 letters or numbers.', 'error');
       return;
     }
     setRoomMode('code');
@@ -263,18 +300,46 @@ export function SendriftWebApp({ signalingUrl }: SendriftWebAppProps) {
     signalingRef.current?.switchRoom(activeRoomCode);
   };
 
-  const message = toast && <div role="status" className="sr-toast">
-    <span>{toast}</span>
-    <button type="button" className="sr-icon-button" aria-label="Dismiss message" onClick={() => setToast(null)}>
-      <Icon name="close" />
-    </button>
-  </div>;
+  const message = (
+    <SendriftToastViewport
+      toast={toast}
+      closing={toastClosing}
+      onDismiss={dismissToast}
+      onPauseAutoDismiss={() => {
+        if (toastTimerRef.current !== null) {
+          window.clearTimeout(toastTimerRef.current);
+          toastTimerRef.current = null;
+        }
+      }}
+      onResumeAutoDismiss={() => {
+        if (toast && !toastClosing) scheduleToastDismiss();
+      }}
+    />
+  );
+
+  const handleToggleSidebar = (open: boolean) => {
+    setSidebarOpen(open);
+    window.requestAnimationFrame(() => {
+      if (open) {
+        hideSidebarBtnRef.current?.focus();
+      } else {
+        showSidebarBtnRef.current?.focus();
+      }
+    });
+  };
 
   return (
     <div className="sr-workspace" data-view={tab} data-sidebar-open={sidebarOpen}>
       <h1 className="sr-only">Sendrift</h1>
       {/* Tablet & Desktop Hideable Left Navigation Sidebar */}
-      <aside id="workspace-sidebar" className="sr-sidebar" aria-label="Workspace navigation" hidden={!sidebarOpen}>
+      <aside
+        id="workspace-sidebar"
+        className="sr-sidebar"
+        aria-label="Workspace navigation"
+        data-collapsed={!sidebarOpen}
+        aria-hidden={!sidebarOpen}
+        inert={!sidebarOpen}
+      >
         <div className="sr-sidebar-top">
           <div className="sr-sidebar-brand-row">
             <div className="sr-column sr-identity">
@@ -293,10 +358,11 @@ export function SendriftWebApp({ signalingUrl }: SendriftWebAppProps) {
               </span>
             </div>
             <button
+              ref={hideSidebarBtnRef}
               type="button"
               className="sr-icon-button sr-sidebar-close"
               aria-label="Hide sidebar"
-              onClick={() => setSidebarOpen(false)}
+              onClick={() => handleToggleSidebar(false)}
             >
               <Icon name="left_panel_close" />
             </button>
@@ -362,12 +428,13 @@ export function SendriftWebApp({ signalingUrl }: SendriftWebAppProps) {
             {!sidebarOpen && (
               <>
                 <button
+                  ref={showSidebarBtnRef}
                   type="button"
                   className="sr-icon-button"
                   aria-label="Show sidebar"
                   aria-expanded={false}
                   aria-controls="workspace-sidebar"
-                  onClick={() => setSidebarOpen(true)}
+                  onClick={() => handleToggleSidebar(true)}
                 >
                   <Icon name="dock_to_left" size={18} />
                 </button>
@@ -449,7 +516,7 @@ export function SendriftWebApp({ signalingUrl }: SendriftWebAppProps) {
 
         <div className="sr-main" id="workspace-content">
           {tab === 'devices' && (
-            <div className="sr-nearby-layout">
+            <div key="devices" className="sr-nearby-layout sr-panel-enter">
               <div className="sr-split-left">
                 <DevicesPanel peers={peers} paused={discoveryPaused} connectionStatus={connectionStatus} roomCode={activeRoomCode}
                   busy={busy} onOpenSettings={() => setSettingsOpen(true)}
@@ -473,7 +540,7 @@ export function SendriftWebApp({ signalingUrl }: SendriftWebAppProps) {
             </div>
           )}
           {tab === 'transfer' && (
-            <div className="sr-panel-container">
+            <div key="transfer" className="sr-panel-container sr-panel-enter">
               <TransferPanel state={transferState} recent={recent} recentRecords={historyRecords}
                 onCancel={() => void engineRef.current?.cancelActive()}
                 onReset={() => engineRef.current?.resetToIdle()}
@@ -482,10 +549,13 @@ export function SendriftWebApp({ signalingUrl }: SendriftWebAppProps) {
             </div>
           )}
           {tab === 'history' && (
-            <div className="sr-panel-container">
-              <HistoryPanel records={historyRecords}
+            <div key="history" className="sr-panel-container sr-panel-enter">
+              <HistoryPanel records={historyRecords} loading={historyLoading}
                 onDeleteRecord={(id) => void historyStore.deleteRecord(id).then(refreshHistory)}
-                onClearAll={() => void historyStore.clearAll().then(refreshHistory)} />
+                onClearAll={() => void historyStore.clearAll().then(() => {
+                  void refreshHistory();
+                  showToast('Transfer history cleared.', 'success');
+                })} />
             </div>
           )}
         </div>
@@ -498,7 +568,8 @@ export function SendriftWebApp({ signalingUrl }: SendriftWebAppProps) {
                 const active = tab === item.id;
                 return (
                   <button key={item.id} type="button" aria-current={active ? 'page' : undefined}
-                    aria-label={item.label} onClick={() => setTab(item.id)}>
+                    aria-label={item.id === 'transfer' && activeTransferCount > 0 ? `${item.label}, ${activeTransferCount} active` : item.label}
+                    onClick={() => setTab(item.id)}>
                     <Icon name={active ? item.activeIcon : item.icon} size={18} />
                     <span className="sr-nav-lbl">{item.label}</span>
                     {item.id === 'transfer' && activeTransferCount > 0 && !showTransferSatellite && (
@@ -526,49 +597,55 @@ export function SendriftWebApp({ signalingUrl }: SendriftWebAppProps) {
         </div>
       </div>
 
-      {(!settingsOpen || workspaceApproval) && message}
+      {message}
 
-      {settingsOpen && !workspaceApproval && (
-        <WorkspaceDialog titleId="workspace-settings" onClose={() => setSettingsOpen(false)}>
-          <div className="sr-form">
-            <div className="sr-between">
-              <h2 id="workspace-settings" className="sr-headline">Device and connection</h2>
-              <button type="button" className="sr-icon-button" aria-label="Close settings" onClick={() => setSettingsOpen(false)}><Icon name="close" /></button>
+      <SendriftModal
+        open={settingsOpen && !workspaceApproval}
+        titleId="workspace-settings"
+        variant="sheet"
+        closeOnBackdrop
+        onClose={() => setSettingsOpen(false)}
+      >
+        <div className="sr-form">
+          <div className="sr-between">
+            <h2 id="workspace-settings" className="sr-headline">Device and connection</h2>
+            <button type="button" className="sr-icon-button" aria-label="Close settings" onClick={() => setSettingsOpen(false)}><Icon name="close" /></button>
+          </div>
+          <form className="sr-section" onSubmit={(event) => { event.preventDefault(); handleSaveDeviceName(); }}>
+            <label className="sr-text-label" htmlFor="workspace-device-name">Device name</label>
+            <div className="sr-settings-row">
+              <input id="workspace-device-name" value={editingName} maxLength={48}
+                onChange={(event) => setEditingName(event.target.value)} />
+              <button className="sr-button" type="submit">Save name</button>
             </div>
-            {message}
-            <form className="sr-section" onSubmit={(event) => { event.preventDefault(); handleSaveDeviceName(); }}>
-              <label className="sr-text-label" htmlFor="workspace-device-name">Device name</label>
+          </form>
+          <div className="sr-section">
+            <h3 className="sr-text-label">Connection · {networkLabel}</h3>
+            <div className="sr-settings-row">
+              <button type="button" className={`sr-button ${roomMode === 'lan' ? 'sr-primary' : ''}`}
+                disabled={busy} onClick={handleSwitchToAutoLan}>Local network</button>
+              <button type="button" className="sr-button" disabled={busy} onClick={handleGenerateRoom}>New room code</button>
+            </div>
+            <form className="sr-section" onSubmit={(event) => { event.preventDefault(); handleJoinRoom(roomCodeInput); }}>
+              <label className="sr-text-label" htmlFor="workspace-room-code">Room code</label>
               <div className="sr-settings-row">
-                <input id="workspace-device-name" value={editingName} maxLength={48}
-                  onChange={(event) => setEditingName(event.target.value)} />
-                <button className="sr-button" type="submit">Save name</button>
-              </div>
-            </form>
-            <div className="sr-section">
-              <h3 className="sr-text-label">Connection · {networkLabel}</h3>
-              <div className="sr-settings-row">
-                <button type="button" className={`sr-button ${roomMode === 'lan' ? 'sr-primary' : ''}`}
-                  disabled={busy} onClick={handleSwitchToAutoLan}>Local network</button>
-                <button type="button" className="sr-button" disabled={busy} onClick={handleGenerateRoom}>New room code</button>
-              </div>
-              <form className="sr-settings-row" onSubmit={(event) => { event.preventDefault(); handleJoinRoom(roomCodeInput); }}>
-                <input value={roomCodeInput} maxLength={6} aria-label="Room code" placeholder="6-character code"
+                <input id="workspace-room-code" value={roomCodeInput} maxLength={6} placeholder="6-character code"
                   onChange={(event) => setRoomCodeInput(event.target.value.toUpperCase())} />
                 <button className="sr-button" type="submit" disabled={busy}>Join</button>
-              </form>
-              {activeRoomCode && <button type="button" className="sr-button" onClick={() => void handleCopyInviteLink()}>
-                <Icon name="link" />{inviteCopied ? 'Invite link copied' : 'Copy invite link'}
-              </button>}
-            </div>
-            <div className="sr-between">
-              <button type="button" className="sr-button" onClick={toggleTheme}>
-                <Icon name={darkTheme ? 'light_mode' : 'dark_mode'} />{darkTheme ? 'Light theme' : 'Dark theme'}
-              </button>
-              <a href="/" className="sr-text-button">Sendrift website <Icon name="arrow_outward" /></a>
-            </div>
+              </div>
+            </form>
+            {activeRoomCode && <button type="button" className="sr-button" onClick={() => void handleCopyInviteLink()}>
+              <Icon name="link" />{inviteCopied ? 'Invite link copied' : 'Copy invite link'}
+            </button>}
           </div>
-        </WorkspaceDialog>
-      )}
+          <div className="sr-between">
+            <button type="button" className="sr-button" onClick={toggleTheme}>
+              <Icon name={darkTheme ? 'light_mode' : 'dark_mode'} />{darkTheme ? 'Light theme' : 'Dark theme'}
+            </button>
+            <a href="/" className="sr-text-button">Sendrift website <Icon name="arrow_outward" /></a>
+          </div>
+        </div>
+      </SendriftModal>
 
       <ApprovalModal state={transferState} deviceName={deviceName} deviceOs={deviceOs}
         onConfirmSend={() => { setSettingsOpen(false); void engineRef.current?.confirmSend(); }}

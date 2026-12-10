@@ -1,7 +1,9 @@
 package id.sendrift.com.ui.screens.nearby
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,12 +13,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,9 +38,14 @@ import id.sendrift.com.features.transfer.domain.PeerDevice
 import id.sendrift.com.features.transfer.presentation.displayLabel
 import id.sendrift.com.ui.PillActionButton
 import id.sendrift.com.ui.SendriftCard
+import id.sendrift.com.ui.SendriftIcons
+import id.sendrift.com.ui.SendriftMotion
 import id.sendrift.com.ui.SendriftThemeExtras
 import id.sendrift.com.ui.StatusPill
 import id.sendrift.com.ui.deviceOsIcon
+import id.sendrift.com.ui.focusRing
+import id.sendrift.com.ui.rememberReducedMotion
+import id.sendrift.com.ui.tactilePress
 
 @Composable
 internal fun PeerDeviceTile(
@@ -46,8 +57,18 @@ internal fun PeerDeviceTile(
     modifier: Modifier = Modifier,
 ) {
     val palette = SendriftThemeExtras.palette
-    val containerColor = if (selected) palette.terracotta else MaterialTheme.colorScheme.surface
-    val contentColor = if (selected) palette.onTerracotta else MaterialTheme.colorScheme.onSurface
+    val reducedMotion = rememberReducedMotion()
+    val interactionSource = remember { MutableInteractionSource() }
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) palette.terracotta else MaterialTheme.colorScheme.surface,
+        animationSpec = SendriftMotion.colorSpec(reducedMotion),
+        label = "peerTileBg",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) palette.onTerracotta else MaterialTheme.colorScheme.onSurface,
+        animationSpec = SendriftMotion.colorSpec(reducedMotion),
+        label = "peerTileFg",
+    )
     val secondaryColor =
         if (selected) {
             palette.onTerracotta.copy(alpha = 0.9f)
@@ -56,17 +77,25 @@ internal fun PeerDeviceTile(
         }
     val badgeBg = if (selected) MaterialTheme.colorScheme.surface else palette.tonalSurface
     val badgeFg = if (selected) palette.onTerracottaContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    val shape = RoundedCornerShape(16.dp)
 
     Surface(
         modifier =
             modifier
                 .heightIn(min = if (compact) 98.dp else 108.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .clickable(role = Role.Button, onClick = onClick)
-                .testTag("pick_files_${peer.id}"),
-        shape = RoundedCornerShape(16.dp),
+                .tactilePress(interactionSource, pressedScale = 0.98f)
+                .focusRing(interactionSource, shape)
+                .clip(shape)
+                .selectable(
+                    selected = selected,
+                    interactionSource = interactionSource,
+                    indication = androidx.compose.material3.ripple(),
+                    role = Role.RadioButton,
+                    onClick = onClick,
+                ).testTag("pick_files_${peer.id}"),
+        shape = shape,
         color = containerColor,
-        border = if (selected) null else BorderStroke(1.dp, palette.border),
+        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
         Column(
             modifier = Modifier.padding(if (compact) 12.dp else 16.dp),
@@ -77,12 +106,25 @@ internal fun PeerDeviceTile(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = deviceOsIcon(peer.os),
-                    contentDescription = null,
-                    tint = if (selected) palette.onTerracotta else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(22.dp),
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = deviceOsIcon(peer.os),
+                        contentDescription = null,
+                        tint = if (selected) palette.onTerracotta else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    if (selected) {
+                        Icon(
+                            imageVector = SendriftIcons.CheckCircle,
+                            contentDescription = null,
+                            tint = palette.onTerracotta,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
                 StatusPill(
                     label = "LAN",
                     containerColor = badgeBg,
@@ -127,15 +169,27 @@ internal fun SendActionTile(
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    secondaryContentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
     val alpha = if (enabled) 1f else 0.5f
+    val interactionSource = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(16.dp)
     Surface(
         modifier =
             modifier
                 .heightIn(min = if (horizontal) 56.dp else 88.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
+                .tactilePress(interactionSource, enabled = enabled, pressedScale = 0.97f)
+                .focusRing(interactionSource, shape)
+                .clip(shape)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = androidx.compose.material3.ripple(),
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = onClick,
+                ),
+        shape = shape,
         color = containerColor.copy(alpha = alpha),
     ) {
         if (horizontal) {
@@ -153,7 +207,7 @@ internal fun SendActionTile(
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha),
+                    color = contentColor.copy(alpha = alpha),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -173,14 +227,14 @@ internal fun SendActionTile(
                     Text(
                         text = label,
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha),
+                        color = contentColor.copy(alpha = alpha),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = description,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha),
+                        color = secondaryContentColor.copy(alpha = alpha),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -222,6 +276,20 @@ internal fun EmptyDiscoveryState(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            if (needsPermission || failed) {
+                Icon(
+                    imageVector = SendriftIcons.Warning,
+                    contentDescription = null,
+                    tint = titleColor,
+                    modifier = Modifier.size(22.dp),
+                )
+            } else if (!isAutoDiscoveryPaused && isDiscovering && !rememberReducedMotion()) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp,
+                    color = palette.sage,
+                )
+            }
             Text(
                 text =
                     when {

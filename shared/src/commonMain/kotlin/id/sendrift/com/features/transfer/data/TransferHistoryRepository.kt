@@ -47,6 +47,8 @@ interface TransferHistoryRepository {
     suspend fun save(record: TransferHistoryRecord)
 
     suspend fun deleteById(id: String)
+
+    suspend fun clearAll()
 }
 
 class SqlDelightTransferHistoryRepository(
@@ -99,6 +101,11 @@ class SqlDelightTransferHistoryRepository(
     override suspend fun deleteById(id: String) =
         withContext(ioDispatcher) {
             queries.deleteById(id)
+        }
+
+    override suspend fun clearAll() =
+        withContext(ioDispatcher) {
+            queries.clearAll()
         }
 }
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { type TransferState, formatBytes } from '../../lib/transfer/models';
-import { deviceIcon, Icon, itemAppearance, WorkspaceDialog } from './WorkspaceUI';
+import { deviceIcon, Icon, itemAppearance } from './WorkspaceUI';
+import { SendriftModal } from './SendriftOverlays';
 
 interface ApprovalModalProps {
   state: TransferState;
@@ -47,8 +48,10 @@ export function ApprovalModal({
       : `Review items before sending to ${peer.name}`;
 
   return (
-    <WorkspaceDialog
+    <SendriftModal
+      open
       titleId="sr-approval-title"
+      variant="fullscreen-mobile"
       className={`sr-confirmation${code ? ' sr-confirmation-wide' : ''}`}
       onClose={cancel}
     >
@@ -172,6 +175,6 @@ export function ApprovalModal({
           )}
         </div>
       </footer>
-    </WorkspaceDialog>
+    </SendriftModal>
   );
 }

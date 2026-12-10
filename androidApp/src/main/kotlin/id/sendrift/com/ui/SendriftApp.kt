@@ -6,14 +6,22 @@ import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,17 +50,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -85,7 +91,6 @@ import id.sendrift.com.ui.components.IncomingApprovalSheet
 import id.sendrift.com.ui.screens.history.HistoryScreen
 import id.sendrift.com.ui.screens.nearby.NearbyDevicesScreen
 import id.sendrift.com.ui.screens.transfer.ActiveTransferScreen
-import kotlinx.coroutines.launch
 
 internal enum class AndroidViewport {
     COMPACT,
@@ -114,11 +119,11 @@ fun SendriftApp(
     var sidebarOpen by rememberSaveable { mutableStateOf(true) }
     val systemDark = isSystemInDarkTheme()
     var darkTheme by rememberSaveable { mutableStateOf(systemDark) }
-    val snackbarHostState = remember { SnackbarHostState() }
-    val uiScope = rememberCoroutineScope()
-    val showMessage: (String) -> Unit = { text ->
-        uiScope.launch { snackbarHostState.showSnackbar(text) }
-    }
+    val toastController = rememberSendriftToastController()
+    val showMessage: (String) -> Unit =
+        remember(toastController) {
+            { text -> toastController.show(text, SendriftToastTone.INFO) }
+        }
     val deviceName = remember { Build.MODEL.ifBlank { "Android" } }
 
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
@@ -131,7 +136,7 @@ fun SendriftApp(
     LaunchedEffect(store) {
         store.events.collect { event ->
             when (event) {
-                is SendriftUiEvent.Message -> snackbarHostState.showSnackbar(event.text)
+                is SendriftUiEvent.Message -> toastController.show(event.text, SendriftToastTone.INFO)
             }
         }
     }
@@ -142,7 +147,7 @@ fun SendriftApp(
         sidebarOpen = sidebarOpen,
         darkTheme = darkTheme,
         deviceName = deviceName,
-        snackbarHostState = snackbarHostState,
+        toastController = toastController,
         onSelectTab = { currentTab = it },
         onToggleSidebar = { sidebarOpen = it },
         onToggleTheme = { darkTheme = !darkTheme },
@@ -158,7 +163,7 @@ internal fun SendriftAppContent(
     sidebarOpen: Boolean,
     darkTheme: Boolean,
     deviceName: String,
-    snackbarHostState: SnackbarHostState,
+    toastController: SendriftToastController,
     onSelectTab: (SendriftTab) -> Unit,
     onToggleSidebar: (Boolean) -> Unit,
     onToggleTheme: () -> Unit,
@@ -168,13 +173,18 @@ internal fun SendriftAppContent(
 ) {
     SendriftTheme(darkTheme = darkTheme) {
         SystemBarsAppearanceEffect(darkTheme = darkTheme)
-        val isTransferActive = uiState.transferState.isActiveTransfer()
-        val recentCompleted = uiState.historyRecords.firstOrNull { it.status == TransferRecordStatus.COMPLETED }
+        val isTransferActive by remember(uiState.transferState) {
+            derivedStateOf { uiState.transferState.isActiveTransfer() }
+        }
+        val recentCompleted by remember(uiState.historyRecords) {
+            derivedStateOf {
+                uiState.historyRecords.firstOrNull { it.status == TransferRecordStatus.COMPLETED }
+            }
+        }
 
         Scaffold(
             modifier = modifier,
             containerColor = MaterialTheme.colorScheme.background,
-            snackbarHost = { SnackbarHost(snackbarHostState) },
         ) { innerPadding ->
             BoxWithConstraints(
                 modifier =
@@ -230,39 +240,70 @@ internal fun SendriftAppContent(
                         onShowMessage = onShowMessage,
                     )
                 }
+
+                SendriftToastOverlay(
+                    controller = toastController,
+                    bottomPadding = if (viewport == AndroidViewport.COMPACT) 96.dp else 20.dp,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
             }
         }
 
-        when (val state = uiState.transferState) {
-            is TransferState.ConfirmingSend -> {
-                ConfirmSendSheet(
-                    session = state.session,
-                    localDeviceName = deviceName,
-                    onConfirm = {
-                        onAction(SendriftAction.ConfirmSend(state.session.sessionId))
-                    },
-                    onCancel = {
-                        onAction(SendriftAction.CancelSendConfirmation(state.session.sessionId))
-                    },
-                )
+        val activePrompt =
+            when (val state = uiState.transferState) {
+                is TransferState.ConfirmingSend -> state
+                is TransferState.AwaitingApproval -> state
+                else -> null
             }
+        var lastPrompt by remember { mutableStateOf<TransferState?>(null) }
+        if (activePrompt != null) {
+            lastPrompt = activePrompt
+        }
 
-            is TransferState.AwaitingApproval -> {
-                IncomingApprovalSheet(
-                    session = state.session,
-                    localDeviceName = deviceName,
-                    verificationCode = state.verificationCode,
-                    expiresAtMs = state.expiresAtMs,
-                    onAccept = {
-                        onAction(SendriftAction.AcceptTransfer(state.session.sessionId))
-                    },
-                    onDecline = {
-                        onAction(SendriftAction.DeclineTransfer(state.session.sessionId))
-                    },
-                )
+        SendriftModalOverlay(
+            visible = activePrompt != null,
+            onDismiss = {
+                when (val current = lastPrompt) {
+                    is TransferState.ConfirmingSend ->
+                        onAction(SendriftAction.CancelSendConfirmation(current.session.sessionId))
+                    is TransferState.AwaitingApproval ->
+                        onAction(SendriftAction.DeclineTransfer(current.session.sessionId))
+                    else -> Unit
+                }
+            },
+            dismissible = lastPrompt !is TransferState.AwaitingApproval,
+        ) {
+            when (val prompt = lastPrompt) {
+                is TransferState.ConfirmingSend -> {
+                    ConfirmSendSheet(
+                        session = prompt.session,
+                        localDeviceName = deviceName,
+                        onConfirm = {
+                            onAction(SendriftAction.ConfirmSend(prompt.session.sessionId))
+                        },
+                        onCancel = {
+                            onAction(SendriftAction.CancelSendConfirmation(prompt.session.sessionId))
+                        },
+                    )
+                }
+
+                is TransferState.AwaitingApproval -> {
+                    IncomingApprovalSheet(
+                        session = prompt.session,
+                        localDeviceName = deviceName,
+                        verificationCode = prompt.verificationCode,
+                        expiresAtMs = prompt.expiresAtMs,
+                        onAccept = {
+                            onAction(SendriftAction.AcceptTransfer(prompt.session.sessionId))
+                        },
+                        onDecline = {
+                            onAction(SendriftAction.DeclineTransfer(prompt.session.sessionId))
+                        },
+                    )
+                }
+
+                else -> Unit
             }
-
-            else -> Unit
         }
     }
 }
@@ -359,6 +400,7 @@ private fun CompactMobileShell(
                             } else {
                                 "Live · ${uiState.discoveredPeers.size} nearby"
                             }
+                        val statusInteraction = remember { MutableInteractionSource() }
                         StatusPill(
                             label = label,
                             containerColor = if (live) palette.sageContainer else palette.amberContainer,
@@ -366,7 +408,14 @@ private fun CompactMobileShell(
                             modifier =
                                 Modifier
                                     .testTag("toggle_discovery_button")
-                                    .clickable(role = Role.Button) {
+                                    .heightIn(min = 44.dp)
+                                    .tactilePress(statusInteraction, pressedScale = 0.96f)
+                                    .focusRing(statusInteraction, CircleShape)
+                                    .clickable(
+                                        interactionSource = statusInteraction,
+                                        indication = androidx.compose.material3.ripple(),
+                                        role = Role.Button,
+                                    ) {
                                         if (uiState.isDiscovering) {
                                             onAction(SendriftAction.StopDiscovery)
                                         } else {
@@ -426,43 +475,65 @@ private fun CompactMobileShell(
         }
 
         // Main Body + Floating Split Capsule Dock
+        val reducedMotion = rememberReducedMotion()
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            when (currentTab) {
-                SendriftTab.NEARBY -> {
-                    NearbyDevicesScreen(
-                        state = uiState,
-                        isTransferActive = isTransferActive,
-                        viewport = AndroidViewport.COMPACT,
-                        sidebarOpen = false,
-                        bottomPadding = 96.dp,
-                        onOpenTransfers = { onSelectTab(SendriftTab.QUEUE) },
-                        onAction = onAction,
-                        onShowMessage = onShowMessage,
-                    )
-                }
+            AnimatedContent(
+                targetState = currentTab,
+                transitionSpec = {
+                    if (reducedMotion) {
+                        fadeIn(tween(1)) togetherWith fadeOut(tween(1))
+                    } else {
+                        val forward = targetState.ordinal >= initialState.ordinal
+                        val offset = { size: Int -> if (forward) size / 14 else -size / 14 }
+                        (
+                            fadeIn(tween(SendriftMotion.SCREEN_MS, easing = FastOutSlowInEasing)) +
+                                slideInHorizontally(tween(SendriftMotion.SCREEN_MS, easing = FastOutSlowInEasing), offset)
+                        ) togetherWith
+                            (
+                                fadeOut(tween(140)) +
+                                    slideOutHorizontally(tween(140)) { size -> -offset(size) }
+                            )
+                    }
+                },
+                label = "compactTabContent",
+            ) { tab ->
+                when (tab) {
+                    SendriftTab.NEARBY -> {
+                        NearbyDevicesScreen(
+                            state = uiState,
+                            isTransferActive = isTransferActive,
+                            viewport = AndroidViewport.COMPACT,
+                            sidebarOpen = false,
+                            bottomPadding = 96.dp,
+                            onOpenTransfers = { onSelectTab(SendriftTab.QUEUE) },
+                            onAction = onAction,
+                            onShowMessage = onShowMessage,
+                        )
+                    }
 
-                SendriftTab.QUEUE -> {
-                    ActiveTransferScreen(
-                        transferState = uiState.transferState,
-                        recent = recentCompleted,
-                        inline = false,
-                        bottomPadding = 96.dp,
-                        onAction = onAction,
-                        onNavigateToNearby = { onSelectTab(SendriftTab.NEARBY) },
-                        onNavigateToHistory = { onSelectTab(SendriftTab.HISTORY) },
-                        onShowMessage = onShowMessage,
-                    )
-                }
+                    SendriftTab.QUEUE -> {
+                        ActiveTransferScreen(
+                            transferState = uiState.transferState,
+                            recent = recentCompleted,
+                            inline = false,
+                            bottomPadding = 96.dp,
+                            onAction = onAction,
+                            onNavigateToNearby = { onSelectTab(SendriftTab.NEARBY) },
+                            onNavigateToHistory = { onSelectTab(SendriftTab.HISTORY) },
+                            onShowMessage = onShowMessage,
+                        )
+                    }
 
-                SendriftTab.HISTORY -> {
-                    HistoryScreen(
-                        historyRecords = uiState.historyRecords,
-                        searchQuery = uiState.searchQuery,
-                        selectedStatusFilter = uiState.selectedStatusFilter,
-                        bottomPadding = 96.dp,
-                        onAction = onAction,
-                        onShowMessage = onShowMessage,
-                    )
+                    SendriftTab.HISTORY -> {
+                        HistoryScreen(
+                            historyRecords = uiState.historyRecords,
+                            searchQuery = uiState.searchQuery,
+                            selectedStatusFilter = uiState.selectedStatusFilter,
+                            bottomPadding = 96.dp,
+                            onAction = onAction,
+                            onShowMessage = onShowMessage,
+                        )
+                    }
                 }
             }
 
@@ -508,6 +579,7 @@ private fun WideResponsiveShell(
         }
     val horizontalInset = if (viewport == AndroidViewport.EXPANDED) 24.dp else 16.dp
 
+    val reducedMotion = rememberReducedMotion()
     Row(
         modifier =
             Modifier
@@ -516,190 +588,220 @@ private fun WideResponsiveShell(
                 .navigationBarsPadding()
                 .displayCutoutPadding(),
     ) {
-        if (sidebarOpen) {
-            Surface(
-                modifier = Modifier.width(sidebarWidth).fillMaxHeight(),
-                color = MaterialTheme.colorScheme.surface,
-            ) {
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(if (isLandscapePhone) 14.dp else 20.dp),
-                    verticalArrangement = Arrangement.SpaceBetween,
+        AnimatedVisibility(
+            visible = sidebarOpen,
+            enter =
+                if (reducedMotion) {
+                    fadeIn(tween(1))
+                } else {
+                    fadeIn(tween(SendriftMotion.SCREEN_MS, easing = FastOutSlowInEasing)) +
+                        expandHorizontally(tween(SendriftMotion.SCREEN_MS, easing = FastOutSlowInEasing))
+                },
+            exit =
+                if (reducedMotion) {
+                    fadeOut(tween(1))
+                } else {
+                    fadeOut(tween(160)) + shrinkHorizontally(tween(160))
+                },
+        ) {
+            Row(modifier = Modifier.fillMaxHeight()) {
+                Surface(
+                    modifier = Modifier.width(sidebarWidth).fillMaxHeight(),
+                    color = MaterialTheme.colorScheme.surface,
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(if (isLandscapePhone) 12.dp else 20.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Top,
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
-                                Text(
-                                    text = deviceName,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    SendriftLogoMark(size = if (viewport == AndroidViewport.EXPANDED) 28.dp else 24.dp)
-                                    Text(
-                                        text = "Sendrift",
-                                        style =
-                                            if (viewport == AndroidViewport.EXPANDED) {
-                                                MaterialTheme.typography.headlineLarge
-                                            } else {
-                                                MaterialTheme.typography.titleLarge
-                                            },
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                            }
-                            CircleIconButton(
-                                icon = SendriftIcons.Sidebar,
-                                contentDescription = "Hide sidebar",
-                                containerColor = palette.tonalSurface,
-                                size = 36.dp,
-                                onClick = { onToggleSidebar(false) },
-                            )
-                        }
-
-                        Column(
-                            modifier = Modifier.selectableGroup(),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            for (tab in SendriftTab.entries) {
-                                val selected = currentTab == tab
-                                val bg = if (selected) palette.terracottaContainer else Color.Transparent
-                                val fg =
-                                    if (selected) {
-                                        palette.onTerracottaContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    }
-                                Row(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(min = 44.dp)
-                                            .clip(CircleShape)
-                                            .background(bg)
-                                            .selectable(
-                                                selected = selected,
-                                                role = Role.Tab,
-                                                onClick = { onSelectTab(tab) },
-                                            ).padding(horizontal = 12.dp, vertical = 8.dp)
-                                            .testTag(tab.tag),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = tabIcon(tab, selected),
-                                            contentDescription = null,
-                                            tint = fg,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                        Text(
-                                            text = tab.sidebarLabel,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = fg,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                    if (tab == SendriftTab.QUEUE && isTransferActive) {
-                                        NavCountBadge(count = "1")
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.size(12.dp))
-
-                    // Sidebar Discovery Status Card
-                    SendriftCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        containerColor = palette.tonalSurface,
-                        contentPadding = 12.dp,
+                    Column(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(if (isLandscapePhone) 14.dp else 20.dp),
+                        verticalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        val live = !uiState.isAutoDiscoveryPaused && uiState.isDiscovering
-                        val statusLabel =
-                            when {
-                                uiState.isAutoDiscoveryPaused -> "Paused"
-                                uiState.isDiscovering -> "Discovering"
-                                else -> "Idle"
-                            }
-                        val count = uiState.discoveredPeers.size
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(if (isLandscapePhone) 12.dp else 20.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
+                                verticalAlignment = Alignment.Top,
                             ) {
-                                StatusPill(
-                                    label = statusLabel,
-                                    containerColor = if (live) palette.sageContainer else palette.amberContainer,
-                                    contentColor = if (live) palette.onSageContainer else palette.onAmberContainer,
-                                    leading = {
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .size(6.dp)
-                                                    .clip(CircleShape)
-                                                    .background(if (live) palette.sage else palette.amber),
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = deviceName,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        SendriftLogoMark(size = if (viewport == AndroidViewport.EXPANDED) 28.dp else 24.dp)
+                                        Text(
+                                            text = "Sendrift",
+                                            style =
+                                                if (viewport == AndroidViewport.EXPANDED) {
+                                                    MaterialTheme.typography.headlineLarge
+                                                } else {
+                                                    MaterialTheme.typography.titleLarge
+                                                },
+                                            color = MaterialTheme.colorScheme.onSurface,
                                         )
-                                    },
-                                )
-                                Text(
-                                    text = "$count ${if (count == 1) "peer" else "peers"}",
-                                    style = SendriftThemeExtras.monoDigitStyle,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    }
+                                }
+                                CircleIconButton(
+                                    icon = SendriftIcons.Sidebar,
+                                    contentDescription = "Hide sidebar",
+                                    containerColor = palette.tonalSurface,
+                                    size = 44.dp,
+                                    onClick = { onToggleSidebar(false) },
                                 )
                             }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+
+                            Column(
+                                modifier = Modifier.selectableGroup(),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                SidebarSmallPill(
-                                    label = if (uiState.isDiscovering) "Pause" else "Resume",
-                                    onClick = {
-                                        if (uiState.isDiscovering) {
-                                            onAction(SendriftAction.StopDiscovery)
-                                        } else {
-                                            onAction(SendriftAction.StartDiscovery)
+                                for (tab in SendriftTab.entries) {
+                                    val selected = currentTab == tab
+                                    val bg by animateColorAsState(
+                                        targetValue = if (selected) palette.terracottaContainer else Color.Transparent,
+                                        animationSpec = SendriftMotion.colorSpec(reducedMotion),
+                                        label = "sidebarTabBg",
+                                    )
+                                    val fg by animateColorAsState(
+                                        targetValue =
+                                            if (selected) {
+                                                palette.onTerracottaContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                        animationSpec = SendriftMotion.colorSpec(reducedMotion),
+                                        label = "sidebarTabFg",
+                                    )
+                                    val tabInteraction = remember { MutableInteractionSource() }
+                                    Row(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .tactilePress(tabInteraction, pressedScale = 0.98f)
+                                                .focusRing(tabInteraction, CircleShape)
+                                                .clip(CircleShape)
+                                                .background(bg)
+                                                .selectable(
+                                                    selected = selected,
+                                                    interactionSource = tabInteraction,
+                                                    indication = androidx.compose.material3.ripple(),
+                                                    role = Role.Tab,
+                                                    onClick = { onSelectTab(tab) },
+                                                ).padding(horizontal = 12.dp, vertical = 8.dp)
+                                                .testTag(tab.tag),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = tabIcon(tab, selected),
+                                                contentDescription = null,
+                                                tint = fg,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                            Text(
+                                                text = tab.sidebarLabel,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = fg,
+                                                maxLines = 1,
+                                            )
                                         }
-                                    },
-                                    modifier = Modifier.weight(1f).testTag("toggle_discovery_button"),
-                                )
-                                SidebarSmallPill(
-                                    label = "Refresh",
-                                    onClick = { onAction(SendriftAction.RefreshDiscovery) },
-                                    modifier = Modifier.weight(1f),
-                                )
+                                        if (tab == SendriftTab.QUEUE && isTransferActive) {
+                                            NavCountBadge(count = "1")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.size(12.dp))
+
+                        // Sidebar Discovery Status Card
+                        SendriftCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            containerColor = palette.tonalSurface,
+                            contentPadding = 12.dp,
+                        ) {
+                            val live = !uiState.isAutoDiscoveryPaused && uiState.isDiscovering
+                            val statusLabel =
+                                when {
+                                    uiState.isAutoDiscoveryPaused -> "Paused"
+                                    uiState.isDiscovering -> "Discovering"
+                                    else -> "Idle"
+                                }
+                            val count = uiState.discoveredPeers.size
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    StatusPill(
+                                        label = statusLabel,
+                                        containerColor = if (live) palette.sageContainer else palette.amberContainer,
+                                        contentColor = if (live) palette.onSageContainer else palette.onAmberContainer,
+                                        leading = {
+                                            Box(
+                                                modifier =
+                                                    Modifier
+                                                        .size(6.dp)
+                                                        .clip(CircleShape)
+                                                        .background(if (live) palette.sage else palette.amber),
+                                            )
+                                        },
+                                    )
+                                    Text(
+                                        text = "$count ${if (count == 1) "peer" else "peers"}",
+                                        style = SendriftThemeExtras.monoDigitStyle,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    SidebarSmallPill(
+                                        label = if (uiState.isDiscovering) "Pause" else "Resume",
+                                        onClick = {
+                                            if (uiState.isDiscovering) {
+                                                onAction(SendriftAction.StopDiscovery)
+                                            } else {
+                                                onAction(SendriftAction.StartDiscovery)
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f).testTag("toggle_discovery_button"),
+                                    )
+                                    SidebarSmallPill(
+                                        label = "Refresh",
+                                        onClick = { onAction(SendriftAction.RefreshDiscovery) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
                             }
                         }
                     }
                 }
+                Box(
+                    modifier =
+                        Modifier
+                            .width(1.dp)
+                            .fillMaxHeight()
+                            .background(palette.border),
+                )
             }
-            Box(
-                modifier =
-                    Modifier
-                        .width(1.dp)
-                        .fillMaxHeight()
-                        .background(palette.border),
-            )
         }
 
         Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
@@ -723,7 +825,7 @@ private fun WideResponsiveShell(
                         CircleIconButton(
                             icon = SendriftIcons.Sidebar,
                             contentDescription = "Show sidebar",
-                            size = 38.dp,
+                            size = 44.dp,
                             onClick = { onToggleSidebar(true) },
                         )
                         SendriftLogoMark(size = 26.dp)
@@ -748,7 +850,7 @@ private fun WideResponsiveShell(
                     CircleIconButton(
                         icon = if (darkTheme) SendriftIcons.LightMode else SendriftIcons.DarkMode,
                         contentDescription = if (darkTheme) "Switch to light theme" else "Switch to dark theme",
-                        size = 38.dp,
+                        size = 44.dp,
                         onClick = onToggleTheme,
                     )
                 }
@@ -761,31 +863,84 @@ private fun WideResponsiveShell(
                         .fillMaxWidth()
                         .padding(horizontal = horizontalInset),
             ) {
-                when (currentTab) {
-                    SendriftTab.NEARBY -> {
-                        if (showSplitPane) {
-                            Row(
-                                modifier = Modifier.widthIn(max = 1160.dp).fillMaxSize(),
-                                horizontalArrangement = Arrangement.spacedBy(20.dp),
-                            ) {
-                                Box(modifier = Modifier.weight(7f).fillMaxHeight()) {
+                AnimatedContent(
+                    targetState = currentTab,
+                    transitionSpec = {
+                        if (reducedMotion) {
+                            fadeIn(tween(1)) togetherWith fadeOut(tween(1))
+                        } else {
+                            val forward = targetState.ordinal >= initialState.ordinal
+                            val offset = { size: Int -> if (forward) size / 18 else -size / 18 }
+                            (
+                                fadeIn(tween(SendriftMotion.SCREEN_MS, easing = FastOutSlowInEasing)) +
+                                    slideInHorizontally(tween(SendriftMotion.SCREEN_MS, easing = FastOutSlowInEasing), offset)
+                            ) togetherWith
+                                (
+                                    fadeOut(tween(140)) +
+                                        slideOutHorizontally(tween(140)) { size -> -offset(size) }
+                                )
+                        }
+                    },
+                    label = "wideTabContent",
+                ) { tab ->
+                    when (tab) {
+                        SendriftTab.NEARBY -> {
+                            if (showSplitPane) {
+                                Row(
+                                    modifier = Modifier.widthIn(max = 1160.dp).fillMaxSize(),
+                                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                                ) {
+                                    Box(modifier = Modifier.weight(7f).fillMaxHeight()) {
+                                        NearbyDevicesScreen(
+                                            state = uiState,
+                                            isTransferActive = isTransferActive,
+                                            viewport = viewport,
+                                            sidebarOpen = sidebarOpen,
+                                            showDockedStrip = false,
+                                            horizontalPadding = 0.dp,
+                                            onOpenTransfers = { onSelectTab(SendriftTab.QUEUE) },
+                                            onAction = onAction,
+                                            onShowMessage = onShowMessage,
+                                        )
+                                    }
+                                    Box(modifier = Modifier.weight(5f).fillMaxHeight()) {
+                                        ActiveTransferScreen(
+                                            transferState = uiState.transferState,
+                                            recent = recentCompleted,
+                                            inline = true,
+                                            horizontalPadding = 0.dp,
+                                            onAction = onAction,
+                                            onNavigateToNearby = { onSelectTab(SendriftTab.NEARBY) },
+                                            onNavigateToHistory = { onSelectTab(SendriftTab.HISTORY) },
+                                            onShowMessage = onShowMessage,
+                                        )
+                                    }
+                                }
+                            } else {
+                                Column(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxSize()
+                                            .verticalScroll(rememberScrollState()),
+                                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                                ) {
                                     NearbyDevicesScreen(
                                         state = uiState,
                                         isTransferActive = isTransferActive,
                                         viewport = viewport,
                                         sidebarOpen = sidebarOpen,
                                         showDockedStrip = false,
+                                        scrollable = false,
                                         horizontalPadding = 0.dp,
                                         onOpenTransfers = { onSelectTab(SendriftTab.QUEUE) },
                                         onAction = onAction,
                                         onShowMessage = onShowMessage,
                                     )
-                                }
-                                Box(modifier = Modifier.weight(5f).fillMaxHeight()) {
                                     ActiveTransferScreen(
                                         transferState = uiState.transferState,
                                         recent = recentCompleted,
                                         inline = true,
+                                        scrollable = false,
                                         horizontalPadding = 0.dp,
                                         onAction = onAction,
                                         onNavigateToNearby = { onSelectTab(SendriftTab.NEARBY) },
@@ -794,31 +949,14 @@ private fun WideResponsiveShell(
                                     )
                                 }
                             }
-                        } else {
-                            Column(
-                                modifier =
-                                    Modifier
-                                        .fillMaxSize()
-                                        .verticalScroll(rememberScrollState()),
-                                verticalArrangement = Arrangement.spacedBy(20.dp),
-                            ) {
-                                NearbyDevicesScreen(
-                                    state = uiState,
-                                    isTransferActive = isTransferActive,
-                                    viewport = viewport,
-                                    sidebarOpen = sidebarOpen,
-                                    showDockedStrip = false,
-                                    scrollable = false,
-                                    horizontalPadding = 0.dp,
-                                    onOpenTransfers = { onSelectTab(SendriftTab.QUEUE) },
-                                    onAction = onAction,
-                                    onShowMessage = onShowMessage,
-                                )
+                        }
+
+                        SendriftTab.QUEUE -> {
+                            Box(modifier = Modifier.widthIn(max = 680.dp).fillMaxSize()) {
                                 ActiveTransferScreen(
                                     transferState = uiState.transferState,
                                     recent = recentCompleted,
-                                    inline = true,
-                                    scrollable = false,
+                                    inline = false,
                                     horizontalPadding = 0.dp,
                                     onAction = onAction,
                                     onNavigateToNearby = { onSelectTab(SendriftTab.NEARBY) },
@@ -827,33 +965,18 @@ private fun WideResponsiveShell(
                                 )
                             }
                         }
-                    }
 
-                    SendriftTab.QUEUE -> {
-                        Box(modifier = Modifier.widthIn(max = 680.dp).fillMaxSize()) {
-                            ActiveTransferScreen(
-                                transferState = uiState.transferState,
-                                recent = recentCompleted,
-                                inline = false,
-                                horizontalPadding = 0.dp,
-                                onAction = onAction,
-                                onNavigateToNearby = { onSelectTab(SendriftTab.NEARBY) },
-                                onNavigateToHistory = { onSelectTab(SendriftTab.HISTORY) },
-                                onShowMessage = onShowMessage,
-                            )
-                        }
-                    }
-
-                    SendriftTab.HISTORY -> {
-                        Box(modifier = Modifier.widthIn(max = 680.dp).fillMaxSize()) {
-                            HistoryScreen(
-                                historyRecords = uiState.historyRecords,
-                                searchQuery = uiState.searchQuery,
-                                selectedStatusFilter = uiState.selectedStatusFilter,
-                                horizontalPadding = 0.dp,
-                                onAction = onAction,
-                                onShowMessage = onShowMessage,
-                            )
+                        SendriftTab.HISTORY -> {
+                            Box(modifier = Modifier.widthIn(max = 680.dp).fillMaxSize()) {
+                                HistoryScreen(
+                                    historyRecords = uiState.historyRecords,
+                                    searchQuery = uiState.searchQuery,
+                                    selectedStatusFilter = uiState.selectedStatusFilter,
+                                    horizontalPadding = 0.dp,
+                                    onAction = onAction,
+                                    onShowMessage = onShowMessage,
+                                )
+                            }
                         }
                     }
                 }
@@ -868,16 +991,23 @@ private fun SidebarSmallPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val palette = SendriftThemeExtras.palette
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         modifier =
             modifier
-                .heightIn(min = 36.dp)
+                .heightIn(min = 44.dp)
+                .tactilePress(interactionSource, pressedScale = 0.96f)
+                .focusRing(interactionSource, CircleShape)
                 .clip(CircleShape)
-                .clickable(role = Role.Button, onClick = onClick),
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = androidx.compose.material3.ripple(),
+                    role = Role.Button,
+                    onClick = onClick,
+                ),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, palette.border),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -949,24 +1079,41 @@ private fun SendriftBottomBar(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val reducedMotion = rememberReducedMotion()
                 for (tab in SendriftTab.entries) {
                     val selected = currentTab == tab
                     val showLabel = selected || !showSatellite
-                    val bg = if (selected) palette.terracottaContainer else Color.Transparent
-                    val fg =
-                        if (selected) {
-                            palette.onTerracottaContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
+                    val bg by animateColorAsState(
+                        targetValue = if (selected) palette.terracottaContainer else Color.Transparent,
+                        animationSpec = SendriftMotion.colorSpec(reducedMotion),
+                        label = "bottomBarTabBg",
+                    )
+                    val fg by animateColorAsState(
+                        targetValue =
+                            if (selected) {
+                                palette.onTerracottaContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        animationSpec = SendriftMotion.colorSpec(reducedMotion),
+                        label = "bottomBarTabFg",
+                    )
+                    val tabInteraction = remember { MutableInteractionSource() }
                     Row(
                         modifier =
                             Modifier
                                 .heightIn(min = 44.dp)
+                                .tactilePress(tabInteraction, pressedScale = 0.96f)
+                                .focusRing(tabInteraction, CircleShape)
                                 .clip(CircleShape)
                                 .background(bg)
-                                .selectable(selected = selected, role = Role.Tab, onClick = { onSelectTab(tab) })
-                                .padding(horizontal = if (showLabel) 14.dp else 12.dp, vertical = 6.dp)
+                                .selectable(
+                                    selected = selected,
+                                    interactionSource = tabInteraction,
+                                    indication = androidx.compose.material3.ripple(),
+                                    role = Role.Tab,
+                                    onClick = { onSelectTab(tab) },
+                                ).padding(horizontal = if (showLabel) 14.dp else 12.dp, vertical = 6.dp)
                                 .testTag(tab.tag),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
@@ -1124,7 +1271,7 @@ internal fun SendriftAppContentPreview() {
         sidebarOpen = true,
         darkTheme = false,
         deviceName = "Pixel 9 Pro",
-        snackbarHostState = remember { SnackbarHostState() },
+        toastController = rememberSendriftToastController(),
         onSelectTab = {},
         onToggleSidebar = {},
         onToggleTheme = {},

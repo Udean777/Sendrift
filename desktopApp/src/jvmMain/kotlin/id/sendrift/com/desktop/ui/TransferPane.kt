@@ -1,8 +1,12 @@
 package id.sendrift.com.desktop.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,7 +52,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import id.sendrift.com.features.transfer.data.TransferHistoryRecord
 import id.sendrift.com.features.transfer.data.TransferRecordStatus
 import id.sendrift.com.features.transfer.domain.TransferItem
@@ -73,16 +76,29 @@ internal fun TransferStrip(
     val total = transferring?.session?.items?.sumOf { it.sizeBytes } ?: 0L
     val done = transferring?.session?.items?.sumOf { it.bytesTransferred } ?: 0L
     val progress = if (total > 0L) (done.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress,
+        animationSpec = DesktopMotion.progressSpec(),
+        label = "desktopStripProgress",
+    )
+    val stripInteraction = remember { MutableInteractionSource() }
+    val stripShape = RoundedCornerShape(20.dp)
 
     Surface(
         modifier =
             modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .pointerHoverIcon(PointerIcon.Hand)
-                .clickable(role = Role.Button, onClick = onOpen),
-        shape = RoundedCornerShape(20.dp),
+                .desktopInteractive(stripInteraction, stripShape, pressedScale = 0.985f)
+                .clip(stripShape)
+                .clickable(
+                    interactionSource = stripInteraction,
+                    indication = androidx.compose.material3.ripple(),
+                    role = Role.Button,
+                    onClick = onOpen,
+                ),
+        shape = stripShape,
         color = palette.inverseSurface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -155,9 +171,9 @@ internal fun TransferStrip(
             }
             if (transferring != null) {
                 LinearProgressIndicator(
-                    progress = { progress },
+                    progress = { animatedProgress },
                     modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                    color = palette.terracotta,
+                    color = palette.inverseAccent,
                     trackColor = Color(0xFF575D59),
                     strokeCap = StrokeCap.Round,
                 )
@@ -334,9 +350,14 @@ internal fun TransferPane(
                         }
 
                         // Progress track & 2-col metrics
+                        val animatedSessionProgress by animateFloatAsState(
+                            targetValue = progress,
+                            animationSpec = DesktopMotion.progressSpec(),
+                            label = "desktopSessionProgress",
+                        )
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             LinearProgressIndicator(
-                                progress = { progress },
+                                progress = { animatedSessionProgress },
                                 modifier = Modifier.fillMaxWidth().height(10.dp).clip(CircleShape),
                                 color = palette.terracotta,
                                 trackColor = palette.inset,
@@ -384,12 +405,25 @@ internal fun TransferPane(
                             session.items.forEach { item ->
                                 val itemDone = completed || item.progress >= 1f
                                 val itemMoving = !itemDone && item.progress > 0f
+                                val itemBg by animateColorAsState(
+                                    targetValue = if (itemMoving) palette.terracottaContainer else palette.inset,
+                                    animationSpec = DesktopMotion.colorSpec(),
+                                    label = "desktopTransferItemBg",
+                                )
+                                val itemTitleColor =
+                                    if (itemMoving) palette.onTerracottaContainer else MaterialTheme.colorScheme.onSurface
+                                val itemSubColor =
+                                    if (itemMoving) {
+                                        palette.onTerracottaContainer.copy(alpha = 0.88f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
                                 Row(
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(16.dp))
-                                            .background(if (itemMoving) palette.terracottaContainer else palette.inset)
+                                            .background(itemBg)
                                             .padding(horizontal = 10.dp, vertical = 8.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
@@ -419,7 +453,7 @@ internal fun TransferPane(
                                             Text(
                                                 text = item.fileName,
                                                 style = MaterialTheme.typography.labelLarge,
-                                                color = MaterialTheme.colorScheme.onSurface,
+                                                color = itemTitleColor,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
@@ -431,7 +465,7 @@ internal fun TransferPane(
                                                         formatBytes(item.sizeBytes)
                                                     },
                                                 style = DesktopThemeExtras.metricStyle,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                color = itemSubColor,
                                             )
                                         }
                                     }
@@ -795,16 +829,35 @@ private fun PillButton(
     foreground: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val hovered by interactionSource.collectIsHoveredAsState()
+    val alpha = if (enabled) 1f else 0.5f
+    val bg by animateColorAsState(
+        targetValue =
+            if (enabled && hovered) {
+                background.copy(alpha = 0.88f)
+            } else {
+                background.copy(alpha = alpha)
+            },
+        animationSpec = DesktopMotion.colorSpec(),
+        label = "pillBtnBg",
+    )
     Row(
         modifier =
             modifier
                 .heightIn(min = 44.dp)
+                .desktopInteractive(interactionSource, CircleShape, enabled = enabled, pressedScale = 0.97f)
                 .clip(CircleShape)
-                .background(background)
-                .pointerHoverIcon(PointerIcon.Hand)
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .background(bg)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = androidx.compose.material3.ripple(),
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = onClick,
+                ).padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -901,20 +954,30 @@ internal fun ApprovalDialog(
                 )
 
             else -> null
-        } ?: return
+        }
+    var lastPrompt by remember { mutableStateOf<ApprovalPrompt?>(null) }
+    if (prompt != null) {
+        lastPrompt = prompt
+    }
+    val activePrompt = lastPrompt
 
     val palette = DesktopThemeExtras.palette
-    val incoming = prompt.session.isIncoming
-    val fromName = if (incoming) prompt.session.peer.name else localDeviceName
-    val toName = if (incoming) localDeviceName else prompt.session.peer.name
+    val incoming = activePrompt?.session?.isIncoming == true
 
-    Dialog(onDismissRequest = { dispatch(prompt.declineAction) }) {
-        Surface(
-            modifier = Modifier.widthIn(min = 340.dp, max = 420.dp).fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.background,
-            border = BorderStroke(1.dp, palette.border),
-        ) {
+    DesktopModalOverlay(
+        visible = prompt != null,
+        onDismiss = {
+            activePrompt?.let { dispatch(it.declineAction) }
+        },
+        dismissible = !incoming,
+        maxWidth = 420.dp,
+    ) {
+        if (activePrompt != null) {
+            val fromName = if (incoming) activePrompt.session.peer.name else localDeviceName
+            val toName = if (incoming) localDeviceName else activePrompt.session.peer.name
+
+            @Suppress("NAME_SHADOWING")
+            val prompt = activePrompt
             Column(modifier = Modifier.fillMaxWidth()) {
                 // Header
                 Row(

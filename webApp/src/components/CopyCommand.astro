@@ -16,11 +16,11 @@ const { label, command } = Astro.props;
     <button
       type="button"
       data-copy-command={command}
-      aria-live="polite"
-      class="shrink-0 cursor-pointer rounded-lg border border-[var(--sr-border)] bg-[var(--sr-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--sr-ink)] transition-colors hover:border-[var(--sr-primary)] hover:text-[var(--sr-primary)]"
+      class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[var(--sr-control-border)] bg-[var(--sr-surface)] px-3 py-2 text-xs font-semibold text-[var(--sr-ink)] transition hover:border-[var(--sr-primary)] hover:text-[var(--sr-primary)] active:scale-95"
     >
       Copy
     </button>
+    <span class="sr-only" data-copy-status aria-live="polite"></span>
   </div>
 </div>
 
@@ -34,10 +34,15 @@ const { label, command } = Astro.props;
       if (!(btn instanceof HTMLButtonElement)) return;
       const text = btn.getAttribute('data-copy-command');
       if (!text || !navigator.clipboard) return;
+      const status = btn.parentElement?.querySelector('[data-copy-status]');
       navigator.clipboard.writeText(text).then(() => {
         btn.textContent = 'Copied';
+        btn.classList.add('border-[var(--sr-secondary)]', 'text-[var(--sr-secondary)]');
+        if (status) status.textContent = 'Copied command to clipboard';
         window.setTimeout(() => {
           btn.textContent = 'Copy';
+          btn.classList.remove('border-[var(--sr-secondary)]', 'text-[var(--sr-secondary)]');
+          if (status) status.textContent = '';
         }, 2000);
       }).catch(() => {});
     });
