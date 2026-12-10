@@ -75,7 +75,6 @@ internal enum class DesktopPage(
 @Composable
 internal fun DesktopWindow(
     store: SendriftTransferStore,
-    closing: Boolean,
     localDeviceName: String,
     darkTheme: Boolean,
     onToggleTheme: () -> Unit,
@@ -107,13 +106,6 @@ internal fun DesktopWindow(
         if (isActiveOrDone && currentViewport == DesktopViewport.COMPACT) {
             page = DesktopPage.TRANSFER
         }
-    }
-
-    if (closing) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("Closing Sendrift...", style = MaterialTheme.typography.bodyMedium)
-        }
-        return
     }
 
     Scaffold(

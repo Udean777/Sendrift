@@ -17,6 +17,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -31,11 +35,14 @@ import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.TransferSession
 import id.sendrift.com.features.transfer.domain.TransferState
 import id.sendrift.com.features.transfer.presentation.SendriftAction
+import id.sendrift.com.ui.SendriftAlertModal
+import id.sendrift.com.ui.SendriftMessage
+import id.sendrift.com.ui.SendriftMessageTone
 import id.sendrift.com.ui.SendriftMotion
 import id.sendrift.com.ui.SendriftTheme
 import id.sendrift.com.ui.SendriftThemeExtras
 import id.sendrift.com.ui.StatusPill
-import id.sendrift.com.ui.copyTextToClipboard
+import id.sendrift.com.ui.copyTextWithFeedback
 import id.sendrift.com.ui.openUriExternal
 import id.sendrift.com.ui.rememberReducedMotion
 
@@ -51,7 +58,7 @@ fun ActiveTransferScreen(
     scrollable: Boolean = true,
     horizontalPadding: Dp = 20.dp,
     bottomPadding: Dp = 20.dp,
-    onShowMessage: (String) -> Unit = {},
+    onShowMessage: (SendriftMessage) -> Unit = {},
 ) {
     val context = LocalContext.current
 
@@ -66,12 +73,11 @@ fun ActiveTransferScreen(
         onNavigateToNearby = onNavigateToNearby,
         onNavigateToHistory = onNavigateToHistory,
         onCopyText = { text ->
-            copyTextToClipboard(context, text)
-            onShowMessage("Copied to clipboard")
+            copyTextWithFeedback(context, text, onShowMessage)
         },
         onOpenUri = { rawUri, mimeType, missingAppMessage ->
             if (!openUriExternal(context, rawUri, mimeType)) {
-                onShowMessage(missingAppMessage)
+                onShowMessage(SendriftMessage(missingAppMessage, SendriftMessageTone.WARNING))
             }
         },
         modifier = modifier,
@@ -93,6 +99,13 @@ internal fun ActiveTransferContent(
     onOpenUri: (String, String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val activeSessionId =
+        when (transferState) {
+            is TransferState.Transferring -> transferState.session.sessionId
+            is TransferState.Paused -> transferState.session.sessionId
+            else -> null
+        }
+    var cancelSessionId by remember(activeSessionId) { mutableStateOf<String?>(null) }
     val palette = SendriftThemeExtras.palette
     val hasActive =
         transferState is TransferState.Transferring ||
@@ -193,7 +206,9 @@ internal fun ActiveTransferContent(
                         durationMs = 0L,
                         onPause = { onAction(SendriftAction.PauseTransfer(state.session.sessionId)) },
                         onResume = {},
-                        onCancel = { onAction(SendriftAction.CancelTransfer(state.session.sessionId)) },
+                        onCancel = {
+                            if (state.session.sessionId == activeSessionId) cancelSessionId = activeSessionId
+                        },
                         onDone = {},
                         onCopyText = onCopyText,
                         onOpenUri = onOpenUri,
@@ -210,7 +225,9 @@ internal fun ActiveTransferContent(
                         durationMs = 0L,
                         onPause = {},
                         onResume = { onAction(SendriftAction.ResumeTransfer(state.session.sessionId)) },
-                        onCancel = { onAction(SendriftAction.CancelTransfer(state.session.sessionId)) },
+                        onCancel = {
+                            if (state.session.sessionId == activeSessionId) cancelSessionId = activeSessionId
+                        },
                         onDone = {},
                         onCopyText = onCopyText,
                         onOpenUri = onOpenUri,
@@ -252,6 +269,23 @@ internal fun ActiveTransferContent(
             )
         }
     }
+
+    SendriftAlertModal(
+        visible = cancelSessionId != null && cancelSessionId == activeSessionId,
+        title = "Cancel this transfer?",
+        description = "The current transfer will stop.",
+        confirmLabel = "Cancel transfer",
+        cancelLabel = "Keep transferring",
+        destructive = true,
+        onDismiss = { cancelSessionId = null },
+        onConfirm = {
+            val requestedSessionId = cancelSessionId
+            cancelSessionId = null
+            if (requestedSessionId != null && requestedSessionId == activeSessionId) {
+                onAction(SendriftAction.CancelTransfer(requestedSessionId))
+            }
+        },
+    )
 }
 
 @Preview(showBackground = true)

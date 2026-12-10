@@ -67,6 +67,8 @@ compose.desktop {
                 infoPlist {
                     extraKeysRawXml =
                         """
+                        <key>CFBundleDisplayName</key>
+                        <string>Sendrift</string>
                         <key>NSLocalNetworkUsageDescription</key>
                         <string>Sendrift discovers nearby devices and transfers files on your local network.</string>
                         <key>NSBonjourServices</key>

@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,6 +48,8 @@ import id.sendrift.com.ui.AndroidViewport
 import id.sendrift.com.ui.SendriftAlertModal
 import id.sendrift.com.ui.SendriftCard
 import id.sendrift.com.ui.SendriftIcons
+import id.sendrift.com.ui.SendriftMessage
+import id.sendrift.com.ui.SendriftMessageTone
 import id.sendrift.com.ui.SendriftModalOverlay
 import id.sendrift.com.ui.SendriftThemeExtras
 import id.sendrift.com.ui.readClipboardPlainText
@@ -67,7 +70,7 @@ internal fun NearbyDevicesScreen(
     scrollable: Boolean = true,
     horizontalPadding: Dp = 20.dp,
     bottomPadding: Dp = 20.dp,
-    onShowMessage: (String) -> Unit = {},
+    onShowMessage: (SendriftMessage) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -91,7 +94,7 @@ internal fun NearbyDevicesScreen(
                     if (items.isNotEmpty()) {
                         onAction(SendriftAction.PrepareSendFiles(peer = targetPeer, items = items))
                     } else {
-                        onShowMessage("Could not read selected files.")
+                        onShowMessage(SendriftMessage("Could not read selected files.", SendriftMessageTone.ERROR))
                     }
                 }
             }
@@ -109,7 +112,7 @@ internal fun NearbyDevicesScreen(
                     if (items.isNotEmpty()) {
                         onAction(SendriftAction.PrepareSendFiles(peer = targetPeer, items = items))
                     } else {
-                        onShowMessage("Could not read selected media.")
+                        onShowMessage(SendriftMessage("Could not read selected media.", SendriftMessageTone.ERROR))
                     }
                 }
             }
@@ -360,14 +363,16 @@ internal fun NearbyDevicesContent(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             rowPeers.forEach { peer ->
-                                PeerDeviceTile(
-                                    peer = peer,
-                                    selected = peer.id == selectedPeer?.id,
-                                    showSelectedTag = viewport == AndroidViewport.EXPANDED,
-                                    compact = false,
-                                    onClick = { onSelectPeer(peer) },
-                                    modifier = Modifier.weight(1f),
-                                )
+                                key(peer.id) {
+                                    PeerDeviceTile(
+                                        peer = peer,
+                                        selected = peer.id == selectedPeer?.id,
+                                        showSelectedTag = viewport == AndroidViewport.EXPANDED,
+                                        compact = false,
+                                        onClick = { onSelectPeer(peer) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
                             }
                             repeat(columns - rowPeers.size) {
                                 Spacer(Modifier.weight(1f))

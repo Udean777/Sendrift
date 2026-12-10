@@ -1,3 +1,6 @@
 <resources>
     <string name="app_name">Sendrift</string>
+    <string name="clipboard_copied">Copied to clipboard</string>
+    <string name="clipboard_copy_failed">Could not copy to clipboard</string>
+    <string name="dismiss_snackbar">Dismiss message</string>
 </resources>

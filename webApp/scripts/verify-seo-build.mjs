@@ -67,6 +67,12 @@ assert(
 );
 
 const sitemap = readDistFile('sitemap-0.xml');
+const notFoundHtml = readDistFile('404.html');
+assert(notFoundHtml.includes('Page not found'), '404.html missing its recovery page');
+assert(notFoundHtml.includes('content="noindex, nofollow"'), '404.html must be marked noindex');
+assert(!notFoundHtml.includes('astro-island'), '404.html must render without an island');
+assert(!/\/404(?:\.html|\/)?<\/loc>/.test(sitemap), 'Sitemap must exclude the 404 page');
+
 const expectedRoutes = ['/', '/app/', '/download/', '/how-it-works/', '/privacy/'];
 for (const route of expectedRoutes) {
   assert(sitemap.includes(`${route}</loc>`), `sitemap-0.xml missing route ${route}`);

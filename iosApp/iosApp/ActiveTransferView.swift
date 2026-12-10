@@ -13,6 +13,8 @@ struct ActiveTransferView: View {
     let onNavigateToNearby: () -> Void
     let onNavigateToHistory: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     private var hasActiveSession: Bool {
         switch onEnum(of: transferState) {
         case .waitingForPeerApproval, .transferring, .paused, .completed:
@@ -45,6 +47,8 @@ struct ActiveTransferView: View {
                 Text(isCompletedState ? "Transfer complete" : (inline ? "Active transfers" : "Active transfer"))
                     .font(inline ? .title3.weight(.semibold) : .headline)
                     .foregroundStyle(SendriftColors.inkPrimary)
+                    .contentTransition(.opacity)
+                    .animation(SendriftMotion.smoothEase(reduceMotion: reduceMotion), value: isCompletedState)
                 Spacer()
                 if hasActiveSession {
                     StatusPillView(
@@ -52,8 +56,10 @@ struct ActiveTransferView: View {
                         background: SendriftColors.sageContainer,
                         foreground: SendriftColors.onSageContainer
                     )
+                    .transition(.opacity)
                 }
             }
+            .animation(SendriftMotion.smoothEase(reduceMotion: reduceMotion), value: hasActiveSession)
 
             switch onEnum(of: transferState) {
             case .idle, .discovering, .confirmingSend, .awaitingApproval:

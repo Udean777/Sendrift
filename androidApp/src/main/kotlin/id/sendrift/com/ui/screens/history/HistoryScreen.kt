@@ -51,10 +51,12 @@ import id.sendrift.com.ui.PillActionButton
 import id.sendrift.com.ui.SendriftAlertModal
 import id.sendrift.com.ui.SendriftCard
 import id.sendrift.com.ui.SendriftIcons
+import id.sendrift.com.ui.SendriftMessage
+import id.sendrift.com.ui.SendriftMessageTone
 import id.sendrift.com.ui.SendriftMotion
 import id.sendrift.com.ui.SendriftTheme
 import id.sendrift.com.ui.SendriftThemeExtras
-import id.sendrift.com.ui.copyTextToClipboard
+import id.sendrift.com.ui.copyTextWithFeedback
 import id.sendrift.com.ui.focusRing
 import id.sendrift.com.ui.openUriExternal
 import id.sendrift.com.ui.rememberReducedMotion
@@ -66,10 +68,11 @@ fun HistoryScreen(
     searchQuery: String,
     selectedStatusFilter: TransferRecordStatus?,
     onAction: (SendriftAction) -> Unit,
+    onNavigateToNearby: () -> Unit,
     modifier: Modifier = Modifier,
     horizontalPadding: Dp = 20.dp,
     bottomPadding: Dp = 24.dp,
-    onShowMessage: (String) -> Unit = {},
+    onShowMessage: (SendriftMessage) -> Unit = {},
 ) {
     val context = LocalContext.current
 
@@ -80,13 +83,13 @@ fun HistoryScreen(
         horizontalPadding = horizontalPadding,
         bottomPadding = bottomPadding,
         onAction = onAction,
+        onNavigateToNearby = onNavigateToNearby,
         onCopyText = { text ->
-            copyTextToClipboard(context, text)
-            onShowMessage("Copied to clipboard")
+            copyTextWithFeedback(context, text, onShowMessage)
         },
         onOpenLink = { url ->
             if (!openUriExternal(context, url, "text/plain")) {
-                onShowMessage("No browser found to open link")
+                onShowMessage(SendriftMessage("No browser found to open link", SendriftMessageTone.WARNING))
             }
         },
         modifier = modifier,
@@ -101,6 +104,7 @@ internal fun HistoryContent(
     horizontalPadding: Dp,
     bottomPadding: Dp,
     onAction: (SendriftAction) -> Unit,
+    onNavigateToNearby: () -> Unit,
     onCopyText: (String) -> Unit,
     onOpenLink: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -200,24 +204,27 @@ internal fun HistoryContent(
             onClearAll = { showClearAllConfirm = true },
         )
 
-        if (historyRecords.isEmpty()) {
-            EmptyHistoryCard(
-                isFiltered = searchQuery.isNotBlank() || selectedStatusFilter != null,
-                onClearFilters = {
-                    onAction(SendriftAction.UpdateSearchQuery(""))
-                    onAction(SendriftAction.SelectStatusFilter(null))
-                },
-            )
-        } else {
-            LazyColumn(
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .testTag("history_list"),
-                contentPadding = PaddingValues(bottom = bottomPadding),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+        LazyColumn(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .testTag("history_list"),
+            contentPadding = PaddingValues(bottom = bottomPadding),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (historyRecords.isEmpty()) {
+                item {
+                    EmptyHistoryCard(
+                        isFiltered = searchQuery.isNotBlank() || selectedStatusFilter != null,
+                        onNavigateToNearby = onNavigateToNearby,
+                        onClearFilters = {
+                            onAction(SendriftAction.UpdateSearchQuery(""))
+                            onAction(SendriftAction.SelectStatusFilter(null))
+                        },
+                    )
+                }
+            } else {
                 items(historyRecords, key = { it.id }, contentType = { "history_record" }) { record ->
                     HistoryRecordRow(
                         record = record,
@@ -239,8 +246,10 @@ internal fun HistoryContent(
         destructive = true,
         onDismiss = { showClearAllConfirm = false },
         onConfirm = {
-            showClearAllConfirm = false
-            onAction(SendriftAction.ClearAllHistory)
+            if (showClearAllConfirm) {
+                showClearAllConfirm = false
+                onAction(SendriftAction.ClearAllHistory)
+            }
         },
     )
 }
@@ -339,6 +348,7 @@ private fun LocalHistorySummaryRow(
 private fun EmptyHistoryCard(
     isFiltered: Boolean,
     onClearFilters: () -> Unit,
+    onNavigateToNearby: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = SendriftThemeExtras.palette
@@ -348,6 +358,12 @@ private fun EmptyHistoryCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            Icon(
+                imageVector = if (isFiltered) SendriftIcons.Search else SendriftIcons.History,
+                contentDescription = null,
+                tint = palette.terracotta,
+                modifier = Modifier.size(24.dp),
+            )
             Text(
                 text = if (isFiltered) "No matching transfers" else "No transfers yet",
                 style = MaterialTheme.typography.titleSmall,
@@ -364,15 +380,13 @@ private fun EmptyHistoryCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            if (isFiltered) {
-                Spacer(Modifier.heightIn(min = 4.dp))
-                PillActionButton(
-                    label = "Clear filters",
-                    background = palette.tonalSurface,
-                    foreground = MaterialTheme.colorScheme.onSurface,
-                    onClick = onClearFilters,
-                )
-            }
+            Spacer(Modifier.heightIn(min = 4.dp))
+            PillActionButton(
+                label = if (isFiltered) "Clear filters" else "Find nearby devices",
+                background = palette.tonalSurface,
+                foreground = MaterialTheme.colorScheme.onSurface,
+                onClick = if (isFiltered) onClearFilters else onNavigateToNearby,
+            )
         }
     }
 }
@@ -405,6 +419,7 @@ internal fun HistoryContentPreview() {
             horizontalPadding = 20.dp,
             bottomPadding = 24.dp,
             onAction = {},
+            onNavigateToNearby = {},
             onCopyText = {},
             onOpenLink = {},
         )

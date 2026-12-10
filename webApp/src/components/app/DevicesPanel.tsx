@@ -134,6 +134,9 @@ export function DevicesPanel({
         </div>
         {paused || peers.length === 0 ? (
           <div className="sr-card sr-empty" aria-live="polite">
+            <span className="sr-avatar sr-badge-neutral">
+              <Icon name={paused ? 'pause' : connectionStatus === 'disconnected' ? 'error' : 'radar'} />
+            </span>
             <p className="sr-heading-label">{emptyHeading}</p>
             <p className="sr-small sr-muted">{emptyDescription}</p>
             {!paused && <button type="button" className="sr-text-button" onClick={onOpenSettings}>Connect with a room code</button>}
@@ -143,7 +146,7 @@ export function DevicesPanel({
             {peers.map((peer) => (
               <div
                 key={peer.peerId}
-                className="sr-peer-target"
+                className="sr-peer-target sr-panel-enter"
                 data-dragging={dragTarget === peer.peerId}
                 onDragOver={(event) => {
                   if (!canSend || !event.dataTransfer.types.includes('Files')) return;

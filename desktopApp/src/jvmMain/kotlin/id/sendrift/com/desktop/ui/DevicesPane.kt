@@ -1,6 +1,5 @@
 package id.sendrift.com.desktop.ui
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,7 +7,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -228,18 +228,18 @@ internal fun DevicesPane(
                             }
                         }
                     } else if (viewport == DesktopViewport.COMPACT) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            state.discoveredPeers.forEach { peer ->
+                            items(state.discoveredPeers, key = { it.id }) { peer ->
                                 PeerDeviceTile(
                                     peer = peer,
                                     selected = peer.id == selectedPeer?.id,
                                     showSelectedTag = false,
                                     compact = true,
                                     onClick = { selectedPeerId = peer.id },
-                                    modifier = Modifier.width(144.dp),
+                                    modifier = Modifier.width(144.dp).animateItem(),
                                 )
                             }
                         }

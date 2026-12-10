@@ -13,6 +13,12 @@ WEB_PORT ?= 4321
 SIGNALING_URL ?= ws://$(LAN_IP):$(SIGNALING_PORT)/ws
 WEB_URL ?= http://$(LAN_IP):$(WEB_PORT)/app
 
+ifeq ($(shell uname -s),Darwin)
+DESKTOP_LAUNCH = SENDRIFT_SIGNALING_URL="$(SIGNALING_URL)" ./gradlew :desktopApp:createDistributable --no-daemon && open -W desktopApp/build/compose/binaries/main/app/Sendrift.app
+else
+DESKTOP_LAUNCH = SENDRIFT_SIGNALING_URL="$(SIGNALING_URL)" ./gradlew :desktopApp:run --no-daemon
+endif
+
 IOS_PROJECT ?= iosApp/iosApp.xcodeproj
 IOS_SCHEME ?= iosApp
 IOS_CONFIG ?= Debug
@@ -68,7 +74,7 @@ android:
 
 desktop:
 	@echo "Launching Desktop app with signaling=$(SIGNALING_URL) ..."
-	SENDRIFT_SIGNALING_URL="$(SIGNALING_URL)" ./gradlew :desktopApp:run --no-daemon
+	$(DESKTOP_LAUNCH)
 
 ios-list:
 	@echo "=== Connected Physical iOS Devices ==="
@@ -188,7 +194,7 @@ dev:
 	else \
 		echo "No USB Android device detected via adb; skipping Android install."; \
 	fi; \
-	SENDRIFT_SIGNALING_URL="$(SIGNALING_URL)" ./gradlew :desktopApp:run --no-daemon & \
+	( $(DESKTOP_LAUNCH) ) & \
 	wait
 
 check:

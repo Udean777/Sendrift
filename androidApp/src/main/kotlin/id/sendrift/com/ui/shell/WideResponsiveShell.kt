@@ -64,6 +64,7 @@ import id.sendrift.com.ui.NavCountBadge
 import id.sendrift.com.ui.SendriftCard
 import id.sendrift.com.ui.SendriftIcons
 import id.sendrift.com.ui.SendriftLogoMark
+import id.sendrift.com.ui.SendriftMessage
 import id.sendrift.com.ui.SendriftMotion
 import id.sendrift.com.ui.SendriftTab
 import id.sendrift.com.ui.SendriftThemeExtras
@@ -90,7 +91,7 @@ internal fun WideResponsiveShell(
     onToggleSidebar: (Boolean) -> Unit,
     onToggleTheme: () -> Unit,
     onAction: (SendriftAction) -> Unit,
-    onShowMessage: (String) -> Unit,
+    onShowMessage: (SendriftMessage) -> Unit,
 ) {
     val palette = SendriftThemeExtras.palette
     val isLandscapePhone = viewport == AndroidViewport.LANDSCAPE_PHONE
@@ -490,6 +491,7 @@ internal fun WideResponsiveShell(
                                     selectedStatusFilter = uiState.selectedStatusFilter,
                                     horizontalPadding = 0.dp,
                                     onAction = onAction,
+                                    onNavigateToNearby = { onSelectTab(SendriftTab.NEARBY) },
                                     onShowMessage = onShowMessage,
                                 )
                             }

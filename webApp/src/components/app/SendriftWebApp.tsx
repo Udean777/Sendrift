@@ -11,6 +11,7 @@ import { HistoryPanel } from './HistoryPanel';
 import { SendriftToastViewport } from './SendriftOverlays';
 import { SettingsModal } from './SettingsModal';
 import { TransferPanel, TransferStrip } from './TransferPanel';
+import { WorkspaceErrorBoundary } from './WorkspaceErrorBoundary';
 import { WorkspaceHeader } from './WorkspaceHeader';
 import { type AppTab, WORKSPACE_TABS, WorkspaceSidebar } from './WorkspaceSidebar';
 import { Icon } from './WorkspaceUI';
@@ -22,7 +23,15 @@ export interface SendriftWebAppProps {
   signalingUrl: string;
 }
 
-export function SendriftWebApp({ signalingUrl }: SendriftWebAppProps) {
+export function SendriftWebApp(props: SendriftWebAppProps) {
+  return (
+    <WorkspaceErrorBoundary>
+      <SendriftWorkspace {...props} />
+    </WorkspaceErrorBoundary>
+  );
+}
+
+function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
   const [tab, setTab] = useState<AppTab>('devices');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [discoveryPaused, setDiscoveryPaused] = useState(false);

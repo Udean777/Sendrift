@@ -5,6 +5,8 @@ import Shared
 struct HistoryView: View {
     let historyRecords: [TransferHistoryRecord]
     let searchQuery: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     let selectedStatusFilter: TransferRecordStatus?
     var horizontalPadding: CGFloat = 20
     var bottomPadding: CGFloat = 24
@@ -155,6 +157,7 @@ struct HistoryView: View {
             .overlay(Capsule().stroke(selected ? Color.clear : SendriftColors.outline, lineWidth: 1))
         }
         .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.96))
+        .animation(SendriftMotion.smoothEase(reduceMotion: reduceMotion, duration: SendriftMotion.colorDuration), value: selected)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 

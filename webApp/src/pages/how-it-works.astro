@@ -31,8 +31,14 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
       </p>
     </header>
 
+    <nav aria-label="Transfer stages" class="mt-6 flex flex-wrap gap-2 text-sm font-semibold text-[var(--sr-primary)]">
+      <a class="inline-flex min-h-11 items-center rounded-lg px-3 hover:underline focus-visible:outline" href="#discovery">Discovery</a>
+      <a class="inline-flex min-h-11 items-center rounded-lg px-3 hover:underline focus-visible:outline" href="#confirmation">Confirmation</a>
+      <a class="inline-flex min-h-11 items-center rounded-lg px-3 hover:underline focus-visible:outline" href="#streaming">Streaming</a>
+    </nav>
+
     <div class="mt-8 space-y-8 sm:mt-10 sm:space-y-10">
-      <section class="space-y-3">
+      <section id="discovery" tabindex="-1" class="space-y-3 rounded-lg transition-colors target:bg-[var(--sr-surface-variant)]">
         <h2 class="text-lg font-bold leading-snug text-[var(--sr-ink)] sm:text-xl">1. Discovery: Native mDNS vs. Web Signaling</h2>
         <div class="grid gap-4 sm:grid-cols-2">
           <div class="min-w-0 rounded-[20px] border border-[var(--sr-border)] bg-[var(--sr-surface)] p-4 sm:p-5">
@@ -50,7 +56,7 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
         </div>
       </section>
 
-      <section class="space-y-3">
+      <section id="confirmation" tabindex="-1" class="space-y-3 rounded-lg transition-colors target:bg-[var(--sr-surface-variant)]">
         <h2 class="text-lg font-bold leading-snug text-[var(--sr-ink)] sm:text-xl">2. Two-Way Confirmation &amp; 4-Digit Code</h2>
         <ol class="list-decimal space-y-2.5 pl-5 text-sm leading-relaxed text-[var(--sr-muted)]">
           <li>
@@ -65,7 +71,7 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
         </ol>
       </section>
 
-      <section class="space-y-3">
+      <section id="streaming" tabindex="-1" class="space-y-3 rounded-lg transition-colors target:bg-[var(--sr-surface-variant)]">
         <h2 class="text-lg font-bold leading-snug text-[var(--sr-ink)] sm:text-xl">3. Direct Encrypted Chunk Streaming</h2>
         <p class="text-sm leading-relaxed text-[var(--sr-muted)]">
           Once accepted, Sendrift streams framed 16 KB–64 KB chunks directly between devices with live Mbps throughput calculation and cancellation support from either side. On the Web, all file bytes travel over DTLS-encrypted <code class="font-mono text-xs text-[var(--sr-ink)]">RTCDataChannel</code> streams with <code class="font-mono text-xs text-[var(--sr-ink)]">bufferedAmount</code> backpressure control—never touching an intermediary file server.

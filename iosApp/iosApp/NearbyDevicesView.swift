@@ -231,20 +231,24 @@ struct NearbyDevicesView: View {
                     emptyDiscoveryCard
                 } else if isCompact {
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 12) {
+                        LazyHStack(spacing: 12) {
                             ForEach(peers, id: \.id) { peer in
                                 peerTile(peer, compact: true)
                                     .frame(width: 144)
+                                    .transition(.opacity)
                             }
                         }
                         .padding(.bottom, 2)
+                        .animation(SendriftMotion.smoothEase(reduceMotion: reduceMotion), value: peers.map(\.id))
                     }
                 } else {
                     LazyVGrid(columns: peerColumns, spacing: 12) {
                         ForEach(peers, id: \.id) { peer in
                             peerTile(peer, compact: false)
+                                .transition(.opacity)
                         }
                     }
+                    .animation(SendriftMotion.smoothEase(reduceMotion: reduceMotion), value: peers.map(\.id))
                 }
             }
 

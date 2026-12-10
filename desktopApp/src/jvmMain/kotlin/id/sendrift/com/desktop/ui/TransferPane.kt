@@ -1,5 +1,6 @@
 package id.sendrift.com.desktop.ui
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -54,16 +55,22 @@ internal fun TransferPane(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text =
-                    when {
-                        state is TransferState.Completed -> "Transfer complete"
-                        inline -> "Active transfers"
-                        else -> "Active transfer"
-                    },
-                style = if (inline) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
+            Crossfade(
+                targetState = state is TransferState.Completed,
+                animationSpec = DesktopMotion.colorSpec(),
+                label = "transferHeading",
+            ) { completed ->
+                Text(
+                    text =
+                        when {
+                            completed -> "Transfer complete"
+                            inline -> "Active transfers"
+                            else -> "Active transfer"
+                        },
+                    style = if (inline) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+            }
             if (activeSession != null || state is TransferState.WaitingForPeerApproval) {
                 StatusPill(
                     label = "LAN · P2P",

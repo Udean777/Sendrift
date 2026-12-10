@@ -54,7 +54,10 @@ You can also pass `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWO
 ## 3. Desktop (macOS, Windows, Linux)
 
 ```bash
-# Run the desktop app directly
+# Run the macOS app bundle with the Sendrift identity
+make desktop
+
+# Run directly on Windows or Linux
 ./gradlew :desktopApp:run
 
 # Package native installers on the matching host OS
@@ -63,7 +66,9 @@ You can also pass `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWO
 ./gradlew :desktopApp:packageDeb   # Linux (requires fakeroot)
 ```
 
-To connect the desktop app to a deployed Web signaling relay, pass `SENDRIFT_SIGNALING_URL` as an environment variable or `-PsendriftSignalingUrl=wss://.../ws`.
+To connect the desktop app to a deployed Web signaling relay, use `make desktop SIGNALING_URL=wss://.../ws`. For direct Gradle commands, pass `SENDRIFT_SIGNALING_URL` as an environment variable or `-PsendriftSignalingUrl=wss://.../ws`.
+
+On macOS, `make desktop` and `make dev` open the `Sendrift.app` bundle so macOS can attribute permission prompts to Sendrift. Use the bundle when checking the Local Network prompt. A direct JVM launch from Gradle or an IDE can appear under the Java process.
 
 On macOS, closing the Sendrift window keeps discovery and transfers running. Use the Dock icon or **Open Sendrift** in the menu bar to reopen it. **Quit Sendrift** or **⌘Q** stops discovery and transfers.
 

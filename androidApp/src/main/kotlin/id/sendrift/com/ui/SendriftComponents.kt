@@ -1,11 +1,6 @@
 package id.sendrift.com.ui
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -343,7 +338,6 @@ fun InlineTextContentCard(
     textStyle: TextStyle = MaterialTheme.typography.bodyMedium,
 ) {
     val palette = SendriftThemeExtras.palette
-    val copiedState = rememberTransientState(resetValue = false, duration = 1_800.milliseconds, key1 = text)
 
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -373,10 +367,7 @@ fun InlineTextContentCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 OutlinedButton(
-                    onClick = {
-                        copiedState.value = true
-                        onCopy()
-                    },
+                    onClick = onCopy,
                     shape = CircleShape,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
@@ -385,25 +376,13 @@ fun InlineTextContentCard(
                             .weight(1f)
                             .heightIn(min = 48.dp),
                 ) {
-                    AnimatedContent(
-                        targetState = copiedState.value,
-                        transitionSpec = {
-                            fadeIn(tween(120)) togetherWith fadeOut(tween(120))
-                        },
-                        label = "copyButtonContent",
-                    ) { copied ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (copied) SendriftIcons.Check else SendriftIcons.Copy,
-                                contentDescription = null,
-                                modifier = Modifier.size(15.dp),
-                            )
-                            Text(if (copied) "Copied" else "Copy")
-                        }
-                    }
+                    Icon(
+                        imageVector = SendriftIcons.Copy,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text("Copy")
                 }
 
                 if (isLink) {

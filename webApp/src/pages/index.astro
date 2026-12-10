@@ -1,4 +1,5 @@
 ---
+import LandingTransferDemo from '@/components/LandingTransferDemo.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { LANDING_FAQS, PLATFORMS } from '@/data/platforms';
 import {
@@ -96,59 +97,7 @@ const features = [
       </div>
 
       <div class="lg:col-span-5">
-        <div
-          class="rounded-[20px] border border-[var(--sr-border)] bg-[var(--sr-surface)] p-5"
-          role="img"
-          aria-label="Preview of Sendrift two-way 4-digit verification transfer prompt"
-        >
-          <div class="flex items-center justify-between border-b border-[var(--sr-border)] pb-3">
-            <div class="flex items-center gap-2">
-              <span class="h-2.5 w-2.5 rounded-full bg-[var(--sr-secondary)]" aria-hidden="true"></span>
-              <span class="text-xs font-bold tracking-wide text-[var(--sr-ink)] uppercase">Incoming Transfer</span>
-            </div>
-            <span class="tabular-nums rounded-md bg-[var(--sr-amber-container)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--sr-on-amber-container)]">
-              38s left
-            </span>
-          </div>
-
-          <div class="mt-4 space-y-4">
-            <div class="flex items-center justify-between gap-3 rounded-xl bg-[var(--sr-surface-variant)] p-3">
-              <div>
-                <p class="text-xs font-semibold text-[var(--sr-muted)]">From nearby peer</p>
-                <p class="text-sm font-bold text-[var(--sr-ink)]">Pixel 9 Pro · Android</p>
-              </div>
-              <span class="rounded-lg bg-[var(--sr-primary-container)] px-2.5 py-1 text-xs font-semibold text-[var(--sr-on-primary-container)]">
-                2 files · 42.8 MB
-              </span>
-            </div>
-
-            <div class="rounded-xl border border-dashed border-[var(--sr-border)] p-4 text-center">
-              <p class="text-xs font-semibold text-[var(--sr-muted)]">Match 4-digit verification code</p>
-              <p class="tabular-nums mt-1 font-mono text-3xl font-bold tracking-[0.25em] text-[var(--sr-primary)]">
-                4829
-              </p>
-            </div>
-
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between text-xs">
-                <span class="font-medium text-[var(--sr-muted)]">design-handoff.zip</span>
-                <span class="tabular-nums font-mono font-semibold text-[var(--sr-secondary)]">94.2 Mbps</span>
-              </div>
-              <div class="h-2 w-full overflow-hidden rounded-full bg-[var(--sr-surface-variant)]">
-                <div class="h-full w-3/4 rounded-full bg-[var(--sr-primary)]"></div>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2.5 pt-1" aria-hidden="true">
-              <span class="rounded-xl border border-[var(--sr-border)] bg-[var(--sr-surface-variant)] py-2 text-center text-xs font-semibold text-[var(--sr-ink)]">
-                Decline
-              </span>
-              <span class="rounded-full bg-[var(--sr-primary)] py-2 text-center text-xs font-semibold text-[var(--sr-on-primary)]">
-                Accept Transfer
-              </span>
-            </div>
-          </div>
-        </div>
+        <LandingTransferDemo />
       </div>
     </div>
   </section>

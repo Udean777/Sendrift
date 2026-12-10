@@ -1,13 +1,8 @@
 package id.sendrift.com.desktop
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,9 +19,9 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import id.sendrift.com.core.di.DesktopSendrift
+import id.sendrift.com.desktop.ui.DesktopLifecycleScreen
 import id.sendrift.com.desktop.ui.DesktopTheme
 import id.sendrift.com.desktop.ui.DesktopWindow
-import id.sendrift.com.desktop.ui.SectionTitle
 import id.sendrift.com.features.transfer.domain.TransferState
 import id.sendrift.com.features.transfer.presentation.SendriftAction
 import kotlinx.coroutines.launch
@@ -44,8 +39,7 @@ private val MEDIA_EXTENSIONS =
     setOf("jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp", "mp4", "mov", "mkv", "avi", "webm")
 
 fun main() {
-    val startup = runCatching { DesktopSendrift() }
-    val desktop = startup.getOrNull()
+    val desktop = runCatching { DesktopSendrift() }.getOrNull()
     val localDeviceName =
         runCatching {
             InetAddress
@@ -142,10 +136,11 @@ fun main() {
             }
             DesktopTheme(darkTheme = darkTheme) {
                 Surface(Modifier.fillMaxSize()) {
-                    if (desktop != null) {
+                    if (closing || desktop == null) {
+                        DesktopLifecycleScreen(closing = closing, onClose = ::exitApplication)
+                    } else {
                         DesktopWindow(
                             store = desktop.store,
-                            closing = closing,
                             localDeviceName = localDeviceName,
                             darkTheme = darkTheme,
                             onToggleTheme = { darkTheme = !darkTheme },
@@ -169,12 +164,6 @@ fun main() {
                                 }
                             },
                         )
-                    } else {
-                        Column(Modifier.padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            SectionTitle("Sendrift could not open")
-                            Text(startup.exceptionOrNull()?.cause?.message ?: startup.exceptionOrNull()?.message.orEmpty())
-                            Button(onClick = ::exitApplication) { Text("Close") }
-                        }
                     }
                 }
             }

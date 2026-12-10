@@ -8,10 +8,14 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -24,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -44,6 +49,9 @@ import id.sendrift.com.ui.components.ConfirmSendSheet
 import id.sendrift.com.ui.components.IncomingApprovalSheet
 import id.sendrift.com.ui.shell.CompactMobileShell
 import id.sendrift.com.ui.shell.WideResponsiveShell
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.receiveAsFlow
 
 internal enum class AndroidViewport {
     COMPACT,
@@ -72,11 +80,31 @@ fun SendriftApp(
     var sidebarOpen by rememberSaveable { mutableStateOf(true) }
     val systemDark = isSystemInDarkTheme()
     var darkTheme by rememberSaveable { mutableStateOf(systemDark) }
-    val toastController = rememberSendriftToastController()
-    val showMessage: (String) -> Unit =
-        remember(toastController) {
-            { text -> toastController.show(text, SendriftToastTone.INFO) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val messages = remember(store) { Channel<SendriftMessage>(Channel.CONFLATED) }
+    val windowInfo = LocalWindowInfo.current
+    val canShowSnackbar = windowInfo.isWindowFocused && !uiState.transferState.hasApprovalPrompt()
+    val showMessage: (SendriftMessage) -> Unit =
+        remember(messages, store, windowInfo) {
+            { message ->
+                if (windowInfo.isWindowFocused &&
+                    !store.uiState.value.transferState
+                        .hasApprovalPrompt()
+                ) {
+                    messages.trySend(message)
+                }
+            }
         }
+
+    LaunchedEffect(messages, canShowSnackbar) {
+        if (canShowSnackbar) {
+            messages.receiveAsFlow().collectLatest { message ->
+                snackbarHostState.showSnackbar(message)
+            }
+        } else {
+            messages.tryReceive()
+        }
+    }
     val deviceName = remember { Build.MODEL.ifBlank { "Android" } }
 
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
@@ -86,10 +114,10 @@ fun SendriftApp(
         store.dispatch(SendriftAction.OnBackground)
     }
 
-    LaunchedEffect(store) {
+    LaunchedEffect(store, showMessage) {
         store.events.collect { event ->
             when (event) {
-                is SendriftUiEvent.Message -> toastController.show(event.text, SendriftToastTone.INFO)
+                is SendriftUiEvent.Message -> showMessage(SendriftMessage(event.text))
             }
         }
     }
@@ -100,7 +128,7 @@ fun SendriftApp(
         sidebarOpen = sidebarOpen,
         darkTheme = darkTheme,
         deviceName = deviceName,
-        toastController = toastController,
+        snackbarHostState = snackbarHostState,
         onSelectTab = { currentTab = it },
         onToggleSidebar = { sidebarOpen = it },
         onToggleTheme = { darkTheme = !darkTheme },
@@ -116,12 +144,12 @@ internal fun SendriftAppContent(
     sidebarOpen: Boolean,
     darkTheme: Boolean,
     deviceName: String,
-    toastController: SendriftToastController,
+    snackbarHostState: SnackbarHostState,
     onSelectTab: (SendriftTab) -> Unit,
     onToggleSidebar: (Boolean) -> Unit,
     onToggleTheme: () -> Unit,
     onAction: (SendriftAction) -> Unit,
-    onShowMessage: (String) -> Unit,
+    onShowMessage: (SendriftMessage) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     SendriftTheme(darkTheme = darkTheme) {
@@ -194,11 +222,18 @@ internal fun SendriftAppContent(
                     )
                 }
 
-                SendriftToastOverlay(
-                    controller = toastController,
-                    bottomPadding = if (viewport == AndroidViewport.COMPACT) 96.dp else 20.dp,
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
+                if (!uiState.transferState.hasApprovalPrompt() && LocalWindowInfo.current.isWindowFocused) {
+                    SendriftSnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier =
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .consumeWindowInsets(PaddingValues(bottom = innerPadding.calculateBottomPadding()))
+                                .imePadding()
+                                .padding(bottom = if (viewport == AndroidViewport.COMPACT) 96.dp else 20.dp)
+                                .padding(horizontal = 20.dp),
+                    )
+                }
             }
         }
 
@@ -261,6 +296,8 @@ internal fun SendriftAppContent(
     }
 }
 
+private fun TransferState.hasApprovalPrompt(): Boolean = this is TransferState.ConfirmingSend || this is TransferState.AwaitingApproval
+
 @Composable
 private fun SystemBarsAppearanceEffect(darkTheme: Boolean) {
     val view = LocalView.current
@@ -320,7 +357,7 @@ internal fun SendriftAppContentPreview() {
         sidebarOpen = true,
         darkTheme = false,
         deviceName = "Pixel 9 Pro",
-        toastController = rememberSendriftToastController(),
+        snackbarHostState = remember { SnackbarHostState() },
         onSelectTab = {},
         onToggleSidebar = {},
         onToggleTheme = {},

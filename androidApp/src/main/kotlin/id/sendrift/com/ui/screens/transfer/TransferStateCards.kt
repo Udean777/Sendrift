@@ -184,6 +184,12 @@ internal fun IdleQueueCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            Icon(
+                imageVector = SendriftIcons.Radar,
+                contentDescription = null,
+                tint = palette.terracotta,
+                modifier = Modifier.size(24.dp),
+            )
             Text(
                 text = "No active transfer",
                 style = MaterialTheme.typography.titleSmall,
@@ -278,12 +284,12 @@ internal fun TransferErrorCard(
                 modifier = Modifier.size(22.dp),
             )
             Text(
-                text = "Transfer interrupted",
+                text = "Transfer could not finish",
                 style = MaterialTheme.typography.titleSmall,
                 color = palette.onDangerContainer,
             )
             Text(
-                text = message,
+                text = message.ifBlank { "The transfer was unable to complete." },
                 style = MaterialTheme.typography.bodyMedium,
                 color = palette.onDangerContainer,
                 textAlign = TextAlign.Center,

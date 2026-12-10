@@ -1,0 +1,85 @@
+<section data-transfer-demo data-stage="preview" aria-label="Transfer demo" class="rounded-[20px] border border-[var(--sr-border)] bg-[var(--sr-surface)] p-5">
+  <h2 class="border-b border-[var(--sr-border)] pb-3 text-sm font-bold">Transfer demo</h2>
+  <div class="mt-4 space-y-4">
+    <div class="rounded-xl bg-[var(--sr-surface-variant)] p-3">
+      <p class="text-xs font-semibold text-[var(--sr-muted)]">Nearby device</p>
+      <p class="text-sm font-bold">Pixel 9 Pro · Android</p>
+    </div>
+    <div class="rounded-xl border border-dashed border-[var(--sr-border)] p-4 text-center">
+      <p class="text-xs font-semibold text-[var(--sr-muted)]">Verification code</p>
+      <p class="mt-1 font-mono text-3xl font-bold tracking-[0.25em] text-[var(--sr-primary)]">4829</p>
+    </div>
+    <div class="space-y-2">
+      <p class="break-words text-xs font-medium text-[var(--sr-muted)]">design-handoff.zip · 42.8 MB</p>
+      <div class="h-2 overflow-hidden rounded-full bg-[var(--sr-surface-variant)]" aria-hidden="true">
+        <div class="demo-fill h-full rounded-full bg-[var(--sr-primary)]"></div>
+      </div>
+    </div>
+    <p data-status role="status" class="min-h-[3lh] text-sm text-[var(--sr-muted)]">Both devices confirm the same code before sending.</p>
+    <div class="min-h-11">
+      <button hidden type="button" data-action class="min-h-11 cursor-pointer rounded-full bg-[var(--sr-primary)] px-4 text-sm font-semibold text-[var(--sr-on-primary)] transition-opacity hover:opacity-90 aria-disabled:cursor-wait">
+        Try demo
+      </button>
+    </div>
+  </div>
+</section>
+
+<style>
+  .demo-fill {
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+
+  [data-stage="sending"] .demo-fill,
+  [data-stage="complete"] .demo-fill {
+    transform: scaleX(1);
+  }
+
+  [data-stage="sending"] .demo-fill {
+    transition: transform var(--demo-duration) ease-out;
+  }
+</style>
+
+<script>
+  const demo = document.querySelector<HTMLElement>('[data-transfer-demo]');
+  const action = demo?.querySelector<HTMLButtonElement>('[data-action]');
+  const status = demo?.querySelector<HTMLElement>('[data-status]');
+
+  if (demo && action && status) {
+    const durationMs = 360;
+    demo.style.setProperty('--demo-duration', `${durationMs}ms`);
+
+    const showConfirmation = () => {
+      demo.dataset.stage = 'confirm';
+      status.textContent = 'Device found. Confirm that both devices show code 4829.';
+      action.textContent = 'Confirm code';
+    };
+
+    const finish = () => {
+      demo.dataset.stage = 'complete';
+      status.textContent = 'Transfer complete. design-handoff.zip was received.';
+      action.textContent = 'Replay demo';
+      action.removeAttribute('aria-disabled');
+    };
+
+    action.addEventListener('click', () => {
+      switch (demo.dataset.stage) {
+        case 'preview':
+        case 'complete':
+          showConfirmation();
+          break;
+        case 'confirm':
+          if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            finish();
+            break;
+          }
+          demo.dataset.stage = 'sending';
+          status.textContent = 'Code matched. Sending design-handoff.zip.';
+          action.setAttribute('aria-disabled', 'true');
+          window.setTimeout(finish, durationMs);
+          break;
+      }
+    });
+    action.hidden = false;
+  }
+</script>

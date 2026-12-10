@@ -41,6 +41,7 @@ import id.sendrift.com.ui.AndroidViewport
 import id.sendrift.com.ui.CircleIconButton
 import id.sendrift.com.ui.SendriftIcons
 import id.sendrift.com.ui.SendriftLogoMark
+import id.sendrift.com.ui.SendriftMessage
 import id.sendrift.com.ui.SendriftMotion
 import id.sendrift.com.ui.SendriftTab
 import id.sendrift.com.ui.SendriftThemeExtras
@@ -63,7 +64,7 @@ internal fun CompactMobileShell(
     onSelectTab: (SendriftTab) -> Unit,
     onToggleTheme: () -> Unit,
     onAction: (SendriftAction) -> Unit,
-    onShowMessage: (String) -> Unit,
+    onShowMessage: (SendriftMessage) -> Unit,
 ) {
     val palette = SendriftThemeExtras.palette
 
@@ -262,6 +263,7 @@ internal fun CompactMobileShell(
                             selectedStatusFilter = uiState.selectedStatusFilter,
                             bottomPadding = 96.dp,
                             onAction = onAction,
+                            onNavigateToNearby = { onSelectTab(SendriftTab.NEARBY) },
                             onShowMessage = onShowMessage,
                         )
                     }

@@ -1,6 +1,7 @@
 package id.sendrift.com.ui.screens.nearby
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -27,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -68,6 +70,11 @@ internal fun PeerDeviceTile(
         targetValue = if (selected) palette.onTerracotta else MaterialTheme.colorScheme.onSurface,
         animationSpec = SendriftMotion.colorSpec(reducedMotion),
         label = "peerTileFg",
+    )
+    val selectionAlpha by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = SendriftMotion.colorSpec(reducedMotion),
+        label = "peerSelectionCheck",
     )
     val secondaryColor =
         if (selected) {
@@ -116,14 +123,12 @@ internal fun PeerDeviceTile(
                         tint = if (selected) palette.onTerracotta else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(22.dp),
                     )
-                    if (selected) {
-                        Icon(
-                            imageVector = SendriftIcons.CheckCircle,
-                            contentDescription = null,
-                            tint = palette.onTerracotta,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
+                    Icon(
+                        imageVector = SendriftIcons.CheckCircle,
+                        contentDescription = null,
+                        tint = palette.onTerracotta,
+                        modifier = Modifier.size(16.dp).graphicsLayer { alpha = selectionAlpha },
+                    )
                 }
                 StatusPill(
                     label = "LAN",
@@ -255,6 +260,8 @@ internal fun EmptyDiscoveryState(
     val palette = SendriftThemeExtras.palette
     val needsPermission = discoveryStatus is DiscoveryStatus.PermissionDenied
     val failed = discoveryStatus is DiscoveryStatus.Error
+    val starting = !needsPermission && !failed && !isAutoDiscoveryPaused && !isDiscovering
+    val reducedMotion = rememberReducedMotion()
     val container = if (needsPermission || failed) palette.dangerContainer else MaterialTheme.colorScheme.surface
     val border = if (needsPermission || failed) palette.danger.copy(alpha = 0.35f) else palette.border
     val titleColor = if (needsPermission || failed) palette.onDangerContainer else MaterialTheme.colorScheme.onSurface
@@ -276,24 +283,29 @@ internal fun EmptyDiscoveryState(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (needsPermission || failed) {
-                Icon(
-                    imageVector = SendriftIcons.Warning,
-                    contentDescription = null,
-                    tint = titleColor,
-                    modifier = Modifier.size(22.dp),
-                )
-            } else if (!isAutoDiscoveryPaused && isDiscovering && !rememberReducedMotion()) {
+            if (starting && !reducedMotion) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(24.dp),
                     strokeWidth = 2.dp,
-                    color = palette.sage,
+                    color = palette.terracotta,
+                )
+            } else {
+                Icon(
+                    imageVector =
+                        when {
+                            needsPermission || failed -> SendriftIcons.Warning
+                            isAutoDiscoveryPaused -> SendriftIcons.Pause
+                            else -> SendriftIcons.Radar
+                        },
+                    contentDescription = null,
+                    tint = if (needsPermission || failed) titleColor else palette.terracotta,
+                    modifier = Modifier.size(24.dp),
                 )
             }
             Text(
                 text =
                     when {
-                        needsPermission -> "Local network access is off"
+                        needsPermission -> "Local network access unavailable"
                         failed -> "Could not find devices"
                         isAutoDiscoveryPaused -> "Discovery paused"
                         isDiscovering -> "Waiting for nearby devices"
@@ -306,23 +318,24 @@ internal fun EmptyDiscoveryState(
             Text(
                 text =
                     when (discoveryStatus) {
-                        is DiscoveryStatus.PermissionDenied -> discoveryStatus.message
+                        is DiscoveryStatus.PermissionDenied -> "Check your Wi-Fi and try again. ${discoveryStatus.message}"
                         is DiscoveryStatus.Error -> discoveryStatus.message
                         else ->
-                            if (isAutoDiscoveryPaused) {
-                                "Resume discovery to see available devices on your Wi-Fi."
-                            } else {
-                                "Open Sendrift on another device connected to the same Wi-Fi."
+                            when {
+                                isAutoDiscoveryPaused -> "Resume discovery to see available devices on your Wi-Fi."
+                                starting -> "Getting ready to look for devices on your network."
+                                else -> "Open Sendrift on another device connected to the same Wi-Fi."
                             }
                     },
                 style = MaterialTheme.typography.bodyMedium,
                 color = bodyColor,
                 textAlign = TextAlign.Center,
             )
-            if (isAutoDiscoveryPaused || needsPermission || failed) {
+            val canRetry = needsPermission || (discoveryStatus as? DiscoveryStatus.Error)?.retryable == true
+            if (canRetry || isAutoDiscoveryPaused) {
                 Spacer(Modifier.height(4.dp))
                 PillActionButton(
-                    label = if (needsPermission || failed) "Try again" else "Resume discovery",
+                    label = if (canRetry) "Try again" else "Resume discovery",
                     background = palette.tonalSurface,
                     foreground = MaterialTheme.colorScheme.onSurface,
                     onClick = onStartDiscovery,
