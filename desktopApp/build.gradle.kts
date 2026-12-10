@@ -33,9 +33,20 @@ val desktopPackageVersion =
         ?: (findProperty("versionName") as String?)?.takeIf { it.isNotBlank() }
         ?: "1.0.0"
 
+val desktopSignalingUrl =
+    providers
+        .environmentVariable("SENDRIFT_SIGNALING_URL")
+        .orNull
+        ?.takeIf { it.isNotBlank() }
+        ?: (findProperty("sendriftSignalingUrl") as String?)?.takeIf { it.isNotBlank() }
+        ?: ""
+
 compose.desktop {
     application {
         mainClass = "id.sendrift.com.desktop.MainKt"
+        if (desktopSignalingUrl.isNotEmpty()) {
+            jvmArgs += "-Dsendrift.signaling.url=$desktopSignalingUrl"
+        }
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Exe, TargetFormat.Deb)
             packageName = "Sendrift"
