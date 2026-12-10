@@ -105,7 +105,10 @@ internal enum class SendriftTab(
 }
 
 @Composable
-fun SendriftApp(store: SendriftTransferStore) {
+fun SendriftApp(
+    store: SendriftTransferStore,
+    onAction: (SendriftAction) -> Unit = store::dispatch,
+) {
     val uiState by store.uiState.collectAsStateWithLifecycle()
     var currentTab by rememberSaveable { mutableStateOf(SendriftTab.NEARBY) }
     var sidebarOpen by rememberSaveable { mutableStateOf(true) }
@@ -143,7 +146,7 @@ fun SendriftApp(store: SendriftTransferStore) {
         onSelectTab = { currentTab = it },
         onToggleSidebar = { sidebarOpen = it },
         onToggleTheme = { darkTheme = !darkTheme },
-        onAction = store::dispatch,
+        onAction = onAction,
         onShowMessage = showMessage,
     )
 }
@@ -285,42 +288,68 @@ private fun CompactMobileShell(
                 .fillMaxSize()
                 .statusBarsPadding(),
     ) {
-        // Warm Tactile Studio Mobile Header
-        Row(
+        // Warm Tactile Studio Mobile Header (2-row layout to prevent crowding on narrow phones)
+        Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
-                    .padding(top = 16.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+                    .padding(top = 16.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                SendriftLogoMark(size = 32.dp)
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "$deviceName · Local Wi-Fi",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    SendriftLogoMark(size = 32.dp)
                     Text(
                         text = "Sendrift",
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                    )
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (currentTab == SendriftTab.NEARBY) {
+                        CircleIconButton(
+                            icon = SendriftIcons.Refresh,
+                            contentDescription = "Refresh nearby devices",
+                            size = 44.dp,
+                            onClick = { onAction(SendriftAction.RefreshDiscovery) },
+                        )
+                    }
+                    CircleIconButton(
+                        icon = if (darkTheme) SendriftIcons.LightMode else SendriftIcons.DarkMode,
+                        contentDescription = if (darkTheme) "Switch to light theme" else "Switch to dark theme",
+                        size = 44.dp,
+                        onClick = onToggleTheme,
                     )
                 }
             }
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                Text(
+                    text = "$deviceName · Local Wi-Fi",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+
                 when (currentTab) {
                     SendriftTab.NEARBY -> {
                         val live = !uiState.isAutoDiscoveryPaused && uiState.isDiscovering
@@ -352,12 +381,6 @@ private fun CompactMobileShell(
                                     modifier = Modifier.size(14.dp),
                                 )
                             },
-                        )
-                        CircleIconButton(
-                            icon = SendriftIcons.Refresh,
-                            contentDescription = "Refresh nearby devices",
-                            size = 40.dp,
-                            onClick = { onAction(SendriftAction.RefreshDiscovery) },
                         )
                     }
 
@@ -399,13 +422,6 @@ private fun CompactMobileShell(
                         )
                     }
                 }
-
-                CircleIconButton(
-                    icon = if (darkTheme) SendriftIcons.LightMode else SendriftIcons.DarkMode,
-                    contentDescription = if (darkTheme) "Switch to light theme" else "Switch to dark theme",
-                    size = 40.dp,
-                    onClick = onToggleTheme,
-                )
             }
         }
 
@@ -414,12 +430,8 @@ private fun CompactMobileShell(
             when (currentTab) {
                 SendriftTab.NEARBY -> {
                     NearbyDevicesScreen(
-                        peers = uiState.discoveredPeers,
-                        discoveryStatus = uiState.discoveryStatus,
-                        isDiscovering = uiState.isDiscovering,
-                        isAutoDiscoveryPaused = uiState.isAutoDiscoveryPaused,
+                        state = uiState,
                         isTransferActive = isTransferActive,
-                        transferState = uiState.transferState,
                         viewport = AndroidViewport.COMPACT,
                         sidebarOpen = false,
                         bottomPadding = 96.dp,
@@ -758,12 +770,8 @@ private fun WideResponsiveShell(
                             ) {
                                 Box(modifier = Modifier.weight(7f).fillMaxHeight()) {
                                     NearbyDevicesScreen(
-                                        peers = uiState.discoveredPeers,
-                                        discoveryStatus = uiState.discoveryStatus,
-                                        isDiscovering = uiState.isDiscovering,
-                                        isAutoDiscoveryPaused = uiState.isAutoDiscoveryPaused,
+                                        state = uiState,
                                         isTransferActive = isTransferActive,
-                                        transferState = uiState.transferState,
                                         viewport = viewport,
                                         sidebarOpen = sidebarOpen,
                                         showDockedStrip = false,
@@ -795,12 +803,8 @@ private fun WideResponsiveShell(
                                 verticalArrangement = Arrangement.spacedBy(20.dp),
                             ) {
                                 NearbyDevicesScreen(
-                                    peers = uiState.discoveredPeers,
-                                    discoveryStatus = uiState.discoveryStatus,
-                                    isDiscovering = uiState.isDiscovering,
-                                    isAutoDiscoveryPaused = uiState.isAutoDiscoveryPaused,
+                                    state = uiState,
                                     isTransferActive = isTransferActive,
-                                    transferState = uiState.transferState,
                                     viewport = viewport,
                                     sidebarOpen = sidebarOpen,
                                     showDockedStrip = false,

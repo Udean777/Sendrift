@@ -117,6 +117,7 @@ fun sendriftSharedModule(
                 clockMs = ::currentTimeMillis,
                 syncEngine = getOrNull(),
                 peerSessionTransport = getOrNull(),
+                relayDiscovery = getOrNull<WebRelayBridge>(),
             )
         }
         single {

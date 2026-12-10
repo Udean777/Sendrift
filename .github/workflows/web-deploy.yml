@@ -58,7 +58,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           ALLOWED_ORIGINS_OVERRIDE: ${{ vars.ALLOWED_ORIGINS }}
-          CUSTOM_SIGNALING_URL: ${{ vars.PUBLIC_SIGNALING_URL }}
+          CUSTOM_SIGNALING_URL: ${{ vars.PUBLIC_SIGNALING_URL || vars.SENDRIFT_SIGNALING_URL }}
         run: |
           set -euo pipefail
           DEPLOY_LOG="$RUNNER_TEMP/wrangler-worker-deploy.log"
@@ -76,7 +76,7 @@ jobs:
             HTTP_URL="$DETECTED_URL"
             WS_URL="${DETECTED_URL/https:\/\//wss://}/ws"
           else
-            echo "::error::Could not detect deployed Workers URL and vars.PUBLIC_SIGNALING_URL is not set."
+            echo "::error::Could not detect deployed Workers URL and neither signaling URL variable is set."
             exit 1
           fi
 
@@ -123,7 +123,7 @@ jobs:
 
       - name: Build & verify Web App + SEO gate
         env:
-          PUBLIC_SIGNALING_URL: ${{ vars.PUBLIC_SIGNALING_URL || needs.deploy-signaling.outputs.signaling_ws_url }}
+          PUBLIC_SIGNALING_URL: ${{ needs.deploy-signaling.outputs.signaling_ws_url }}
           PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || format('https://{0}.pages.dev', vars.CLOUDFLARE_PAGES_PROJECT || 'sendrift') }}
         run: |
           set -euo pipefail
@@ -163,7 +163,7 @@ jobs:
         env:
           PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'sendrift' }}
           PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || format('https://{0}.pages.dev', vars.CLOUDFLARE_PAGES_PROJECT || 'sendrift') }}
-          SIGNALING_WS_URL: ${{ vars.PUBLIC_SIGNALING_URL || needs.deploy-signaling.outputs.signaling_ws_url }}
+          SIGNALING_WS_URL: ${{ needs.deploy-signaling.outputs.signaling_ws_url }}
           PREVIEW_URL: ${{ steps.pages.outputs.deploy_url }}
         run: |
           {

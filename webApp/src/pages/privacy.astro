@@ -27,7 +27,7 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
         Sendrift Privacy Commitment
       </h1>
       <p class="text-base leading-relaxed text-[var(--sr-muted)]">
-        Sendrift is engineered so your files, notes, and transfer history stay strictly on your own devices.
+        Sendrift keeps transfer history on your devices and uses direct connections or a WebSocket relay to deliver transfers.
       </p>
     </header>
 
@@ -35,14 +35,14 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
       <section class="space-y-2">
         <h2 class="text-lg font-bold text-[var(--sr-ink)]">Zero server-side file storage</h2>
         <p>
-          Neither Sendrift&apos;s static website nor its WebRTC signaling service ever receives, inspects, or stores the files, notes, or links you transfer. Native apps communicate directly over your local Wi-Fi TCP connection, and Sendrift Web streams data directly browser-to-browser via DTLS-encrypted WebRTC DataChannels.
+          Native apps can transfer directly over local Wi-Fi using TCP. Browsers use encrypted WebRTC DataChannels for browser-to-browser transfers. When a transfer uses the WebSocket relay, its files, notes, or links pass through the Sendrift Cloudflare Worker over encrypted WebSocket connections. The Worker forwards those contents to the recipient without saving a copy. The receiving device must approve the transfer.
         </p>
       </section>
 
       <section class="space-y-2">
         <h2 class="text-lg font-bold text-[var(--sr-ink)]">Ephemeral WebRTC signaling</h2>
         <p>
-          When you open <a href="/app" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2">/app</a>, a lightweight WebSocket signaling connection exchanges only the peer display name you choose and temporary WebRTC session descriptors (SDP/ICE candidates) needed to establish a direct peer-to-peer connection. To group browsers on the same network automatically, the signaling edge computes a one-way SHA-256 hash of the connecting IP combined with a rotating daily UTC salt—raw IP addresses are never written to disk or exposed to other users.
+          When you open <a href="/app" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2">/app</a>, the discovery service shares your device name with other devices in the same discovery room and forwards temporary WebRTC connection data when browsers connect. Automatic discovery groups clients by a daily hash of their public IPv4 address or IPv6 /64 prefix. Sendrift stores aggregate connection counts by IP family and outcome. These counts contain no raw addresses, device names, or room codes. A shared room code lets devices on different networks discover each other.
         </p>
       </section>
 

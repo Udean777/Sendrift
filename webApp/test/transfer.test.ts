@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createMemoryHistoryStore } from '../src/lib/storage/historyDb';
 import {
+  RELAY_CHUNK_SIZE_BYTES,
+  type TransferState,
+  type WebPeerDevice,
   createFileTransferItem,
   createTextTransferItem,
   detectTextTransferKind,
@@ -10,12 +13,14 @@ import {
   generateVerificationCode,
 } from '../src/lib/transfer/models';
 import {
+  type WireControlMessage,
   decodeBinaryChunkFrame,
   decodeRelayBinaryEnvelope,
   encodeBinaryChunkFrame,
   encodeRelayBinaryEnvelope,
   parseWireControlMessage,
 } from '../src/lib/transfer/wireProtocol';
+import { PeerTransferEngine } from '../src/lib/webrtc/peerTransferEngine';
 
 describe('transfer models & formatters', () => {
   it('detects URLs vs plain text notes accurately', () => {
@@ -89,6 +94,26 @@ describe('wireProtocol binary and control framing', () => {
 
     expect(parseWireControlMessage('{bad')).toBeNull();
     expect(parseWireControlMessage(JSON.stringify({ type: 'RESPONSE', sessionId: 's', decision: 'NOPE' }))).toBeNull();
+
+    const ackMsg = parseWireControlMessage(
+      JSON.stringify({
+        type: 'PROGRESS_ACK',
+        sessionId: 'sess-1',
+        itemId: 'item-1',
+        bytesReceived: 524_288,
+      }),
+    );
+    expect(ackMsg).toEqual({
+      type: 'PROGRESS_ACK',
+      sessionId: 'sess-1',
+      itemId: 'item-1',
+      bytesReceived: 524_288,
+    });
+    expect(
+      parseWireControlMessage(
+        JSON.stringify({ type: 'PROGRESS_ACK', sessionId: 'sess-1', itemId: 'item-1', bytesReceived: -1 }),
+      ),
+    ).toBeNull();
   });
 
   it('round-trips binary relay envelopes matching signaling and shared KMP', () => {
@@ -101,6 +126,24 @@ describe('wireProtocol binary and control framing', () => {
     const decodedChunk = decodeBinaryChunkFrame(decoded!.payload);
     expect(decodedChunk.itemId).toBe('item-99');
     expect(Array.from(decodedChunk.data)).toEqual([9, 8, 7, 6]);
+  });
+
+  it('round-trips 64 KB relay chunks without data loss', () => {
+    const payload = new Uint8Array(RELAY_CHUNK_SIZE_BYTES);
+    for (let i = 0; i < payload.length; i += 1) {
+      payload[i] = i & 0xff;
+    }
+    const innerChunk = encodeBinaryChunkFrame('item-large-64k', payload);
+    const envelope = encodeRelayBinaryEnvelope('peer-android-64k', innerChunk);
+    const buffer = envelope.buffer.slice(envelope.byteOffset, envelope.byteOffset + envelope.byteLength) as ArrayBuffer;
+    const decoded = decodeRelayBinaryEnvelope(buffer);
+
+    expect(decoded?.peerId).toBe('peer-android-64k');
+    const decodedChunk = decodeBinaryChunkFrame(decoded!.payload);
+    expect(decodedChunk.itemId).toBe('item-large-64k');
+    expect(decodedChunk.data.byteLength).toBe(RELAY_CHUNK_SIZE_BYTES);
+    expect(decodedChunk.data[0]).toBe(0);
+    expect(decodedChunk.data[RELAY_CHUNK_SIZE_BYTES - 1]).toBe((RELAY_CHUNK_SIZE_BYTES - 1) & 0xff);
   });
 });
 
@@ -144,5 +187,113 @@ describe('historyDb store', () => {
 
     await store.clearAll();
     expect(await store.listRecords()).toEqual([]);
+  });
+});
+
+describe('PeerTransferEngine relay flow control', () => {
+  it('paces relay sends to the 2 MB sliding window, tracks confirmed progress, and completes only on SESSION_ACK', async () => {
+    const sentControls: WireControlMessage[] = [];
+    const sentChunks: Uint8Array[] = [];
+    const states: TransferState[] = [];
+    const peer: WebPeerDevice = {
+      peerId: 'android-peer-1',
+      name: 'Pixel 9',
+      os: 'ANDROID',
+      transport: 'relay',
+      joinedAtMs: 1_000,
+    };
+
+    const engine = new PeerTransferEngine({
+      getLocalIdentity: () => ({ name: 'Chrome Web', os: 'WEB' }),
+      sendSignal: () => undefined,
+      sendRelayControl: (_target, payload) => {
+        sentControls.push(payload as WireControlMessage);
+        return true;
+      },
+      sendRelayBinary: (_target, chunkFrame) => {
+        sentChunks.push(chunkFrame);
+        return true;
+      },
+      getRelayBufferedAmount: () => 0,
+      historyStore: createMemoryHistoryStore(),
+      onStateChange: (next) => states.push(next),
+      onToast: () => undefined,
+      onHistoryUpdated: () => undefined,
+    });
+
+    const totalSize = 3 * 1024 * 1024; // 3 MB (> 2 MB sliding window)
+    const file = new File([new Uint8Array(totalSize)], 'big-video.bin', {
+      type: 'application/octet-stream',
+    });
+    const item = createFileTransferItem('item-big', file);
+    engine.prepareSend(peer, [item]);
+
+    const sendPromise = engine.confirmSend();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    const offer = sentControls.find((m) => m.type === 'OFFER');
+    expect(offer?.type).toBe('OFFER');
+    if (offer?.type === 'OFFER') {
+      expect(offer.ackFlowControl).toBe(true);
+      engine.handleRelayControl(
+        peer.peerId,
+        {
+          type: 'RESPONSE',
+          sessionId: offer.sessionId,
+          decision: 'ACCEPTED',
+          ackFlowControl: true,
+        },
+        () => peer,
+      );
+    }
+
+    // Wait for sender to fill the 2 MB window (32 chunks of 64 KB) and pause.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(sentChunks.length).toBe(32);
+    expect(sentControls.some((m) => m.type === 'FILE_END')).toBe(false);
+    expect(engine.getState().kind).toBe('Transferring');
+
+    // Progress must remain at 0 until PROGRESS_ACK arrives from receiver.
+    const stateBeforeAck = engine.getState();
+    expect(stateBeforeAck.kind).toBe('Transferring');
+    if (stateBeforeAck.kind === 'Transferring') {
+      expect(stateBeforeAck.session.items[0].bytesTransferred).toBe(0);
+    }
+
+    // Receiver acknowledges 2 MB -> sender sends remaining 1 MB + FILE_END, but does NOT complete yet.
+    const sessionId = offer!.sessionId;
+    engine.handleRelayControl(
+      peer.peerId,
+      {
+        type: 'PROGRESS_ACK',
+        sessionId,
+        itemId: item.id,
+        bytesReceived: 2 * 1024 * 1024,
+      },
+      () => peer,
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(sentChunks.length).toBe(48); // 3 MB / 64 KB
+    expect(sentControls.some((m) => m.type === 'FILE_END')).toBe(true);
+    const stateAfterAck = engine.getState();
+    expect(stateAfterAck.kind).toBe('Transferring');
+    if (stateAfterAck.kind === 'Transferring') {
+      expect(stateAfterAck.session.items[0].bytesTransferred).toBe(2 * 1024 * 1024);
+    }
+
+    // Only once receiver sends SESSION_ACK does the Web sender transition to Completed.
+    engine.handleRelayControl(
+      peer.peerId,
+      {
+        type: 'SESSION_ACK',
+        sessionId,
+      },
+      () => peer,
+    );
+
+    await sendPromise;
+    expect(engine.getState().kind).toBe('Completed');
+    engine.destroy();
   });
 });

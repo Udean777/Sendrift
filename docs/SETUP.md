@@ -52,6 +52,8 @@ You can also pass `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWO
 
 To connect the desktop app to a deployed Web signaling relay, pass `SENDRIFT_SIGNALING_URL` as an environment variable or `-PsendriftSignalingUrl=wss://.../ws`.
 
+On macOS, closing the Sendrift window keeps discovery and transfers running. Use the Dock icon or **Open Sendrift** in the menu bar to reopen it. **Quit Sendrift** or **⌘Q** stops discovery and transfers.
+
 ## 4. iOS
 
 1. For physical device signing, create `iosApp/Configuration/Local.xcconfig` (ignored by Git) or set `TEAM_ID` locally in `iosApp/Configuration/Config.xcconfig`.
@@ -94,5 +96,5 @@ Configure these in **Settings -> Secrets and variables -> Actions**:
 - **macOS Signing Secrets (optional):** `SIGNING_CERT_P12`, `SIGNING_CERT_PASSWORD` (if unset, macOS falls back to ad-hoc signing; users can clear quarantine with `xattr -cr /Applications/Sendrift.app`)
 - **Repository Variables (optional):**
   - `PLAY_VERSION_CODE_BASE` (defaults to `0`, added to `github.run_number`)
-  - `SENDRIFT_SIGNALING_URL` (injected into Android and Desktop release builds so native apps can pair with Sendrift Web)
-  - `CLOUDFLARE_PAGES_PROJECT`, `PUBLIC_SITE_URL`, `PUBLIC_SIGNALING_URL`, `ALLOWED_ORIGINS` (see [WEB_DEPLOYMENT.md](WEB_DEPLOYMENT.md))
+  - `PUBLIC_SIGNALING_URL` or `SENDRIFT_SIGNALING_URL` (the same Worker for official web, Android, iOS, and desktop builds)
+  - `CLOUDFLARE_PAGES_PROJECT`, `PUBLIC_SITE_URL`, `ALLOWED_ORIGINS` (see [WEB_DEPLOYMENT.md](WEB_DEPLOYMENT.md))

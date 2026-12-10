@@ -228,6 +228,10 @@ sealed interface TransferIntent {
 
     data object RefreshDiscovery : TransferIntent
 
+    data class SetRelayRoom(
+        val code: String?,
+    ) : TransferIntent
+
     data class SetForeground(
         val isForeground: Boolean,
     ) : TransferIntent
@@ -274,6 +278,11 @@ sealed interface TransferIntent {
 
     data class CancelTransfer(
         val sessionId: String,
+    ) : TransferIntent
+
+    data class InterruptTransfer(
+        val sessionId: String,
+        val reason: String,
     ) : TransferIntent
 
     data object ResetToIdle : TransferIntent

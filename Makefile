@@ -13,7 +13,15 @@ WEB_PORT ?= 4321
 SIGNALING_URL ?= ws://$(LAN_IP):$(SIGNALING_PORT)/ws
 WEB_URL ?= http://$(LAN_IP):$(WEB_PORT)/app
 
-.PHONY: help ip web-signal web-app web android desktop dev check
+IOS_PROJECT ?= iosApp/iosApp.xcodeproj
+IOS_SCHEME ?= iosApp
+IOS_CONFIG ?= Debug
+IOS_DERIVED_DATA ?= $(CURDIR)/build/ios-derived
+IOS_SIM ?=
+IOS_DEVICE ?=
+IOS_TEAM_ID ?=
+
+.PHONY: help ip web-signal web-app web android desktop ios ios-sim ios-device ios-list dev check
 
 help:
 	@echo "Sendrift Multi-Platform Commands (LAN_IP=$(LAN_IP))"
@@ -24,6 +32,10 @@ help:
 	@echo "  make web          Run webSignaling + webApp together"
 	@echo "  make android      Install & launch Android Debug APK on USB device"
 	@echo "  make desktop      Run Desktop app connected to local signaling"
+	@echo "  make ios          Run iOS app (physical device if connected, else Simulator)"
+	@echo "  make ios-sim      Build, install & launch iOS app on Simulator (override: IOS_SIM=\"iPhone 16\")"
+	@echo "  make ios-device   Build, install & launch iOS app on physical iOS device (override: IOS_DEVICE=<udid> IOS_TEAM_ID=<team>)"
+	@echo "  make ios-list     List available iOS Simulators and connected physical devices"
 	@echo "  make dev          Run Web (signaling + app) + Android + Desktop together"
 	@echo "  make check        Run all automated checks (Bun + Gradle)"
 
@@ -34,7 +46,7 @@ ip:
 
 web-signal:
 	@echo "Starting webSignaling at ws://$(LAN_IP):$(SIGNALING_PORT)/ws ..."
-	cd webSignaling && bunx wrangler dev --ip 0.0.0.0 --port $(SIGNALING_PORT)
+	cd webSignaling && bunx wrangler dev --var LOCAL_LAN:true --ip 0.0.0.0 --port $(SIGNALING_PORT)
 
 web-app:
 	@echo "Starting webApp at $(WEB_URL) (signaling: $(SIGNALING_URL)) ..."
@@ -45,7 +57,7 @@ web:
 	@echo "  Signaling : $(SIGNALING_URL)"
 	@echo "  Web App   : $(WEB_URL)"
 	@trap 'kill 0' INT TERM EXIT; \
-	(cd webSignaling && bunx wrangler dev --ip 0.0.0.0 --port $(SIGNALING_PORT)) & \
+	(cd webSignaling && bunx wrangler dev --var LOCAL_LAN:true --ip 0.0.0.0 --port $(SIGNALING_PORT)) & \
 	(cd webApp && PUBLIC_SIGNALING_URL="$(SIGNALING_URL)" bunx astro dev --host 0.0.0.0 --port $(WEB_PORT)) & \
 	wait
 
@@ -58,12 +70,116 @@ desktop:
 	@echo "Launching Desktop app with signaling=$(SIGNALING_URL) ..."
 	SENDRIFT_SIGNALING_URL="$(SIGNALING_URL)" ./gradlew :desktopApp:run --no-daemon
 
+ios-list:
+	@echo "=== Connected Physical iOS Devices ==="
+	@xcrun devicectl list devices 2>/dev/null || xcrun xctrace list devices 2>/dev/null || echo "Requires full Xcode (run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer)"
+	@echo ""
+	@echo "=== Available iOS Simulators ==="
+	@xcrun simctl list devices available iPhone 2>/dev/null || echo "Requires full Xcode (run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer)"
+
+ios:
+	@set -euo pipefail; \
+	if ! xcodebuild -version >/dev/null 2>&1; then \
+		echo "Error: xcodebuild requires full Xcode. Run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer"; \
+		exit 1; \
+	fi; \
+	DETECTED_DEVICE="$$(xcrun devicectl list devices --columns identifier,state,platform 2>/dev/null | awk 'tolower($$0) ~ /ios/ && (tolower($$0) ~ /connected/ || tolower($$0) ~ /available/) { print $$1; exit }')"; \
+	if [ -n "$(IOS_DEVICE)" ] || [ -n "$$DETECTED_DEVICE" ]; then \
+		$(MAKE) ios-device IOS_DEVICE="$(or $(IOS_DEVICE),$$DETECTED_DEVICE)"; \
+	else \
+		$(MAKE) ios-sim; \
+	fi
+
+ios-sim:
+	@set -euo pipefail; \
+	if ! xcodebuild -version >/dev/null 2>&1; then \
+		echo "Error: xcodebuild requires full Xcode. Run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer"; \
+		exit 1; \
+	fi; \
+	SIM_UDID="$(IOS_SIM)"; \
+	if [ -n "$$SIM_UDID" ] && ! [[ "$$SIM_UDID" =~ ^[0-9A-Fa-f-]{36}$$ ]]; then \
+		SIM_UDID="$$(xcrun simctl list devices available | awk -v name="$$SIM_UDID" 'index($$0, name " (") { if (match($$0, /[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}/)) { print substr($$0, RSTART, RLENGTH); exit } }')"; \
+	fi; \
+	if [ -z "$$SIM_UDID" ]; then \
+		SIM_UDID="$$(xcrun simctl list devices booted | awk '/iPhone/ { if (match($$0, /[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}/)) { print substr($$0, RSTART, RLENGTH); exit } }')"; \
+	fi; \
+	if [ -z "$$SIM_UDID" ]; then \
+		SIM_UDID="$$(xcrun simctl list devices available | awk '/iPhone/ { if (match($$0, /[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}/)) { print substr($$0, RSTART, RLENGTH); exit } }')"; \
+	fi; \
+	if [ -z "$$SIM_UDID" ]; then \
+		echo "Error: No available iPhone simulator found. Run 'make ios-list' or install a Simulator runtime in Xcode."; \
+		exit 1; \
+	fi; \
+	echo "Using iOS Simulator: $$SIM_UDID"; \
+	xcrun simctl boot "$$SIM_UDID" >/dev/null 2>&1 || true; \
+	SIM_APP="$$(xcode-select -p)/Applications/Simulator.app"; \
+	if [ -d "$$SIM_APP" ]; then \
+		open "$$SIM_APP" --args -CurrentDeviceUDID "$$SIM_UDID" >/dev/null 2>&1 || true; \
+	else \
+		open -a Simulator >/dev/null 2>&1 || true; \
+	fi; \
+	xcodebuild \
+		-project "$(IOS_PROJECT)" \
+		-scheme "$(IOS_SCHEME)" \
+		-configuration "$(IOS_CONFIG)" \
+		-destination "id=$$SIM_UDID" \
+		-derivedDataPath "$(IOS_DERIVED_DATA)" \
+		CODE_SIGNING_ALLOWED=NO \
+		build; \
+	SETTINGS="$$(xcodebuild -project "$(IOS_PROJECT)" -scheme "$(IOS_SCHEME)" -configuration "$(IOS_CONFIG)" -destination "id=$$SIM_UDID" -derivedDataPath "$(IOS_DERIVED_DATA)" -showBuildSettings)"; \
+	BUNDLE_ID="$$(printf '%s\n' "$$SETTINGS" | awk -F ' = ' '/^[[:space:]]*PRODUCT_BUNDLE_IDENTIFIER = / { print $$2; exit }')"; \
+	BUILD_DIR="$$(printf '%s\n' "$$SETTINGS" | awk -F ' = ' '/^[[:space:]]*TARGET_BUILD_DIR = / { print $$2; exit }')"; \
+	WRAPPER="$$(printf '%s\n' "$$SETTINGS" | awk -F ' = ' '/^[[:space:]]*WRAPPER_NAME = / { print $$2; exit }')"; \
+	APP_PATH="$$BUILD_DIR/$$WRAPPER"; \
+	echo "Installing $$APP_PATH ($$BUNDLE_ID) ..."; \
+	xcrun simctl install "$$SIM_UDID" "$$APP_PATH"; \
+	echo "Launching $$BUNDLE_ID on Simulator ..."; \
+	xcrun simctl launch "$$SIM_UDID" "$$BUNDLE_ID"
+
+ios-device:
+	@set -euo pipefail; \
+	if ! xcodebuild -version >/dev/null 2>&1; then \
+		echo "Error: xcodebuild requires full Xcode. Run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer"; \
+		exit 1; \
+	fi; \
+	DEVICE_ID="$(IOS_DEVICE)"; \
+	if [ -z "$$DEVICE_ID" ]; then \
+		DEVICE_ID="$$(xcrun devicectl list devices --columns identifier,state,platform 2>/dev/null | awk 'tolower($$0) ~ /ios/ && (tolower($$0) ~ /connected/ || tolower($$0) ~ /available/) { print $$1; exit }')"; \
+	fi; \
+	if [ -z "$$DEVICE_ID" ]; then \
+		echo "Error: No connected physical iOS device found. Connect your iPhone/iPad, unlock it, and run 'make ios-list'."; \
+		exit 1; \
+	fi; \
+	echo "Using physical iOS device: $$DEVICE_ID"; \
+	TEAM_ARGS=(); \
+	if [ -n "$(IOS_TEAM_ID)" ]; then \
+		TEAM_ARGS=(DEVELOPMENT_TEAM="$(IOS_TEAM_ID)"); \
+	fi; \
+	xcodebuild \
+		-project "$(IOS_PROJECT)" \
+		-scheme "$(IOS_SCHEME)" \
+		-configuration "$(IOS_CONFIG)" \
+		-destination "id=$$DEVICE_ID" \
+		-derivedDataPath "$(IOS_DERIVED_DATA)" \
+		-allowProvisioningUpdates \
+		$${TEAM_ARGS[@]+"$${TEAM_ARGS[@]}"} \
+		build; \
+	SETTINGS="$$(xcodebuild -project "$(IOS_PROJECT)" -scheme "$(IOS_SCHEME)" -configuration "$(IOS_CONFIG)" -destination "id=$$DEVICE_ID" -derivedDataPath "$(IOS_DERIVED_DATA)" $${TEAM_ARGS[@]+"$${TEAM_ARGS[@]}"} -showBuildSettings)"; \
+	BUNDLE_ID="$$(printf '%s\n' "$$SETTINGS" | awk -F ' = ' '/^[[:space:]]*PRODUCT_BUNDLE_IDENTIFIER = / { print $$2; exit }')"; \
+	BUILD_DIR="$$(printf '%s\n' "$$SETTINGS" | awk -F ' = ' '/^[[:space:]]*TARGET_BUILD_DIR = / { print $$2; exit }')"; \
+	WRAPPER="$$(printf '%s\n' "$$SETTINGS" | awk -F ' = ' '/^[[:space:]]*WRAPPER_NAME = / { print $$2; exit }')"; \
+	APP_PATH="$$BUILD_DIR/$$WRAPPER"; \
+	echo "Installing $$APP_PATH ($$BUNDLE_ID) on device ..."; \
+	xcrun devicectl device install app --device "$$DEVICE_ID" "$$APP_PATH"; \
+	echo "Launching $$BUNDLE_ID on device ..."; \
+	xcrun devicectl device process launch --device "$$DEVICE_ID" "$$BUNDLE_ID"
+
 dev:
 	@echo "Starting full Sendrift local stack on LAN_IP=$(LAN_IP)..."
 	@echo "  Signaling : $(SIGNALING_URL)"
 	@echo "  Web App   : $(WEB_URL)"
 	@trap 'kill 0' INT TERM EXIT; \
-	(cd webSignaling && bunx wrangler dev --ip 0.0.0.0 --port $(SIGNALING_PORT)) & \
+	(cd webSignaling && bunx wrangler dev --var LOCAL_LAN:true --ip 0.0.0.0 --port $(SIGNALING_PORT)) & \
 	(cd webApp && PUBLIC_SIGNALING_URL="$(SIGNALING_URL)" bunx astro dev --host 0.0.0.0 --port $(WEB_PORT)) & \
 	sleep 2; \
 	if adb get-state >/dev/null 2>&1; then \

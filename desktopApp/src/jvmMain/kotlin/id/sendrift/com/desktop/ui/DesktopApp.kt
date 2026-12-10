@@ -105,7 +105,6 @@ internal fun DesktopWindow(
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(store) {
-        store.dispatch(SendriftAction.OnForeground)
         store.events.collect { event ->
             when (event) {
                 is SendriftUiEvent.Message -> {
@@ -456,38 +455,64 @@ private fun CompactWorkspaceShell(
         Column(
             modifier = Modifier.widthIn(max = 480.dp).fillMaxSize(),
         ) {
-            // Mobile Warm Tactile Studio Header
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            // Mobile Warm Tactile Studio Header (2-row layout to prevent crowding on narrow windows)
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    SendriftLogoMark(size = 32.dp)
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "$localDeviceName · Local Wi-Fi",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        SendriftLogoMark(size = 32.dp)
                         Text(
                             text = "Sendrift",
                             style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                        )
+                    }
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (page == DesktopPage.NEARBY) {
+                            CircleIconButton(
+                                icon = DesktopIcons.Refresh,
+                                contentDescription = "Refresh nearby devices",
+                                size = 40.dp,
+                                onClick = { dispatch(SendriftAction.RefreshDiscovery) },
+                            )
+                        }
+                        CircleIconButton(
+                            icon = if (darkTheme) DesktopIcons.LightMode else DesktopIcons.DarkMode,
+                            contentDescription = if (darkTheme) "Switch to light theme" else "Switch to dark theme",
+                            size = 40.dp,
+                            onClick = onToggleTheme,
                         )
                     }
                 }
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    Text(
+                        text = "$localDeviceName · Local Wi-Fi",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+
                     when (page) {
                         DesktopPage.NEARBY -> {
                             val live = !state.isAutoDiscoveryPaused && state.isDiscovering
@@ -519,11 +544,6 @@ private fun CompactWorkspaceShell(
                                         modifier = Modifier.size(14.dp),
                                     )
                                 },
-                            )
-                            CircleIconButton(
-                                icon = DesktopIcons.Refresh,
-                                contentDescription = "Refresh nearby devices",
-                                onClick = { dispatch(SendriftAction.RefreshDiscovery) },
                             )
                         }
 
@@ -560,12 +580,6 @@ private fun CompactWorkspaceShell(
                             )
                         }
                     }
-
-                    CircleIconButton(
-                        icon = if (darkTheme) DesktopIcons.LightMode else DesktopIcons.DarkMode,
-                        contentDescription = if (darkTheme) "Switch to light theme" else "Switch to dark theme",
-                        onClick = onToggleTheme,
-                    )
                 }
             }
 

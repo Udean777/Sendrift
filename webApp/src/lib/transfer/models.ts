@@ -1,5 +1,6 @@
 export const DEFAULT_APPROVAL_TIMEOUT_MS = 45_000;
 export const CHUNK_SIZE_BYTES = 16_384;
+export const RELAY_CHUNK_SIZE_BYTES = 65_536;
 export const MAX_INLINE_TEXT_BYTES = 256 * 1024;
 
 export type TransferItemKind = 'FILE' | 'MEDIA' | 'TEXT' | 'LINK';

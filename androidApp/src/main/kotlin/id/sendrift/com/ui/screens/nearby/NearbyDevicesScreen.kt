@@ -16,9 +16,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +42,7 @@ import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.domain.TransferState
 import id.sendrift.com.features.transfer.domain.createTextTransferItem
 import id.sendrift.com.features.transfer.presentation.SendriftAction
+import id.sendrift.com.features.transfer.presentation.SendriftUiState
 import id.sendrift.com.ui.AndroidViewport
 import id.sendrift.com.ui.SendriftCard
 import id.sendrift.com.ui.SendriftIcons
@@ -50,12 +54,8 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun NearbyDevicesScreen(
-    peers: List<PeerDevice>,
-    discoveryStatus: DiscoveryStatus,
-    isDiscovering: Boolean,
-    isAutoDiscoveryPaused: Boolean,
+    state: SendriftUiState,
     isTransferActive: Boolean,
-    transferState: TransferState,
     viewport: AndroidViewport,
     sidebarOpen: Boolean,
     onOpenTransfers: () -> Unit,
@@ -74,6 +74,7 @@ internal fun NearbyDevicesScreen(
     var textComposerPeer by remember { mutableStateOf<PeerDevice?>(null) }
     var textComposerMode by remember { mutableStateOf(ComposerMode.NOTE) }
 
+    val peers = state.discoveredPeers
     val selectedPeer = peers.firstOrNull { it.id == selectedPeerId } ?: peers.firstOrNull()
 
     val filePickerLauncher =
@@ -115,11 +116,12 @@ internal fun NearbyDevicesScreen(
     NearbyDevicesContent(
         peers = peers,
         selectedPeer = selectedPeer,
-        discoveryStatus = discoveryStatus,
-        isDiscovering = isDiscovering,
-        isAutoDiscoveryPaused = isAutoDiscoveryPaused,
+        discoveryStatus = state.discoveryStatus,
+        isDiscovering = state.isDiscovering,
+        isAutoDiscoveryPaused = state.isAutoDiscoveryPaused,
         isTransferActive = isTransferActive,
-        transferState = transferState,
+        transferState = state.transferState,
+        roomControls = { RelayRoomControls(state, onAction) },
         viewport = viewport,
         sidebarOpen = sidebarOpen,
         showDockedStrip = showDockedStrip,
@@ -166,6 +168,63 @@ internal fun NearbyDevicesScreen(
 }
 
 @Composable
+private fun RelayRoomControls(
+    state: SendriftUiState,
+    onAction: (SendriftAction) -> Unit,
+) {
+    val status = state.relayStatusText ?: return
+    var showRoomDialog by rememberSaveable { mutableStateOf(false) }
+    var roomInput by rememberSaveable { mutableStateOf("") }
+
+    Column {
+        Text(
+            text = status,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        state.relayRoomCode?.let { Text("Room $it", style = MaterialTheme.typography.labelMedium) }
+        if (state.isRelayRoomChangePending) {
+            Text("Room will change after the current transfer.", style = MaterialTheme.typography.labelMedium)
+        }
+        TextButton(onClick = {
+            roomInput = state.relayRoomCode.orEmpty()
+            showRoomDialog = true
+        }) {
+            Text("Join with a room code")
+        }
+        if (state.relayRoomCode != null || state.isRelayRoomChangePending) {
+            TextButton(onClick = { onAction(SendriftAction.SetRelayRoom(null)) }) {
+                Text("Return to automatic discovery")
+            }
+        }
+    }
+
+    if (showRoomDialog) {
+        AlertDialog(
+            onDismissRequest = { showRoomDialog = false },
+            title = { Text("Join with a room code") },
+            text = {
+                OutlinedTextField(
+                    value = roomInput,
+                    onValueChange = { roomInput = it },
+                    label = { Text("6-character room code") },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showRoomDialog = false
+                    onAction(SendriftAction.SetRelayRoom(roomInput))
+                }) { Text("Join room") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRoomDialog = false }) { Text("Cancel") }
+            },
+        )
+    }
+}
+
+@Composable
 internal fun NearbyDevicesContent(
     peers: List<PeerDevice>,
     selectedPeer: PeerDevice?,
@@ -186,6 +245,7 @@ internal fun NearbyDevicesContent(
     onPickMedia: (PeerDevice) -> Unit,
     onOpenComposer: (PeerDevice, ComposerMode) -> Unit,
     onOpenTransfers: () -> Unit,
+    roomControls: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = SendriftThemeExtras.palette
@@ -240,6 +300,8 @@ internal fun NearbyDevicesContent(
                     )
                 }
             }
+
+            roomControls()
 
             if (isAutoDiscoveryPaused ||
                 peers.isEmpty() ||

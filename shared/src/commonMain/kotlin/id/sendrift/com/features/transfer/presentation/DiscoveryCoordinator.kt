@@ -33,6 +33,7 @@ internal class DiscoveryCoordinator(
     val cachedPeers: StateFlow<List<PeerDevice>> = _cachedPeers.asStateFlow()
 
     private var discoveryJob: Job? = null
+    private var stopJob: Job? = null
 
     val isScanningActive: Boolean
         get() = discoveryJob?.isActive == true
@@ -57,6 +58,7 @@ internal class DiscoveryCoordinator(
 
         discoveryJob =
             scope.launch {
+                stopJob?.join()
                 discoveryDriver
                     .discoverPeers()
                     .catch { e ->
@@ -84,14 +86,25 @@ internal class DiscoveryCoordinator(
             }
     }
 
+    suspend fun awaitStop() {
+        stopJob?.join()
+    }
+
     fun stop(markManuallyPaused: Boolean) {
         if (markManuallyPaused) {
             _isManuallyPaused.value = true
         }
-        discoveryJob?.cancel()
+        val scanning = discoveryJob
+        scanning?.cancel()
         discoveryJob = null
         _discoveryStatus.value = DiscoveryStatus.Idle
-        scope.launch { discoveryDriver.stop() }
+        val previousStop = stopJob
+        stopJob =
+            scope.launch {
+                previousStop?.join()
+                scanning?.join()
+                discoveryDriver.stop()
+            }
         onDiscoveryStopped()
     }
 }

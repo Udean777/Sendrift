@@ -28,12 +28,10 @@ internal class CompositeDiscoveryDriver(
 
             launch {
                 primary.discoverPeers().collect { peers ->
-                    val merged =
-                        mutex.withLock {
-                            primaryPeers = peers
-                            mergeDiscoveredPeers(primaryPeers, secondaryPeers)
-                        }
-                    send(merged)
+                    mutex.withLock {
+                        primaryPeers = peers
+                        send(mergeDiscoveredPeers(primaryPeers, secondaryPeers))
+                    }
                 }
             }
 
@@ -43,12 +41,10 @@ internal class CompositeDiscoveryDriver(
                     .catch {
                         // Keep native LAN discovery running if Web signaling is offline
                     }.collect { peers ->
-                        val merged =
-                            mutex.withLock {
-                                secondaryPeers = peers
-                                mergeDiscoveredPeers(primaryPeers, secondaryPeers)
-                            }
-                        send(merged)
+                        mutex.withLock {
+                            secondaryPeers = peers
+                            send(mergeDiscoveredPeers(primaryPeers, secondaryPeers))
+                        }
                     }
             }
         }

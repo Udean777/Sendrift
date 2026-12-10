@@ -17,12 +17,8 @@ private struct IosComposerTarget: Identifiable {
 }
 
 struct NearbyDevicesView: View {
-    let peers: [PeerDevice]
-    let discoveryStatus: DiscoveryStatus
-    let isDiscovering: Bool
-    let isAutoDiscoveryPaused: Bool
+    let state: SendriftUiState
     let isTransferActive: Bool
-    let transferState: TransferState
     let viewport: SendriftViewport
     let sidebarOpen: Bool
     var showDockedStrip: Bool = true
@@ -40,6 +36,13 @@ struct NearbyDevicesView: View {
     @State private var selectedPhotoItems: [PhotosPickerItem] = []
     @State private var isPreparingMedia = false
     @State private var localNoticeMessage: String?
+    @State private var showRoomDialog = false
+    @State private var roomInput = ""
+
+    private var peers: [PeerDevice] { state.discoveredPeers }
+    private var discoveryStatus: DiscoveryStatus { state.discoveryStatus }
+    private var isAutoDiscoveryPaused: Bool { state.isAutoDiscoveryPaused }
+    private var transferState: TransferState { state.transferState }
 
     private var selectedPeer: PeerDevice? {
         peers.first { $0.id == selectedPeerId } ?? peers.first
@@ -115,6 +118,15 @@ struct NearbyDevicesView: View {
                 onAction(SendriftActionPrepareSendFiles(peer: targetPeer, items: items))
             }
         }
+        .alert("Join with a room code", isPresented: $showRoomDialog) {
+            TextField("6-character room code", text: $roomInput)
+                .textInputAutocapitalization(.characters)
+                .autocorrectionDisabled()
+            Button("Join room") {
+                onAction(SendriftActionSetRelayRoom(code: roomInput))
+            }
+            Button("Cancel", role: .cancel) {}
+        }
         .alert(
             "Sendrift",
             isPresented: Binding(
@@ -148,6 +160,27 @@ struct NearbyDevicesView: View {
                             .font(.caption.weight(.medium))
                             .foregroundStyle(SendriftColors.onTerracottaContainer)
                             .lineLimit(1)
+                    }
+                }
+
+                if let status = state.relayStatusText {
+                    Text(status)
+                        .font(.caption)
+                        .foregroundStyle(SendriftColors.inkSecondary)
+                    if let room = state.relayRoomCode {
+                        Text("Room \(room)").font(.caption)
+                    }
+                    if state.isRelayRoomChangePending {
+                        Text("Room will change after the current transfer.").font(.caption)
+                    }
+                    Button("Join with a room code") {
+                        roomInput = state.relayRoomCode ?? ""
+                        showRoomDialog = true
+                    }
+                    if state.relayRoomCode != nil || state.isRelayRoomChangePending {
+                        Button("Return to automatic discovery") {
+                            onAction(SendriftActionSetRelayRoom(code: nil))
+                        }
                     }
                 }
 

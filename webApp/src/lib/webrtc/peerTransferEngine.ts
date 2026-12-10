@@ -2,6 +2,7 @@ import type { HistoryStore } from '../storage/historyDb';
 import {
   CHUNK_SIZE_BYTES,
   DEFAULT_APPROVAL_TIMEOUT_MS,
+  RELAY_CHUNK_SIZE_BYTES,
   type TransferHistoryRecord,
   type TransferItem,
   type TransferRecordStatus,
@@ -30,11 +31,19 @@ const RTC_CONFIG: RTCConfiguration = {
 
 const BUFFERED_LOW_THRESHOLD = 256 * 1024;
 const BUFFERED_HIGH_WATER = 512 * 1024;
+const RELAY_BUFFERED_HIGH_WATER = 2 * 1024 * 1024;
+const RELAY_BUFFER_POLL_MS = 5;
+const FILE_READ_SLAB_BYTES = 1024 * 1024;
+const PROGRESS_EMIT_INTERVAL_MS = 100;
+const FLOW_WINDOW_BYTES = 2 * 1024 * 1024;
+const FLOW_ACK_INTERVAL_BYTES = 512 * 1024;
+const STALL_ACK_TIMEOUT_MS = 30_000;
 
 interface IncomingBufferAccumulator {
   item: TransferItem;
   chunks: Uint8Array[];
   receivedBytes: number;
+  lastAckedBytes: number;
 }
 
 export interface PeerTransferEngineOptions {
@@ -57,14 +66,22 @@ export class PeerTransferEngine {
   private activeSessionId: string | null = null;
   private activeTransportMode: 'webrtc' | 'relay' = 'webrtc';
   private pendingIceCandidates: RTCIceCandidateInit[] = [];
-  private approvalTimer: number | null = null;
+  private approvalTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
   private transferStartMs = 0;
+  private lastProgressEmitMs = 0;
   private bytesSentOrReceived = 0;
   private isCancelled = false;
   private incomingBuffers = new Map<string, IncomingBufferAccumulator>();
+  private peerSupportsFlowControl = false;
+  private confirmedBytesByItem = new Map<string, number>();
+  private totalConfirmedBytes = 0;
+  private lastFlowAckAtMs = 0;
+  private sessionAckReceived = false;
+  private outgoingSession: TransferSession | null = null;
+  private waitingForFlowAckResolve: (() => void) | null = null;
   private waitingForAckResolve: (() => void) | null = null;
   private waitingForResponseResolve:
-    | ((decision: 'ACCEPTED' | 'DECLINED' | 'BUSY', reason?: string) => void)
+    | ((decision: 'ACCEPTED' | 'DECLINED' | 'BUSY', reason?: string, ackFlowControl?: boolean) => void)
     | null = null;
 
   constructor(private readonly options: PeerTransferEngineOptions) {}
@@ -142,6 +159,7 @@ export class PeerTransferEngine {
         senderName: local.name,
         senderOs: local.os,
         items: session.items.map(toWireItemMeta),
+        ackFlowControl: true,
       };
       this.sendSessionControl(session.peer.peerId, offerMsg);
 
@@ -162,6 +180,8 @@ export class PeerTransferEngine {
         return;
       }
 
+      this.peerSupportsFlowControl =
+        this.activeTransportMode === 'relay' && decision.ackFlowControl === true;
       await this.streamOutgoingSession(dc, session);
     } catch (error) {
       this.clearApprovalTimer();
@@ -188,6 +208,7 @@ export class PeerTransferEngine {
     }
 
     this.transferStartMs = Date.now();
+    this.lastProgressEmitMs = 0;
     this.bytesSentOrReceived = 0;
     this.incomingBuffers.clear();
 
@@ -196,6 +217,7 @@ export class PeerTransferEngine {
         item,
         chunks: [],
         receivedBytes: 0,
+        lastAckedBytes: 0,
       });
     }
 
@@ -209,6 +231,7 @@ export class PeerTransferEngine {
       type: 'RESPONSE',
       sessionId: session.sessionId,
       decision: 'ACCEPTED',
+      ackFlowControl: true,
     });
   }
 
@@ -251,6 +274,7 @@ export class PeerTransferEngine {
       this.waitingForResponseResolve('DECLINED', reason);
       this.waitingForResponseResolve = null;
     }
+    this.notifyFlowAckWaiter();
     if (this.waitingForAckResolve) {
       this.waitingForAckResolve();
       this.waitingForAckResolve = null;
@@ -520,7 +544,53 @@ export class PeerTransferEngine {
         if (this.waitingForResponseResolve) {
           const resolve = this.waitingForResponseResolve;
           this.waitingForResponseResolve = null;
-          resolve(msg.decision, msg.reason);
+          resolve(msg.decision, msg.reason, msg.ackFlowControl);
+        }
+        break;
+      }
+
+      case 'PROGRESS_ACK': {
+        if (this.activeSessionId !== msg.sessionId) return;
+        const prev = this.confirmedBytesByItem.get(msg.itemId) ?? 0;
+        const clamped = Math.max(prev, msg.bytesReceived);
+        const delta = clamped - prev;
+        if (delta > 0) {
+          this.confirmedBytesByItem.set(msg.itemId, clamped);
+          this.totalConfirmedBytes += delta;
+        }
+        this.lastFlowAckAtMs = Date.now();
+        this.notifyFlowAckWaiter();
+
+        if (
+          this.peerSupportsFlowControl &&
+          this.outgoingSession &&
+          this.state.kind === 'Transferring'
+        ) {
+          const targetItem = this.outgoingSession.items.find((it) => it.id === msg.itemId);
+          const isItemComplete = targetItem ? clamped >= targetItem.sizeBytes : false;
+          const now = this.lastFlowAckAtMs;
+          if (
+            isItemComplete ||
+            this.lastProgressEmitMs === 0 ||
+            now - this.lastProgressEmitMs >= PROGRESS_EMIT_INTERVAL_MS
+          ) {
+            this.lastProgressEmitMs = now;
+            const elapsedSec = Math.max(0.1, (now - this.transferStartMs) / 1000);
+            const throughput = Math.round(this.totalConfirmedBytes / elapsedSec);
+            this.outgoingSession = {
+              ...this.outgoingSession,
+              items: this.outgoingSession.items.map((it) =>
+                it.id === msg.itemId
+                  ? { ...it, bytesTransferred: Math.min(clamped, it.sizeBytes) }
+                  : it,
+              ),
+            };
+            this.setState({
+              kind: 'Transferring',
+              session: this.outgoingSession,
+              throughputBytesPerSecond: throughput,
+            });
+          }
         }
         break;
       }
@@ -605,10 +675,15 @@ export class PeerTransferEngine {
       }
 
       case 'SESSION_ACK': {
-        if (this.activeSessionId === msg.sessionId && this.waitingForAckResolve) {
-          const resolve = this.waitingForAckResolve;
-          this.waitingForAckResolve = null;
-          resolve();
+        if (this.activeSessionId === msg.sessionId) {
+          this.sessionAckReceived = true;
+          this.lastFlowAckAtMs = Date.now();
+          this.notifyFlowAckWaiter();
+          if (this.waitingForAckResolve) {
+            const resolve = this.waitingForAckResolve;
+            this.waitingForAckResolve = null;
+            resolve();
+          }
         }
         break;
       }
@@ -630,6 +705,7 @@ export class PeerTransferEngine {
           this.waitingForResponseResolve('DECLINED', msg.reason ?? 'Cancelled by peer');
           this.waitingForResponseResolve = null;
         }
+        this.notifyFlowAckWaiter();
         if (this.waitingForAckResolve) {
           this.waitingForAckResolve();
           this.waitingForAckResolve = null;
@@ -661,7 +737,27 @@ export class PeerTransferEngine {
     acc.receivedBytes += decoded.data.byteLength;
     this.bytesSentOrReceived += decoded.data.byteLength;
 
-    const elapsedSec = Math.max(0.1, (Date.now() - this.transferStartMs) / 1000);
+    const isItemComplete = acc.receivedBytes >= acc.item.sizeBytes;
+    if (
+      this.activeTransportMode === 'relay' &&
+      (isItemComplete || acc.receivedBytes - acc.lastAckedBytes >= FLOW_ACK_INTERVAL_BYTES)
+    ) {
+      acc.lastAckedBytes = acc.receivedBytes;
+      this.sendSessionControl(this.state.session.peer.peerId, {
+        type: 'PROGRESS_ACK',
+        sessionId: this.state.session.sessionId,
+        itemId: decoded.itemId,
+        bytesReceived: acc.receivedBytes,
+      });
+    }
+
+    const now = Date.now();
+    if (!isItemComplete && now - this.lastProgressEmitMs < PROGRESS_EMIT_INTERVAL_MS) {
+      return;
+    }
+    this.lastProgressEmitMs = now;
+
+    const elapsedSec = Math.max(0.1, (now - this.transferStartMs) / 1000);
     const throughputBytesPerSecond = Math.round(this.bytesSentOrReceived / elapsedSec);
 
     const updatedItems = this.state.session.items.map((item) =>
@@ -679,12 +775,19 @@ export class PeerTransferEngine {
     session: TransferSession,
   ): Promise<void> {
     this.transferStartMs = Date.now();
+    this.lastProgressEmitMs = 0;
     this.bytesSentOrReceived = 0;
-    let currentSession = session;
+    this.confirmedBytesByItem.clear();
+    this.totalConfirmedBytes = 0;
+    this.lastFlowAckAtMs = Date.now();
+    this.sessionAckReceived = false;
+    this.outgoingSession = session;
+    const chunkSize =
+      this.activeTransportMode === 'relay' ? RELAY_CHUNK_SIZE_BYTES : CHUNK_SIZE_BYTES;
 
     this.setState({
       kind: 'Transferring',
-      session: currentSession,
+      session: this.outgoingSession,
       throughputBytesPerSecond: 0,
     });
 
@@ -704,56 +807,82 @@ export class PeerTransferEngine {
       if (item.file) {
         let offset = 0;
         while (offset < item.file.size) {
-          this.ensureTransportWritable(dc);
+          const slabEnd = Math.min(offset + FILE_READ_SLAB_BYTES, item.file.size);
+          const slab = new Uint8Array(await item.file.slice(offset, slabEnd).arrayBuffer());
+          let slabOffset = 0;
 
-          if (this.activeTransportMode === 'relay') {
-            while (this.options.getRelayBufferedAmount() > BUFFERED_HIGH_WATER) {
-              await new Promise((resolve) => window.setTimeout(resolve, 15));
+          while (slabOffset < slab.byteLength) {
+            this.ensureTransportWritable(dc);
+
+            if (this.peerSupportsFlowControl) {
+              while (this.bytesSentOrReceived - this.totalConfirmedBytes >= FLOW_WINDOW_BYTES) {
+                await this.waitForFlowAckOrStall();
+                this.ensureTransportWritable(dc);
+              }
             }
-          } else if (dc && dc.bufferedAmount > BUFFERED_HIGH_WATER) {
-            await waitForBufferLow(dc);
+
+            if (this.activeTransportMode === 'relay') {
+              while (this.options.getRelayBufferedAmount() > RELAY_BUFFERED_HIGH_WATER) {
+                await new Promise((resolve) => globalThis.setTimeout(resolve, RELAY_BUFFER_POLL_MS));
+                this.ensureTransportWritable(dc);
+              }
+            } else if (dc && dc.bufferedAmount > BUFFERED_HIGH_WATER) {
+              await waitForBufferLow(dc);
+            }
+
+            const chunkEnd = Math.min(slabOffset + chunkSize, slab.byteLength);
+            const chunk = slab.subarray(slabOffset, chunkEnd);
+            const frame = encodeBinaryChunkFrame(item.id, chunk);
+            this.sendBinaryFrame(dc, session.peer.peerId, frame);
+
+            slabOffset = chunkEnd;
+            offset += chunk.byteLength;
+            this.bytesSentOrReceived += chunk.byteLength;
+
+            if (!this.peerSupportsFlowControl) {
+              const now = Date.now();
+              const isItemComplete = offset >= item.file.size;
+              if (isItemComplete || now - this.lastProgressEmitMs >= PROGRESS_EMIT_INTERVAL_MS) {
+                this.lastProgressEmitMs = now;
+                const elapsedSec = Math.max(0.1, (now - this.transferStartMs) / 1000);
+                const throughput = Math.round(this.bytesSentOrReceived / elapsedSec);
+
+                this.outgoingSession = {
+                  ...(this.outgoingSession ?? session),
+                  items: (this.outgoingSession ?? session).items.map((it) =>
+                    it.id === item.id ? { ...it, bytesTransferred: offset } : it,
+                  ),
+                };
+                this.setState({
+                  kind: 'Transferring',
+                  session: this.outgoingSession,
+                  throughputBytesPerSecond: throughput,
+                });
+              }
+            }
           }
-
-          const end = Math.min(offset + CHUNK_SIZE_BYTES, item.file.size);
-          const slice = await item.file.slice(offset, end).arrayBuffer();
-          const frame = encodeBinaryChunkFrame(item.id, new Uint8Array(slice));
-          this.sendBinaryFrame(dc, session.peer.peerId, frame);
-
-          offset = end;
-          this.bytesSentOrReceived += slice.byteLength;
-          const elapsedSec = Math.max(0.1, (Date.now() - this.transferStartMs) / 1000);
-          const throughput = Math.round(this.bytesSentOrReceived / elapsedSec);
-
-          currentSession = {
-            ...currentSession,
-            items: currentSession.items.map((it) =>
-              it.id === item.id ? { ...it, bytesTransferred: offset } : it,
+        }
+      } else {
+        const textBytes = new TextEncoder().encode(item.textContent ?? '');
+        for (let offset = 0; offset < textBytes.byteLength; offset += chunkSize) {
+          this.ensureTransportWritable(dc);
+          const chunk = textBytes.subarray(offset, offset + chunkSize);
+          this.sendBinaryFrame(dc, session.peer.peerId, encodeBinaryChunkFrame(item.id, chunk));
+          this.bytesSentOrReceived += chunk.byteLength;
+        }
+        if (!this.peerSupportsFlowControl) {
+          this.outgoingSession = {
+            ...(this.outgoingSession ?? session),
+            items: (this.outgoingSession ?? session).items.map((it) =>
+              it.id === item.id ? { ...it, bytesTransferred: it.sizeBytes } : it,
             ),
           };
           this.setState({
             kind: 'Transferring',
-            session: currentSession,
-            throughputBytesPerSecond: throughput,
+            session: this.outgoingSession,
+            throughputBytesPerSecond: this.bytesSentOrReceived,
           });
         }
-      } else {
-        const textBytes = new TextEncoder().encode(item.textContent ?? '');
-        if (textBytes.byteLength > 0) {
-          const frame = encodeBinaryChunkFrame(item.id, textBytes);
-          this.sendBinaryFrame(dc, session.peer.peerId, frame);
-          this.bytesSentOrReceived += textBytes.byteLength;
-        }
-        currentSession = {
-          ...currentSession,
-          items: currentSession.items.map((it) =>
-            it.id === item.id ? { ...it, bytesTransferred: it.sizeBytes } : it,
-          ),
-        };
-        this.setState({
-          kind: 'Transferring',
-          session: currentSession,
-          throughputBytesPerSecond: this.bytesSentOrReceived,
-        });
       }
 
       this.sendSessionControl(session.peer.peerId, {
@@ -763,24 +892,94 @@ export class PeerTransferEngine {
       });
     }
 
-    await Promise.race([
-      ackPromise,
-      new Promise<void>((resolve) => window.setTimeout(resolve, 5000)),
-    ]);
+    await this.waitForSessionAckOrStall(ackPromise);
 
     if (this.isCancelled) return;
 
+    const finalSession: TransferSession = {
+      ...(this.outgoingSession ?? session),
+      items: (this.outgoingSession ?? session).items.map((it) => ({
+        ...it,
+        bytesTransferred: it.sizeBytes,
+      })),
+    };
     const durationMs = Math.max(1, Date.now() - this.transferStartMs);
-    await this.recordHistory(currentSession, 'COMPLETED', durationMs);
+    await this.recordHistory(finalSession, 'COMPLETED', durationMs);
     this.cleanupConnection();
     this.setState({
       kind: 'Completed',
-      session: currentSession,
+      session: finalSession,
       durationMs,
     });
     this.options.onToast(
-      `Sent ${currentSession.items.length} item(s) to ${currentSession.peer.name}.`,
+      `Sent ${finalSession.items.length} item(s) to ${finalSession.peer.name}.`,
     );
+  }
+
+  private notifyFlowAckWaiter(): void {
+    if (this.waitingForFlowAckResolve) {
+      const resolve = this.waitingForFlowAckResolve;
+      this.waitingForFlowAckResolve = null;
+      resolve();
+    }
+  }
+
+  private waitForFlowAckOrStall(): Promise<void> {
+    if (this.isCancelled || this.sessionAckReceived) return Promise.resolve();
+    const idleMs = Date.now() - this.lastFlowAckAtMs;
+    const remainingMs = STALL_ACK_TIMEOUT_MS - idleMs;
+    if (remainingMs <= 0) {
+      return Promise.reject(new Error('Transfer stalled waiting for recipient acknowledgement.'));
+    }
+    return new Promise<void>((resolve, reject) => {
+      const timer = globalThis.setTimeout(() => {
+        if (this.waitingForFlowAckResolve === onWake) {
+          this.waitingForFlowAckResolve = null;
+        }
+        reject(new Error('Transfer stalled waiting for recipient acknowledgement.'));
+      }, remainingMs);
+      const onWake = () => {
+        globalThis.clearTimeout(timer);
+        resolve();
+      };
+      this.waitingForFlowAckResolve = onWake;
+    });
+  }
+
+  private async waitForSessionAckOrStall(ackPromise: Promise<void>): Promise<void> {
+    while (!this.sessionAckReceived && !this.isCancelled) {
+      const idleMs = Date.now() - this.lastFlowAckAtMs;
+      const remainingMs = STALL_ACK_TIMEOUT_MS - idleMs;
+      if (remainingMs <= 0) {
+        throw new Error('The recipient did not confirm delivery.');
+      }
+
+      let timer: ReturnType<typeof globalThis.setTimeout> | null = null;
+      const wakePromise = new Promise<void>((resolve) => {
+        const onWake = () => resolve();
+        this.waitingForFlowAckResolve = onWake;
+      });
+      const timeoutPromise = new Promise<'timeout'>((resolve) => {
+        timer = globalThis.setTimeout(() => resolve('timeout'), remainingMs);
+      });
+
+      const winner = await Promise.race([
+        ackPromise.then(() => 'ack' as const),
+        wakePromise.then(() => 'progress' as const),
+        timeoutPromise,
+      ]);
+
+      if (timer !== null) {
+        globalThis.clearTimeout(timer);
+      }
+
+      if (winner === 'ack' || this.sessionAckReceived || this.isCancelled) {
+        return;
+      }
+      if (winner === 'timeout' && Date.now() - this.lastFlowAckAtMs >= STALL_ACK_TIMEOUT_MS) {
+        throw new Error('The recipient did not confirm delivery.');
+      }
+    }
   }
 
   private ensureTransportWritable(dc: RTCDataChannel | null): void {
@@ -837,16 +1036,16 @@ export class PeerTransferEngine {
 
   private waitForOfferResponse(
     timeoutMs: number,
-  ): Promise<{ decision: 'ACCEPTED' | 'DECLINED' | 'BUSY'; reason?: string }> {
+  ): Promise<{ decision: 'ACCEPTED' | 'DECLINED' | 'BUSY'; reason?: string; ackFlowControl?: boolean }> {
     return new Promise((resolve) => {
-      const timer = window.setTimeout(() => {
+      const timer = globalThis.setTimeout(() => {
         this.waitingForResponseResolve = null;
         resolve({ decision: 'DECLINED', reason: 'Approval request timed out (45s).' });
       }, timeoutMs);
 
-      this.waitingForResponseResolve = (decision, reason) => {
-        window.clearTimeout(timer);
-        resolve({ decision, reason });
+      this.waitingForResponseResolve = (decision, reason, ackFlowControl) => {
+        globalThis.clearTimeout(timer);
+        resolve({ decision, reason, ackFlowControl });
       };
     });
   }
@@ -857,7 +1056,7 @@ export class PeerTransferEngine {
     isIncoming: boolean,
   ): void {
     this.clearApprovalTimer();
-    this.approvalTimer = window.setTimeout(() => {
+    this.approvalTimer = globalThis.setTimeout(() => {
       if (this.activeSessionId !== session.sessionId) return;
       if (isIncoming) {
         this.sendSessionControl(session.peer.peerId, {
@@ -879,7 +1078,7 @@ export class PeerTransferEngine {
 
   private clearApprovalTimer(): void {
     if (this.approvalTimer !== null) {
-      window.clearTimeout(this.approvalTimer);
+      globalThis.clearTimeout(this.approvalTimer);
       this.approvalTimer = null;
     }
   }
@@ -906,8 +1105,14 @@ export class PeerTransferEngine {
     this.activePeerId = null;
     this.activeSessionId = null;
     this.activeTransportMode = 'webrtc';
+    this.peerSupportsFlowControl = false;
+    this.confirmedBytesByItem.clear();
+    this.totalConfirmedBytes = 0;
+    this.sessionAckReceived = false;
+    this.outgoingSession = null;
     this.pendingIceCandidates = [];
     this.incomingBuffers.clear();
+    this.notifyFlowAckWaiter();
     this.waitingForAckResolve = null;
     this.waitingForResponseResolve = null;
 

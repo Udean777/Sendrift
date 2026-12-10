@@ -78,6 +78,32 @@ internal fun DevicesPane(
     var composerError by remember { mutableStateOf<String?>(null) }
     var quickText by remember { mutableStateOf("") }
     var quickError by remember { mutableStateOf<String?>(null) }
+    var showRoomDialog by remember { mutableStateOf(false) }
+    var roomInput by remember { mutableStateOf("") }
+
+    if (showRoomDialog) {
+        AlertDialog(
+            onDismissRequest = { showRoomDialog = false },
+            title = { Text("Join with a room code") },
+            text = {
+                OutlinedTextField(
+                    value = roomInput,
+                    onValueChange = { roomInput = it },
+                    label = { Text("6-character room code") },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showRoomDialog = false
+                    dispatch(SendriftAction.SetRelayRoom(roomInput))
+                }) { Text("Join room") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRoomDialog = false }) { Text("Cancel") }
+            },
+        )
+    }
 
     val selectedPeer =
         state.discoveredPeers.firstOrNull { it.id == selectedPeerId }
@@ -131,6 +157,25 @@ internal fun DevicesPane(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                }
+            }
+
+            state.relayStatusText?.let { status ->
+                Text(status, style = MaterialTheme.typography.labelMedium)
+                state.relayRoomCode?.let { Text("Room $it", style = MaterialTheme.typography.labelMedium) }
+                if (state.isRelayRoomChangePending) {
+                    Text("Room will change after the current transfer.", style = MaterialTheme.typography.labelMedium)
+                }
+                TextButton(onClick = {
+                    roomInput = state.relayRoomCode.orEmpty()
+                    showRoomDialog = true
+                }) {
+                    Text("Join with a room code")
+                }
+                if (state.relayRoomCode != null || state.isRelayRoomChangePending) {
+                    TextButton(onClick = { dispatch(SendriftAction.SetRelayRoom(null)) }) {
+                        Text("Return to automatic discovery")
+                    }
                 }
             }
 

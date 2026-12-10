@@ -9,6 +9,8 @@ import id.sendrift.com.features.transfer.domain.DiscoveryStatus
 import id.sendrift.com.features.transfer.domain.LocalDiscoveryDriver
 import id.sendrift.com.features.transfer.domain.PeerDevice
 import id.sendrift.com.features.transfer.domain.PeerSessionTransport
+import id.sendrift.com.features.transfer.domain.RelayConnectionStatus
+import id.sendrift.com.features.transfer.domain.RelayDiscovery
 import id.sendrift.com.features.transfer.domain.TransferIntent
 import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.TransferSession
@@ -35,6 +37,7 @@ class TransferStateMachine(
     syncEngine: OfflineSyncEngine? = null,
     peerSessionTransport: PeerSessionTransport? = null,
     private val approvalTimeoutMs: Long = DEFAULT_APPROVAL_TIMEOUT_MS,
+    private val relayDiscovery: RelayDiscovery? = null,
 ) {
     private val _state = MutableStateFlow<TransferState>(TransferState.Idle)
     val state: StateFlow<TransferState> = _state.asStateFlow()
@@ -72,14 +75,18 @@ class TransferStateMachine(
                 }
 
             override fun setState(newState: TransferState) {
-                _state.value = newState
+                setTransferState(newState)
             }
 
             override fun updateActiveSession(session: TransferSession?) {
                 this@TransferStateMachine.activeSession = session
             }
 
-            override fun isSessionBusy(): Boolean = this@TransferStateMachine.isSessionBusy()
+            override fun isSessionBusy(): Boolean = this@TransferStateMachine.isSessionBusy() || isInBackground
+
+            override fun onTransportSettled() {
+                reconcileTransferLifecycle()
+            }
 
             override fun emitMessage(message: String) {
                 _messages.trySend(message)
@@ -104,9 +111,24 @@ class TransferStateMachine(
     val cachedPeers: StateFlow<List<PeerDevice>> = discoveryCoordinator.cachedPeers
 
     private var transferJob: Job? = null
+    private var isInBackground = false
+    private var backgroundStopPending = false
+    private var foregroundJob: Job? = null
     private var activeSession: TransferSession? = null
     private var sessionStartMs: Long? = null
     private var outgoingSequence: Long = 0L
+
+    internal data class RelayRoom(
+        val code: String? = null,
+        val pending: TransferIntent.SetRelayRoom? = null,
+    )
+
+    private val mutableRelayRoom = MutableStateFlow(RelayRoom())
+    internal val relayRoom: StateFlow<RelayRoom> = mutableRelayRoom.asStateFlow()
+    internal val relayConnectionStatus =
+        relayDiscovery?.connectionStatus ?: MutableStateFlow(RelayConnectionStatus.UNAVAILABLE)
+
+    internal suspend fun awaitTransferCleanup() = peerSessionCoordinator.awaitTransferCleanup()
 
     fun dispatch(intent: TransferIntent) {
         if (stateMutex.tryLock()) {
@@ -124,6 +146,7 @@ class TransferStateMachine(
         when (intent) {
             TransferIntent.StartDiscovery -> discoveryCoordinator.start()
             TransferIntent.StopDiscovery -> discoveryCoordinator.stop(markManuallyPaused = true)
+            is TransferIntent.SetRelayRoom -> setRelayRoom(intent.code)
             TransferIntent.RefreshDiscovery -> discoveryCoordinator.start(forceRestart = true)
             is TransferIntent.SetForeground -> handleForegroundChange(intent.isForeground)
             is TransferIntent.PrepareOutgoingTransfer -> prepareOutgoing(intent.peer, intent.items)
@@ -137,20 +160,81 @@ class TransferStateMachine(
             is TransferIntent.PauseTransfer -> pauseTransfer(intent.sessionId)
             is TransferIntent.ResumeTransfer -> resumeTransfer(intent.sessionId)
             is TransferIntent.CancelTransfer -> cancelTransfer(intent.sessionId)
+            is TransferIntent.InterruptTransfer -> cancelTransfer(intent.sessionId, intent.reason)
             TransferIntent.ResetToIdle -> resetToIdle()
         }
     }
 
-    private fun handleForegroundChange(foreground: Boolean) {
-        if (foreground) {
-            peerSessionCoordinator.ensureIncomingServerStarted()
-            if (!isManuallyPaused.value && !discoveryCoordinator.isScanningActive) {
-                discoveryCoordinator.start(clearManualPause = false)
-            }
-        } else {
-            discoveryCoordinator.stop(markManuallyPaused = false)
-            peerSessionCoordinator.stopServerIfIdle(isSessionBusy())
+    private fun setRelayRoom(rawCode: String?) {
+        if (relayDiscovery == null) return
+        val code = rawCode?.trim()?.uppercase()
+        if (code != null && !code.matches(Regex("[A-Z0-9]{6}"))) {
+            _messages.trySend("Room code must be 6 letters or numbers.")
+            return
         }
+        val room = mutableRelayRoom.value
+        if (room.code == code) {
+            mutableRelayRoom.value = room.copy(pending = null)
+        } else if (isSessionBusy() || peerSessionCoordinator.hasPendingTransportWork) {
+            mutableRelayRoom.value = room.copy(pending = TransferIntent.SetRelayRoom(code))
+        } else {
+            applyRelayRoom(code)
+        }
+    }
+
+    private fun applyRelayRoom(code: String?) {
+        relayDiscovery?.switchRoom(code)
+        mutableRelayRoom.value = RelayRoom(code)
+    }
+
+    private fun handleForegroundChange(foreground: Boolean) {
+        isInBackground = !foreground
+        foregroundJob?.cancel()
+        if (foreground) {
+            backgroundStopPending = false
+            foregroundJob =
+                scope.launch {
+                    discoveryCoordinator.awaitStop()
+                    peerSessionCoordinator.awaitServerStop()
+                    stateMutex.withLock {
+                        if (!isInBackground) {
+                            peerSessionCoordinator.ensureIncomingServerStarted()
+                            if (!isManuallyPaused.value && !discoveryCoordinator.isScanningActive) {
+                                discoveryCoordinator.start(clearManualPause = false)
+                            }
+                        }
+                    }
+                }
+        } else {
+            backgroundStopPending = true
+            stopDiscoveryWhenIdle()
+        }
+    }
+
+    private fun setTransferState(state: TransferState) {
+        _state.value = state
+        reconcileTransferLifecycle()
+    }
+
+    private fun reconcileTransferLifecycle() {
+        if (peerSessionCoordinator.hasPendingTransportWork) return
+        if (!isSessionBusy()) mutableRelayRoom.value.pending?.let { applyRelayRoom(it.code) }
+        stopDiscoveryWhenIdle()
+    }
+
+    private fun stopDiscoveryWhenIdle() {
+        if (!backgroundStopPending || peerSessionCoordinator.hasPendingTransportWork) return
+        when (_state.value) {
+            is TransferState.WaitingForPeerApproval,
+            is TransferState.AwaitingApproval,
+            is TransferState.Transferring,
+            is TransferState.Paused,
+            -> return
+            else -> Unit
+        }
+        backgroundStopPending = false
+        discoveryCoordinator.stop(markManuallyPaused = false)
+        peerSessionCoordinator.stopServer()
     }
 
     private fun prepareOutgoing(
@@ -160,7 +244,7 @@ class TransferStateMachine(
         if (items.isEmpty() || isSessionBusy()) return
         val session = createOutgoingSession(peer, items)
         activeSession = session
-        _state.value = TransferState.ConfirmingSend(session)
+        setTransferState(TransferState.ConfirmingSend(session))
     }
 
     private fun cancelOutgoingConfirmation(sessionId: String) {
@@ -168,7 +252,7 @@ class TransferStateMachine(
         if (current.session.sessionId != sessionId) return
         activeSession = null
         sessionStartMs = null
-        _state.value = TransferState.Idle
+        setTransferState(TransferState.Idle)
     }
 
     private fun confirmOutgoing(sessionId: String) {
@@ -220,16 +304,22 @@ class TransferStateMachine(
             }
         activeSession = session
         sessionStartMs = now
-        _state.value = TransferState.AwaitingApproval(session, code, effectiveExpiresAt)
+        setTransferState(TransferState.AwaitingApproval(session, code, effectiveExpiresAt))
         if (fromLiveServer) {
-            peerSessionCoordinator.scheduleIncomingTimeout(session)
+            peerSessionCoordinator.scheduleIncomingTimeout(session, effectiveExpiresAt)
         } else {
             peerSessionCoordinator.cancelApprovalTimeout()
         }
     }
 
     private fun acceptTransfer(sessionId: String) {
-        val session = activeSession?.takeIf { it.sessionId == sessionId } ?: return
+        val offer = _state.value as? TransferState.AwaitingApproval ?: return
+        val session = offer.session.takeIf { it.sessionId == sessionId } ?: return
+        if (offer.expiresAtMs > 0L && clockMs() >= offer.expiresAtMs) {
+            declineTransfer(sessionId)
+            _messages.trySend("This transfer offer has expired")
+            return
+        }
         peerSessionCoordinator.cancelApprovalTimeout()
         if (peerSessionCoordinator.isLiveIncoming(sessionId) && peerSessionCoordinator.isAvailable) {
             peerSessionCoordinator.acceptLiveIncoming(session)
@@ -239,14 +329,15 @@ class TransferStateMachine(
     }
 
     private fun declineTransfer(sessionId: String) {
-        val session = activeSession?.takeIf { it.sessionId == sessionId }
+        val offer = _state.value as? TransferState.AwaitingApproval ?: return
+        val session = offer.session.takeIf { it.sessionId == sessionId } ?: return
         peerSessionCoordinator.cancelApprovalTimeout()
         if (peerSessionCoordinator.isLiveIncoming(sessionId) && peerSessionCoordinator.isAvailable) {
             val startMs = sessionStartMs
             activeSession = null
             sessionStartMs = null
-            _state.value = TransferState.Idle
             peerSessionCoordinator.declineLiveIncoming(session, sessionId, startMs)
+            setTransferState(TransferState.Idle)
         } else {
             cancelTransfer(sessionId)
         }
@@ -267,7 +358,7 @@ class TransferStateMachine(
         }
         transferJob?.cancel()
         scope.launch { transport.pause(sessionId) }
-        _state.value = TransferState.Paused(session)
+        setTransferState(TransferState.Paused(session))
     }
 
     private fun resumeTransfer(sessionId: String) {
@@ -279,22 +370,26 @@ class TransferStateMachine(
         beginStreaming()
     }
 
-    private fun cancelTransfer(sessionId: String) {
-        val session = activeSession
+    private fun cancelTransfer(
+        sessionId: String,
+        interruption: String? = null,
+    ) {
+        val session = activeSession?.takeIf { it.sessionId == sessionId && isSessionBusy() } ?: return
         val startMs = sessionStartMs
         peerSessionCoordinator.cancelApprovalTimeout()
-        transferJob?.cancel()
-        val cancelledLive = peerSessionCoordinator.removeAndCancelIfLive(sessionId, "Cancelled by user")
+        val sending = transferJob
+        sending?.cancel()
+        val reason = interruption ?: "Cancelled by user"
+        val cancelledLive = peerSessionCoordinator.removeAndCancelIfLive(sessionId, reason, sending)
         if (!cancelledLive) peerSessionCoordinator.clearLiveFlags(sessionId)
         activeSession = null
         sessionStartMs = null
-        _state.value = TransferState.Idle
+        val status = if (interruption == null) TransferRecordStatus.CANCELLED else TransferRecordStatus.FAILED
+        setTransferState(interruption?.let { TransferState.Error(it, retryable = true) } ?: TransferState.Idle)
 
         scope.launch {
             if (!cancelledLive) transport.cancel(sessionId)
-            if (session != null && session.sessionId == sessionId) {
-                historyRecorder.persistSessionRecords(session, TransferRecordStatus.CANCELLED, computeDurationMs(startMs))
-            }
+            historyRecorder.persistSessionRecords(session, status, computeDurationMs(startMs))
         }
     }
 
@@ -302,7 +397,7 @@ class TransferStateMachine(
         if (_state.value is TransferState.Completed || _state.value is TransferState.Error) {
             activeSession = null
             sessionStartMs = null
-            _state.value = TransferState.Idle
+            setTransferState(TransferState.Idle)
         }
     }
 

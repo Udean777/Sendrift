@@ -919,22 +919,26 @@ internal fun ApprovalDialog(
                 // Header
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
+                        modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         CircleIconButton(
                             icon = DesktopIcons.ArrowBack,
                             contentDescription = "Go back",
+                            size = 40.dp,
                             onClick = { dispatch(prompt.declineAction) },
                         )
                         Text(
-                            text = "Confirm transfer",
+                            text = if (incoming) "Incoming transfer" else "Confirm transfer",
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     StatusPill(
@@ -1152,7 +1156,7 @@ private fun PayloadItemRow(item: TransferItem) {
             Box(
                 modifier =
                     Modifier
-                        .size(36.dp)
+                        .size(40.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(palette.inset),
                 contentAlignment = Alignment.Center,
@@ -1164,7 +1168,10 @@ private fun PayloadItemRow(item: TransferItem) {
                     modifier = Modifier.size(18.dp),
                 )
             }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 Text(
                     text = item.fileName,
                     style = MaterialTheme.typography.labelLarge,

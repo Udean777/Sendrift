@@ -1,3 +1,4 @@
+import type { SignalingConnectionStatus } from '../../lib/webrtc/signalingClient';
 import { useRef, useState, type DragEvent } from 'react';
 import {
   MAX_INLINE_TEXT_BYTES,
@@ -12,7 +13,7 @@ import { deviceIcon, Icon, transportLabel, WorkspaceDialog } from './WorkspaceUI
 interface DevicesPanelProps {
   peers: WebPeerDevice[];
   paused: boolean;
-  connected: boolean;
+  connectionStatus: SignalingConnectionStatus;
   roomCode: string | null;
   busy: boolean;
   onOpenSettings: () => void;
@@ -27,7 +28,7 @@ const sendOptions = [
 ] as const;
 
 export function DevicesPanel({
-  peers, paused, connected, roomCode, busy, onOpenSettings, onSendItems,
+  peers, paused, connectionStatus, roomCode, busy, onOpenSettings, onSendItems,
 }: DevicesPanelProps) {
   const fileInput = useRef<HTMLInputElement>(null);
   const pickerPeerId = useRef<string | null>(null);
@@ -41,7 +42,7 @@ export function DevicesPanel({
   const [trayDragging, setTrayDragging] = useState(false);
   const selectedPeer = peers.find((peer) => peer.peerId === selectedPeerId) ?? peers[0];
   const composerPeer = peers.find((peer) => peer.peerId === composer?.peerId);
-  const canSend = !paused && !busy && connected;
+  const canSend = !paused && !busy && connectionStatus === 'connected';
 
   const sendFiles = (peer: WebPeerDevice, files: FileList | null) => {
     if (!canSend || !files?.length) return;
@@ -107,6 +108,17 @@ export function DevicesPanel({
     onSendItems(selectedPeer, [createTextTransferItem(generateId(), trimmed)]);
   };
 
+  const emptyHeading = paused ? 'Discovery paused'
+    : connectionStatus === 'connected' ? 'Waiting for nearby devices'
+    : connectionStatus === 'reconnecting' ? 'Reconnecting to discovery'
+    : connectionStatus === 'disconnected' ? 'Discovery disconnected' : 'Connecting to discovery';
+  const emptyDescription = paused ? 'Resume discovery to see available devices.'
+    : connectionStatus === 'reconnecting' ? 'Discovery could not connect. Retrying automatically.'
+    : connectionStatus === 'disconnected' ? 'Refresh discovery to reconnect.'
+    : connectionStatus === 'connecting' ? 'Looking for the discovery server.'
+    : roomCode ? `Open the invite link on another device to join room ${roomCode}.`
+    : 'Open Sendrift on another device on the same network.';
+
   return (
     <div className="sr-stack">
       <input ref={fileInput} type="file" multiple hidden onChange={(event) => {
@@ -121,14 +133,8 @@ export function DevicesPanel({
         </div>
         {paused || peers.length === 0 ? (
           <div className="sr-card sr-empty">
-            <p className="sr-heading-label">
-              {paused ? 'Discovery paused' : connected ? 'Waiting for nearby devices' : 'Connecting to discovery'}
-            </p>
-            <p className="sr-small sr-muted">
-              {paused ? 'Resume discovery to see available devices.' : roomCode
-                ? `Open the invite link on another device to join room ${roomCode}.`
-                : 'Open Sendrift on another device on the same network.'}
-            </p>
+            <p className="sr-heading-label">{emptyHeading}</p>
+            <p className="sr-small sr-muted">{emptyDescription}</p>
             {!paused && <button type="button" className="sr-text-button" onClick={onOpenSettings}>Connect with a room code</button>}
           </div>
         ) : (

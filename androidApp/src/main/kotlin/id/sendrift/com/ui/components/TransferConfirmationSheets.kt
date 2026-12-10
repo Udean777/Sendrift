@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -120,6 +122,11 @@ private fun ConfirmationTransferPrompt(
     val palette = SendriftThemeExtras.palette
     val fromName = if (isIncoming) session.peer.name else localDeviceName
     val toName = if (isIncoming) localDeviceName else session.peer.name
+    val isWidePrompt =
+        with(LocalDensity.current) {
+            LocalWindowInfo.current.containerSize.width
+                .toDp() >= 600.dp
+        }
 
     TransferPrompt(onDismiss = onSecondary) {
         Column(
@@ -131,35 +138,42 @@ private fun ConfirmationTransferPrompt(
         ) {
             // Contextual Task Header
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
+                CircleIconButton(
+                    icon = SendriftIcons.ArrowBack,
+                    contentDescription = "Go back",
+                    size = 44.dp,
+                    onClick = onSecondary,
+                )
+                Column(
                     modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    CircleIconButton(
-                        icon = SendriftIcons.ArrowBack,
-                        contentDescription = "Go back",
-                        size = 38.dp,
-                        onClick = onSecondary,
-                    )
                     Text(
-                        text = "Confirm transfer",
+                        text = if (isIncoming) "Incoming transfer" else "Confirm transfer",
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (!isWidePrompt) {
+                        StatusPill(
+                            label = badgeLabel,
+                            containerColor = palette.amberContainer,
+                            contentColor = palette.onAmberContainer,
+                        )
+                    }
                 }
-                Spacer(Modifier.width(8.dp))
-                StatusPill(
-                    label = badgeLabel,
-                    containerColor = palette.amberContainer,
-                    contentColor = palette.onAmberContainer,
-                )
+                if (isWidePrompt) {
+                    StatusPill(
+                        label = badgeLabel,
+                        containerColor = palette.amberContainer,
+                        contentColor = palette.onAmberContainer,
+                    )
+                }
             }
 
             Column(
@@ -171,91 +185,203 @@ private fun ConfirmationTransferPrompt(
                         .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                // Participants Row
+                // Participants Card (stacked on compact mobile so icons & names never get squeezed)
                 SendriftCard(
                     modifier = Modifier.fillMaxWidth(),
                     containerColor = palette.tonalSurface,
-                    contentPadding = 12.dp,
+                    contentPadding = 14.dp,
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
+                    val fromIcon = if (isIncoming) deviceOsIcon(session.peer.os) else SendriftIcons.Phone
+                    val toIcon = if (isIncoming) SendriftIcons.Phone else deviceOsIcon(session.peer.os)
+                    if (isWidePrompt) {
                         Row(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surface),
-                                contentAlignment = Alignment.Center,
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                Icon(
-                                    imageVector = if (isIncoming) deviceOsIcon(session.peer.os) else SendriftIcons.Phone,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(16.dp),
-                                )
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.surface),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = fromIcon,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (isIncoming) "From" else "From (You)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        text = fromName,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
-                            Column {
-                                Text(
-                                    text = if (isIncoming) "From" else "From (You)",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    text = fromName,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                            Icon(
+                                imageVector = SendriftIcons.ArrowForward,
+                                contentDescription = null,
+                                tint = palette.terracotta,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f, fill = false),
+                                    horizontalAlignment = Alignment.End,
+                                ) {
+                                    Text(
+                                        text = if (isIncoming) "To (You)" else "To",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        text = toName,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(palette.terracottaContainer),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = toIcon,
+                                        contentDescription = null,
+                                        tint = palette.onTerracottaContainer,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
                             }
                         }
-                        Icon(
-                            imageVector = SendriftIcons.ArrowForward,
-                            contentDescription = null,
-                            tint = palette.terracotta,
-                            modifier = Modifier.padding(horizontal = 6.dp).size(18.dp),
-                        )
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(
-                                    text = if (isIncoming) "To (You)" else "To",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    text = toName,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.surface),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = fromIcon,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = if (isIncoming) "From" else "From (You)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        text = fromName,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier.width(40.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = SendriftIcons.ArrowDown,
+                                        contentDescription = null,
+                                        tint = palette.terracotta,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                                HorizontalDivider(
+                                    modifier = Modifier.weight(1f),
+                                    color = palette.border,
                                 )
                             }
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(palette.terracottaContainer),
-                                contentAlignment = Alignment.Center,
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                Icon(
-                                    imageVector = if (isIncoming) SendriftIcons.Phone else deviceOsIcon(session.peer.os),
-                                    contentDescription = null,
-                                    tint = palette.onTerracottaContainer,
-                                    modifier = Modifier.size(16.dp),
-                                )
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(palette.terracottaContainer),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = toIcon,
+                                        contentDescription = null,
+                                        tint = palette.onTerracottaContainer,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = if (isIncoming) "To (You)" else "To",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        text = toName,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                         }
                     }
@@ -388,7 +514,7 @@ private fun PayloadReviewRow(item: TransferItem) {
                 Box(
                     modifier =
                         Modifier
-                            .size(36.dp)
+                            .size(40.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(palette.tonalSurface),
                     contentAlignment = Alignment.Center,
@@ -400,7 +526,10 @@ private fun PayloadReviewRow(item: TransferItem) {
                         modifier = Modifier.size(18.dp),
                     )
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
                     Text(
                         text = item.fileName,
                         style = MaterialTheme.typography.labelLarge,
@@ -472,6 +601,7 @@ internal fun TransferPrompt(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun VerificationDetails(
     code: String,
@@ -513,9 +643,10 @@ internal fun VerificationDetails(
                 }
             }
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             StatusPill(
                 label = "Local LAN · Direct P2P",

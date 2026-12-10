@@ -1,3 +1,5 @@
+import { DiscoveryMetrics, type ConnectionOutcome } from './DiscoveryMetrics';
+import { discoveryNetwork } from './discoveryIp';
 import { SignalingRoom } from './SignalingRoom';
 import {
   type RoomMode,
@@ -6,39 +8,18 @@ import {
   normalizeRoomCode,
 } from './protocol';
 
-export { SignalingRoom };
+export { DiscoveryMetrics, SignalingRoom };
 
 export interface Env {
   SIGNALING_ROOM: DurableObjectNamespace;
   ALLOWED_ORIGINS?: string;
-}
-
-function isLoopbackOrPrivateIp(ip: string): boolean {
-  const normalized = ip.replace(/^::ffff:/i, '').trim();
-  if (normalized === '127.0.0.1' || normalized === '::1' || normalized === 'localhost') {
-    return true;
-  }
-  if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(normalized)) return true;
-  if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(normalized)) return true;
-  const match172 = /^172\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(normalized);
-  if (match172) {
-    const second = Number(match172[1]);
-    return second >= 16 && second <= 31;
-  }
-  return false;
-}
-
-function resolveClientIp(request: Request): string {
-  const cfIp = request.headers.get('CF-Connecting-IP')?.trim();
-  const forwarded = request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim();
-  const rawIp = cfIp || forwarded || '127.0.0.1';
-  // In local `wrangler dev`, MacBook (`127.0.0.1`) and LAN phones (`192.168.x.y`)
-  // have distinct private/loopback IPs; group them into one local LAN room.
-  return isLoopbackOrPrivateIp(rawIp) ? 'local-dev-lan' : rawIp;
+  LOCAL_LAN?: string;
+  DISCOVERY_METRICS: DurableObjectNamespace<DiscoveryMetrics>;
+  DISCOVERY_METRICS_TOKEN?: string;
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
     if (request.method === 'GET' && url.pathname === '/health') {
@@ -48,8 +29,26 @@ export default {
       });
     }
 
+    if (request.method === 'GET' && url.pathname === '/metrics/discovery' && env.DISCOVERY_METRICS_TOKEN) {
+      const encoder = new TextEncoder();
+      const expected = encoder.encode(`Bearer ${env.DISCOVERY_METRICS_TOKEN}`);
+      const received = encoder.encode(request.headers.get('Authorization') ?? '');
+      if (received.length !== expected.length || !crypto.subtle.timingSafeEqual(received, expected)) {
+        return new Response('Unauthorized', { status: 401 });
+      }
+      const metrics = env.DISCOVERY_METRICS.getByName('connections');
+      return Response.json(await metrics.counts(), { headers: { 'Cache-Control': 'no-store' } });
+    }
+
     if (request.method === 'GET' && url.pathname === '/ws') {
+      const network = discoveryNetwork(request.headers.get('CF-Connecting-IP'));
+      const record = (outcome: ConnectionOutcome) => {
+        const metrics = env.DISCOVERY_METRICS.getByName('connections');
+        ctx.waitUntil(metrics.record(network.family, outcome).catch(() => undefined));
+      };
+
       if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
+        record('rejected');
         return new Response('Upgrade required', { status: 426 });
       }
 
@@ -57,6 +56,7 @@ export default {
       const isNativeClient =
         !origin && request.headers.get('X-Sendrift-Client') === 'native';
       if (!isNativeClient && !isOriginAllowed(origin, env.ALLOWED_ORIGINS ?? '')) {
+        record('rejected');
         return new Response('Forbidden origin', { status: 403 });
       }
 
@@ -67,6 +67,7 @@ export default {
       if (rawRoomParam !== null && rawRoomParam.trim().length > 0) {
         const normalized = normalizeRoomCode(rawRoomParam);
         if (!normalized) {
+          record('rejected');
           return new Response('Invalid room code (must be 6 alphanumeric characters)', {
             status: 400,
           });
@@ -75,15 +76,26 @@ export default {
         roomKey = `code:${normalized}`;
       } else {
         roomMode = 'lan';
-        roomKey = await deriveLanRoomKey(resolveClientIp(request));
+        const networkKey = env.LOCAL_LAN === 'true' ? 'local-dev-lan' : network.key;
+        if (!networkKey) {
+          record('rejected');
+          return new Response('Client network unavailable', { status: 400 });
+        }
+        roomKey = await deriveLanRoomKey(networkKey);
       }
 
-      const stub = env.SIGNALING_ROOM.get(env.SIGNALING_ROOM.idFromName(roomKey));
-      const headers = new Headers(request.headers);
-      headers.set('X-Sendrift-Room-Id', roomKey);
-      headers.set('X-Sendrift-Room-Mode', roomMode);
-
-      return stub.fetch(new Request(request.url, { method: request.method, headers }));
+      try {
+        const stub = env.SIGNALING_ROOM.get(env.SIGNALING_ROOM.idFromName(roomKey));
+        const headers = new Headers(request.headers);
+        headers.set('X-Sendrift-Room-Id', roomKey);
+        headers.set('X-Sendrift-Room-Mode', roomMode);
+        const response = await stub.fetch(new Request(request.url, { method: request.method, headers }));
+        record(response.status === 101 ? 'connected' : 'failed');
+        return response;
+      } catch {
+        record('failed');
+        return new Response('Discovery unavailable', { status: 503 });
+      }
     }
 
     return new Response('Not found', { status: 404 });

@@ -19,12 +19,14 @@ export type WireControlMessage =
       senderName: string;
       senderOs: string;
       items: WireTransferItemMeta[];
+      ackFlowControl?: boolean;
     }
   | {
       type: 'RESPONSE';
       sessionId: string;
       decision: OfferDecision;
       reason?: string;
+      ackFlowControl?: boolean;
     }
   | {
       type: 'FILE_START';
@@ -35,6 +37,12 @@ export type WireControlMessage =
       type: 'FILE_END';
       sessionId: string;
       itemId: string;
+    }
+  | {
+      type: 'PROGRESS_ACK';
+      sessionId: string;
+      itemId: string;
+      bytesReceived: number;
     }
   | {
       type: 'SESSION_ACK';
@@ -84,6 +92,18 @@ export function parseWireControlMessage(raw: string): WireControlMessage | null 
       case 'FILE_START':
       case 'FILE_END':
         if (typeof parsed.itemId !== 'string' || !parsed.itemId) {
+          return null;
+        }
+        return parsed as WireControlMessage;
+
+      case 'PROGRESS_ACK':
+        if (
+          typeof parsed.itemId !== 'string' ||
+          !parsed.itemId ||
+          typeof parsed.bytesReceived !== 'number' ||
+          !Number.isFinite(parsed.bytesReceived) ||
+          parsed.bytesReceived < 0
+        ) {
           return null;
         }
         return parsed as WireControlMessage;

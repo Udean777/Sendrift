@@ -44,6 +44,8 @@ val desktopSignalingUrl =
 compose.desktop {
     application {
         mainClass = "id.sendrift.com.desktop.MainKt"
+        // Limit how long mDNS caches a desktop peer that cannot send a goodbye.
+        jvmArgs += "-Dnet.dns.ttl=60"
         if (desktopSignalingUrl.isNotEmpty()) {
             jvmArgs += "-Dsendrift.signaling.url=$desktopSignalingUrl"
         }

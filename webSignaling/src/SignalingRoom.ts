@@ -12,12 +12,18 @@ import {
   sanitizeTransport,
 } from './protocol';
 
+const PEER_TIMEOUT_MS = 75_000;
+const ACTIVITY_UPDATE_INTERVAL_MS = 15_000;
+
 interface PeerAttachment extends PeerSummary {
   roomId: string;
   roomMode: RoomMode;
+  lastSeenAtMs?: number;
 }
 
 export class SignalingRoom extends DurableObject {
+  private readonly peerSockets = new Map<string, WebSocket>();
+
   async fetch(request: Request): Promise<Response> {
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
       return new Response('Expected WebSocket upgrade', { status: 426 });
@@ -31,19 +37,23 @@ export class SignalingRoom extends DurableObject {
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair) as [WebSocket, WebSocket];
 
+    const now = Date.now();
     const peer: PeerAttachment = {
       peerId: crypto.randomUUID(),
       name: sanitizeDisplayName(url.searchParams.get('name')),
       os: sanitizeOsLabel(url.searchParams.get('os')),
       transport: sanitizeTransport(url.searchParams.get('transport')),
-      joinedAtMs: Date.now(),
+      joinedAtMs: now,
+      lastSeenAtMs: now,
       roomId,
       roomMode,
     };
 
-    const existingPeers = this.listPeers();
+    await this.ensureExpiryAlarm(now + PEER_TIMEOUT_MS);
+    const existingPeers = this.livePeers(now).map(toPeerSummary);
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(peer);
+    this.peerSockets.set(peer.peerId, server);
 
     this.send(server, {
       type: 'welcome',
@@ -65,16 +75,33 @@ export class SignalingRoom extends DurableObject {
   }
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
-    const sender = this.getAttachment(ws);
-    if (!sender) {
+    const attachment = this.getAttachment(ws);
+    if (!attachment) {
       this.send(ws, { type: 'error', message: 'Peer session not initialized' });
       return;
+    }
+
+    const now = Date.now();
+    if (attachment.lastSeenAtMs !== undefined && now >= attachment.lastSeenAtMs + PEER_TIMEOUT_MS) {
+      this.handleDisconnect(ws, 'Peer timed out');
+      return;
+    }
+    let sender = attachment;
+    if (attachment.lastSeenAtMs === undefined || now - attachment.lastSeenAtMs >= ACTIVITY_UPDATE_INTERVAL_MS) {
+      sender = { ...attachment, lastSeenAtMs: now };
+      ws.serializeAttachment(sender);
+      if (attachment.lastSeenAtMs === undefined) {
+        await this.ensureExpiryAlarm(now + PEER_TIMEOUT_MS);
+      }
     }
 
     if (typeof message !== 'string') {
       const buffer = message instanceof ArrayBuffer ? message : (message as ArrayBufferLike);
       if (buffer.byteLength > MAX_BINARY_RELAY_BYTES) {
-        this.send(ws, { type: 'error', message: 'Binary relay payload exceeds 128 KB limit' });
+        this.send(ws, {
+          type: 'error',
+          message: `Binary relay payload exceeds ${Math.floor(MAX_BINARY_RELAY_BYTES / 1024)} KB limit`,
+        });
         return;
       }
       const envelope = decodeRelayBinaryEnvelope(buffer as ArrayBuffer);
@@ -172,19 +199,35 @@ export class SignalingRoom extends DurableObject {
     this.handleDisconnect(ws);
   }
 
-  private handleDisconnect(ws: WebSocket): void {
+  async alarm(): Promise<void> {
+    const peers = this.livePeers(Date.now());
+    if (peers.length > 0) {
+      const deadline = Math.min(...peers.map((peer) => peer.lastSeenAtMs + PEER_TIMEOUT_MS));
+      await this.ctx.storage.setAlarm(deadline);
+    }
+  }
+
+  private async ensureExpiryAlarm(deadline: number): Promise<void> {
+    const scheduled = await this.ctx.storage.getAlarm();
+    if (scheduled === null || scheduled > deadline) await this.ctx.storage.setAlarm(deadline);
+  }
+
+  private handleDisconnect(ws: WebSocket, reason = 'Closed'): void {
     const attachment = this.getAttachment(ws);
+    if (!attachment) return;
+    if (this.peerSockets.get(attachment.peerId) === ws) {
+      this.peerSockets.delete(attachment.peerId);
+    }
+    ws.serializeAttachment(null);
     try {
-      ws.close(1000, 'Closed');
+      ws.close(1000, reason);
     } catch {
       // Ignore already-closed WebSocket
     }
-    if (attachment) {
-      this.broadcastExcept(ws, {
-        type: 'peer-left',
-        peerId: attachment.peerId,
-      });
-    }
+    this.broadcastExcept(ws, {
+      type: 'peer-left',
+      peerId: attachment.peerId,
+    });
   }
 
   private getAttachment(ws: WebSocket): PeerAttachment | null {
@@ -192,21 +235,37 @@ export class SignalingRoom extends DurableObject {
     return raw && typeof raw.peerId === 'string' ? raw : null;
   }
 
-  private listPeers(): PeerSummary[] {
-    const peers: PeerSummary[] = [];
+  private livePeers(now: number): (PeerAttachment & { lastSeenAtMs: number })[] {
+    const peers: (PeerAttachment & { lastSeenAtMs: number })[] = [];
     for (const socket of this.ctx.getWebSockets()) {
       const attachment = this.getAttachment(socket);
-      if (attachment) {
-        peers.push(toPeerSummary(attachment));
+      if (!attachment) continue;
+      const lastSeenAtMs = attachment.lastSeenAtMs ?? now;
+      if (socket.readyState !== WebSocket.OPEN || now >= lastSeenAtMs + PEER_TIMEOUT_MS) {
+        this.handleDisconnect(socket, 'Peer timed out');
+        continue;
       }
+      const peer = { ...attachment, lastSeenAtMs };
+      if (attachment.lastSeenAtMs === undefined) socket.serializeAttachment(peer);
+      peers.push(peer);
     }
     return peers;
   }
 
   private findSocketByPeerId(peerId: string): WebSocket | null {
+    const cached = this.peerSockets.get(peerId);
+    if (cached) {
+      if (cached.readyState === WebSocket.OPEN) {
+        return cached;
+      }
+      this.peerSockets.delete(peerId);
+    }
+
     for (const socket of this.ctx.getWebSockets()) {
       const attachment = this.getAttachment(socket);
-      if (attachment?.peerId === peerId) {
+      if (!attachment || socket.readyState !== WebSocket.OPEN) continue;
+      this.peerSockets.set(attachment.peerId, socket);
+      if (attachment.peerId === peerId) {
         return socket;
       }
     }

@@ -8,6 +8,10 @@
       {
         "name": "SIGNALING_ROOM",
         "class_name": "SignalingRoom"
+      },
+      {
+        "name": "DISCOVERY_METRICS",
+        "class_name": "DiscoveryMetrics"
       }
     ]
   },
@@ -15,8 +19,15 @@
     {
       "tag": "v1",
       "new_sqlite_classes": ["SignalingRoom"]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": ["DiscoveryMetrics"]
     }
   ],
+  "observability": {
+    "enabled": false
+  },
   "vars": {
     "ALLOWED_ORIGINS": "https://*.pages.dev,http://localhost:4321,http://127.0.0.1:4321"
   }

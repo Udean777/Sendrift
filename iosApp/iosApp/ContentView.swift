@@ -41,7 +41,7 @@ private struct ConfirmationSheetItem: Identifiable {
 }
 
 struct ContentView: View {
-    @Environment(\.scenePhase) private var scenePhase
+    let dispatch: (SendriftAction) -> Void
     @Environment(\.colorScheme) private var systemColorScheme
     @State private var observableStore = SendriftObservableStore()
     @State private var selectedTab: SendriftTab = .nearby
@@ -132,27 +132,17 @@ struct ContentView: View {
         .task {
             await observableStore.observeLifecycle()
         }
-        .onChange(of: scenePhase, initial: true) { _, newPhase in
-            switch newPhase {
-            case .active:
-                observableStore.dispatch(SendriftActionOnForeground.shared)
-            case .background:
-                observableStore.dispatch(SendriftActionOnBackground.shared)
-            default:
-                break
-            }
-        }
         .sheet(
             item: Binding(
                 get: { confirmationItem },
                 set: { newItem in
                     if newItem == nil, let current = confirmationItem {
                         if current.isIncoming {
-                            observableStore.dispatch(
+                            dispatch(
                                 SendriftActionDeclineTransfer(sessionId: current.session.sessionId)
                             )
                         } else {
-                            observableStore.dispatch(
+                            dispatch(
                                 SendriftActionCancelSendConfirmation(sessionId: current.session.sessionId)
                             )
                         }
@@ -168,22 +158,22 @@ struct ContentView: View {
                 expiresAtMs: item.expiresAtMs,
                 onPrimary: {
                     if item.isIncoming {
-                        observableStore.dispatch(
+                        dispatch(
                             SendriftActionAcceptTransfer(sessionId: item.session.sessionId)
                         )
                     } else {
-                        observableStore.dispatch(
+                        dispatch(
                             SendriftActionConfirmSend(sessionId: item.session.sessionId)
                         )
                     }
                 },
                 onSecondary: {
                     if item.isIncoming {
-                        observableStore.dispatch(
+                        dispatch(
                             SendriftActionDeclineTransfer(sessionId: item.session.sessionId)
                         )
                     } else {
-                        observableStore.dispatch(
+                        dispatch(
                             SendriftActionCancelSendConfirmation(sessionId: item.session.sessionId)
                         )
                     }
@@ -239,18 +229,14 @@ struct ContentView: View {
                     switch selectedTab {
                     case .nearby:
                         NearbyDevicesView(
-                            peers: observableStore.state.discoveredPeers,
-                            discoveryStatus: observableStore.state.discoveryStatus,
-                            isDiscovering: observableStore.state.isDiscovering,
-                            isAutoDiscoveryPaused: observableStore.state.isAutoDiscoveryPaused,
+                            state: observableStore.state,
                             isTransferActive: isTransferActive,
-                            transferState: observableStore.state.transferState,
                             viewport: .compact,
                             sidebarOpen: false,
                             showDockedStrip: true,
                             bottomPadding: 92,
                             onOpenTransfers: { selectedTab = .queue },
-                            onAction: observableStore.dispatch
+                            onAction: dispatch
                         )
                     case .queue:
                         ActiveTransferView(
@@ -258,7 +244,7 @@ struct ContentView: View {
                             recent: recentCompleted,
                             inline: false,
                             bottomPadding: 92,
-                            onAction: observableStore.dispatch,
+                            onAction: dispatch,
                             onNavigateToNearby: { selectedTab = .nearby },
                             onNavigateToHistory: { selectedTab = .history }
                         )
@@ -268,7 +254,7 @@ struct ContentView: View {
                             searchQuery: observableStore.state.searchQuery,
                             selectedStatusFilter: observableStore.state.selectedStatusFilter,
                             bottomPadding: 92,
-                            onAction: observableStore.dispatch
+                            onAction: dispatch
                         )
                     }
                 }
@@ -281,23 +267,48 @@ struct ContentView: View {
     }
 
     private var compactHeader: some View {
-        HStack(spacing: 12) {
-            HStack(spacing: 10) {
-                SendriftLogoMark(size: 32)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(localDeviceName) · Local Wi-Fi")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(SendriftColors.inkSecondary)
-                        .lineLimit(1)
+        VStack(spacing: 10) {
+            HStack(spacing: 12) {
+                HStack(spacing: 10) {
+                    SendriftLogoMark(size: 32)
                     Text("Sendrift")
                         .font(.title2.weight(.bold))
                         .foregroundStyle(SendriftColors.inkPrimary)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 8)
+
+                HStack(spacing: 8) {
+                    if selectedTab == .nearby {
+                        CircleIconButtonView(
+                            systemImage: "arrow.clockwise",
+                            accessibilityLabel: "Refresh nearby devices",
+                            size: 44
+                        ) {
+                            dispatch(SendriftActionRefreshDiscovery.shared)
+                        }
+                    }
+
+                    CircleIconButtonView(
+                        systemImage: effectiveDark ? "sun.max" : "moon",
+                        accessibilityLabel: effectiveDark ? "Switch to light theme" : "Switch to dark theme",
+                        size: 44
+                    ) {
+                        themeOverride = effectiveDark ? .light : .dark
+                    }
                 }
             }
 
-            Spacer(minLength: 8)
+            HStack(spacing: 12) {
+                Text("\(localDeviceName) · Local Wi-Fi")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(SendriftColors.inkSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
 
-            HStack(spacing: 8) {
+                Spacer(minLength: 8)
+
                 switch selectedTab {
                 case .nearby:
                     let live = !observableStore.state.isAutoDiscoveryPaused && observableStore.state.isDiscovering
@@ -306,9 +317,9 @@ struct ContentView: View {
                         : "Live · \(observableStore.state.discoveredPeers.count) nearby"
                     Button {
                         if observableStore.state.isDiscovering {
-                            observableStore.dispatch(SendriftActionStopDiscovery.shared)
+                            dispatch(SendriftActionStopDiscovery.shared)
                         } else {
-                            observableStore.dispatch(SendriftActionStartDiscovery.shared)
+                            dispatch(SendriftActionStartDiscovery.shared)
                         }
                     } label: {
                         StatusPillView(
@@ -319,14 +330,7 @@ struct ContentView: View {
                         )
                     }
                     .buttonStyle(.plain)
-
-                    CircleIconButtonView(
-                        systemImage: "arrow.clockwise",
-                        accessibilityLabel: "Refresh nearby devices",
-                        size: 38
-                    ) {
-                        observableStore.dispatch(SendriftActionRefreshDiscovery.shared)
-                    }
+                    .fixedSize()
 
                 case .queue:
                     let live = !observableStore.state.isAutoDiscoveryPaused && observableStore.state.isDiscovering
@@ -338,6 +342,7 @@ struct ContentView: View {
                         foreground: live ? SendriftColors.onSageContainer : SendriftColors.onAmberContainer,
                         systemImage: "wifi"
                     )
+                    .fixedSize()
 
                 case .history:
                     StatusPillView(
@@ -346,20 +351,13 @@ struct ContentView: View {
                         foreground: SendriftColors.onSageContainer,
                         systemImage: "checkmark.circle"
                     )
-                }
-
-                CircleIconButtonView(
-                    systemImage: effectiveDark ? "sun.max" : "moon",
-                    accessibilityLabel: effectiveDark ? "Switch to light theme" : "Switch to dark theme",
-                    size: 38
-                ) {
-                    themeOverride = effectiveDark ? .light : .dark
+                    .fixedSize()
                 }
             }
         }
         .padding(.horizontal, 20)
-        .padding(.top, 12)
-        .padding(.bottom, 10)
+        .padding(.top, 14)
+        .padding(.bottom, 12)
     }
 
     private var compactBottomBar: some View {
@@ -514,18 +512,14 @@ struct ContentView: View {
 
                                 HStack(alignment: .top, spacing: gap) {
                                     NearbyDevicesView(
-                                        peers: observableStore.state.discoveredPeers,
-                                        discoveryStatus: observableStore.state.discoveryStatus,
-                                        isDiscovering: observableStore.state.isDiscovering,
-                                        isAutoDiscoveryPaused: observableStore.state.isAutoDiscoveryPaused,
+                                        state: observableStore.state,
                                         isTransferActive: isTransferActive,
-                                        transferState: observableStore.state.transferState,
                                         viewport: viewport,
                                         sidebarOpen: sidebarOpen,
                                         showDockedStrip: false,
                                         horizontalPadding: 0,
                                         onOpenTransfers: { selectedTab = .queue },
-                                        onAction: observableStore.dispatch
+                                        onAction: dispatch
                                     )
                                     .frame(width: max(220, leftWidth))
 
@@ -534,7 +528,7 @@ struct ContentView: View {
                                         recent: recentCompleted,
                                         inline: true,
                                         horizontalPadding: 0,
-                                        onAction: observableStore.dispatch,
+                                        onAction: dispatch,
                                         onNavigateToNearby: { selectedTab = .nearby },
                                         onNavigateToHistory: { selectedTab = .history }
                                     )
@@ -547,19 +541,15 @@ struct ContentView: View {
                             ScrollView {
                                 VStack(spacing: 20) {
                                     NearbyDevicesView(
-                                        peers: observableStore.state.discoveredPeers,
-                                        discoveryStatus: observableStore.state.discoveryStatus,
-                                        isDiscovering: observableStore.state.isDiscovering,
-                                        isAutoDiscoveryPaused: observableStore.state.isAutoDiscoveryPaused,
+                                        state: observableStore.state,
                                         isTransferActive: isTransferActive,
-                                        transferState: observableStore.state.transferState,
                                         viewport: viewport,
                                         sidebarOpen: sidebarOpen,
                                         showDockedStrip: false,
                                         scrollable: false,
                                         horizontalPadding: 0,
                                         onOpenTransfers: { selectedTab = .queue },
-                                        onAction: observableStore.dispatch
+                                        onAction: dispatch
                                     )
                                     ActiveTransferView(
                                         transferState: observableStore.state.transferState,
@@ -567,7 +557,7 @@ struct ContentView: View {
                                         inline: true,
                                         scrollable: false,
                                         horizontalPadding: 0,
-                                        onAction: observableStore.dispatch,
+                                        onAction: dispatch,
                                         onNavigateToNearby: { selectedTab = .nearby },
                                         onNavigateToHistory: { selectedTab = .history }
                                     )
@@ -583,7 +573,7 @@ struct ContentView: View {
                             recent: recentCompleted,
                             inline: false,
                             horizontalPadding: 0,
-                            onAction: observableStore.dispatch,
+                            onAction: dispatch,
                             onNavigateToNearby: { selectedTab = .nearby },
                             onNavigateToHistory: { selectedTab = .history }
                         )
@@ -597,7 +587,7 @@ struct ContentView: View {
                             searchQuery: observableStore.state.searchQuery,
                             selectedStatusFilter: observableStore.state.selectedStatusFilter,
                             horizontalPadding: 0,
-                            onAction: observableStore.dispatch
+                            onAction: dispatch
                         )
                         .frame(maxWidth: 680, maxHeight: .infinity, alignment: .topLeading)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -694,9 +684,9 @@ struct ContentView: View {
                     HStack(spacing: 6) {
                         Button {
                             if observableStore.state.isDiscovering {
-                                observableStore.dispatch(SendriftActionStopDiscovery.shared)
+                                dispatch(SendriftActionStopDiscovery.shared)
                             } else {
-                                observableStore.dispatch(SendriftActionStartDiscovery.shared)
+                                dispatch(SendriftActionStartDiscovery.shared)
                             }
                         } label: {
                             Text(observableStore.state.isDiscovering ? "Pause" : "Resume")
@@ -710,7 +700,7 @@ struct ContentView: View {
                         .buttonStyle(.plain)
 
                         Button {
-                            observableStore.dispatch(SendriftActionRefreshDiscovery.shared)
+                            dispatch(SendriftActionRefreshDiscovery.shared)
                         } label: {
                             Text("Refresh")
                                 .font(.caption.weight(.medium))
@@ -758,79 +748,91 @@ private struct ConfirmationTransferSheetView: View {
 
         VStack(spacing: 0) {
             // Contextual Header
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 CircleIconButtonView(
                     systemImage: "arrow.left",
                     accessibilityLabel: "Go back",
-                    size: 36,
+                    size: 44,
                     action: onSecondary
                 )
-                Text("Confirm transfer")
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(SendriftColors.inkPrimary)
-                    .lineLimit(1)
-                Spacer()
-                StatusPillView(
-                    label: isIncoming ? "Awaiting code" : "Review items",
-                    background: SendriftColors.amberContainer,
-                    foreground: SendriftColors.onAmberContainer
-                )
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(isIncoming ? "Incoming transfer" : "Confirm transfer")
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(SendriftColors.inkPrimary)
+                        .lineLimit(1)
+                    StatusPillView(
+                        label: isIncoming ? "Awaiting code" : "Review items",
+                        background: SendriftColors.amberContainer,
+                        foreground: SendriftColors.onAmberContainer
+                    )
+                }
+                Spacer(minLength: 0)
             }
             .padding(.horizontal, 20)
             .padding(.top, 18)
-            .padding(.bottom, 12)
+            .padding(.bottom, 14)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    // Participants Row
-                    HStack(spacing: 8) {
-                        HStack(spacing: 8) {
+                    // Participants Card (stacked vertically so avatars & device names never clip on mobile)
+                    VStack(spacing: 10) {
+                        HStack(spacing: 12) {
                             Circle()
                                 .fill(SendriftColors.surface)
-                                .frame(width: 34, height: 34)
+                                .frame(width: 40, height: 40)
                                 .overlay(
                                     Image(systemName: isIncoming ? deviceSymbolName(for: session.peer.os) : "iphone")
-                                        .font(.system(size: 14, weight: .semibold))
+                                        .font(.system(size: 16, weight: .semibold))
                                         .foregroundStyle(SendriftColors.inkPrimary)
                                 )
-                            VStack(alignment: .leading, spacing: 1) {
+                                .fixedSize()
+                            VStack(alignment: .leading, spacing: 2) {
                                 Text(isIncoming ? "From" : "From (You)")
-                                    .font(.caption2.weight(.medium))
+                                    .font(.caption.weight(.medium))
                                     .foregroundStyle(SendriftColors.inkSecondary)
                                 Text(fromName)
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(SendriftColors.inkPrimary)
                                     .lineLimit(1)
+                                    .truncationMode(.tail)
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
 
-                        Image(systemName: "arrow.right")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(SendriftColors.terracotta)
+                        HStack(spacing: 12) {
+                            Image(systemName: "arrow.down")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(SendriftColors.terracotta)
+                                .frame(width: 40)
+                            Rectangle()
+                                .fill(SendriftColors.border)
+                                .frame(height: 1)
+                        }
 
-                        HStack(spacing: 8) {
-                            VStack(alignment: .trailing, spacing: 1) {
+                        HStack(spacing: 12) {
+                            Circle()
+                                .fill(SendriftColors.terracottaContainer)
+                                .frame(width: 40, height: 40)
+                                .overlay(
+                                    Image(systemName: isIncoming ? "iphone" : deviceSymbolName(for: session.peer.os))
+                                        .font(.system(size: 16, weight: .semibold))
+                                        .foregroundStyle(SendriftColors.onTerracottaContainer)
+                                )
+                                .fixedSize()
+                            VStack(alignment: .leading, spacing: 2) {
                                 Text(isIncoming ? "To (You)" : "To")
-                                    .font(.caption2.weight(.medium))
+                                    .font(.caption.weight(.medium))
                                     .foregroundStyle(SendriftColors.inkSecondary)
                                 Text(toName)
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(SendriftColors.inkPrimary)
                                     .lineLimit(1)
+                                    .truncationMode(.tail)
                             }
-                            Circle()
-                                .fill(SendriftColors.terracottaContainer)
-                                .frame(width: 34, height: 34)
-                                .overlay(
-                                    Image(systemName: isIncoming ? "iphone" : deviceSymbolName(for: session.peer.os))
-                                        .font(.system(size: 14, weight: .semibold))
-                                        .foregroundStyle(SendriftColors.onTerracottaContainer)
-                                )
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .frame(maxWidth: .infinity, alignment: .trailing)
                     }
-                    .padding(12)
+                    .padding(14)
                     .sendriftCard(background: SendriftColors.tonalSurface, cornerRadius: 20)
 
                     // 4-Digit Verification Code Card
@@ -926,28 +928,30 @@ private struct ConfirmationTransferSheetView: View {
             HStack(spacing: 12) {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(SendriftColors.tonalSurface)
-                    .frame(width: 36, height: 36)
+                    .frame(width: 40, height: 40)
                     .overlay(
                         Image(systemName: itemSymbolName(for: item))
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(tint)
                     )
+                    .fixedSize()
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.fileName)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(SendriftColors.inkPrimary)
                         .lineLimit(1)
+                        .truncationMode(.tail)
                     Text(itemTypeLabel(for: item))
                         .font(.caption)
                         .foregroundStyle(SendriftColors.inkSecondary)
                 }
-
-                Spacer(minLength: 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
                 Text(item.kind == .link ? "URL" : formatBytes(item.sizeBytes))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(SendriftColors.inkSecondary)
+                    .fixedSize()
             }
 
             if let snippet = item.textContent, !snippet.isEmpty {

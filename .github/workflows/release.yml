@@ -32,6 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
+      signaling_ws_url: ${{ steps.signaling.outputs.url }}
       version_name: ${{ steps.version.outputs.version_name }}
       version_code: ${{ steps.version.outputs.version_code }}
       tag_name: ${{ steps.version.outputs.tag_name }}
@@ -47,6 +48,18 @@ jobs:
             echo "::error::Release only runs from main, not ${{ github.ref_name }}"
             exit 1
           fi
+
+      - name: Verify the production signaling Worker URL
+        id: signaling
+        env:
+          SIGNALING_WS_URL: ${{ vars.PUBLIC_SIGNALING_URL || vars.SENDRIFT_SIGNALING_URL }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$SIGNALING_WS_URL" =~ ^wss://[^/?#[:space:]]+/ws$ ]]; then
+            echo "::error::Set PUBLIC_SIGNALING_URL or SENDRIFT_SIGNALING_URL to the shared production wss://.../ws endpoint."
+            exit 1
+          fi
+          echo "url=$SIGNALING_WS_URL" >> "$GITHUB_OUTPUT"
 
       - name: Calculate next version
         id: version
@@ -205,7 +218,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           REQUIRE_RELEASE_SIGNING: "true"
-          SENDRIFT_SIGNALING_URL: ${{ vars.SENDRIFT_SIGNALING_URL }}
+          SENDRIFT_SIGNALING_URL: ${{ needs.prepare.outputs.signaling_ws_url }}
         run: ./gradlew :androidApp:bundleRelease :androidApp:assembleRelease --no-daemon
 
       - name: Verify release signatures, version metadata, and alignment
@@ -342,6 +355,7 @@ jobs:
         env:
           VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
           VERSION_CODE: ${{ needs.prepare.outputs.version_code }}
+          SENDRIFT_SIGNALING_URL: ${{ needs.prepare.outputs.signaling_ws_url }}
         run: |
           set -euo pipefail
           DERIVED_DATA="$RUNNER_TEMP/ios-release-derived"
@@ -353,6 +367,7 @@ jobs:
             -derivedDataPath "$DERIVED_DATA" \
             MARKETING_VERSION="$VERSION_NAME" \
             CURRENT_PROJECT_VERSION="$VERSION_CODE" \
+            SENDRIFT_SIGNALING_URL="$SENDRIFT_SIGNALING_URL" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             DEVELOPMENT_TEAM="" \
@@ -362,6 +377,11 @@ jobs:
           test -f "$INFO_PLIST"
           SHORT_VER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$INFO_PLIST")
           BUILD_VER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$INFO_PLIST")
+          SIGNALING_URL=$(/usr/libexec/PlistBuddy -c "Print :SendriftSignalingURL" "$INFO_PLIST")
+          if [ "$SIGNALING_URL" != "$SENDRIFT_SIGNALING_URL" ]; then
+            echo "::error::iOS signaling URL differs from the production Worker URL"
+            exit 1
+          fi
           echo "iOS Info.plist CFBundleShortVersionString=$SHORT_VER, CFBundleVersion=$BUILD_VER"
           if [ "$SHORT_VER" != "$VERSION_NAME" ] || [ "$BUILD_VER" != "$VERSION_CODE" ]; then
             echo "::error::iOS version mismatch! Expected ${VERSION_NAME} (${VERSION_CODE}), got ${SHORT_VER} (${BUILD_VER})"
@@ -392,7 +412,7 @@ jobs:
       - name: Run JVM tests and build macOS app bundle
         env:
           VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
-          SENDRIFT_SIGNALING_URL: ${{ vars.SENDRIFT_SIGNALING_URL }}
+          SENDRIFT_SIGNALING_URL: ${{ needs.prepare.outputs.signaling_ws_url }}
         run: ./gradlew :shared:jvmTest :desktopApp:createDistributable --no-daemon
 
       - name: Verify macOS app bundle and version metadata
@@ -580,7 +600,7 @@ jobs:
       - name: Run JVM tests and build Windows EXE
         env:
           VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
-          SENDRIFT_SIGNALING_URL: ${{ vars.SENDRIFT_SIGNALING_URL }}
+          SENDRIFT_SIGNALING_URL: ${{ needs.prepare.outputs.signaling_ws_url }}
         run: .\gradlew.bat :shared:jvmTest :desktopApp:packageExe --no-daemon
 
       - name: Collect and verify Windows EXE
@@ -639,7 +659,7 @@ jobs:
       - name: Run JVM tests and build Linux DEB
         env:
           VERSION_NAME: ${{ needs.prepare.outputs.version_name }}
-          SENDRIFT_SIGNALING_URL: ${{ vars.SENDRIFT_SIGNALING_URL }}
+          SENDRIFT_SIGNALING_URL: ${{ needs.prepare.outputs.signaling_ws_url }}
         run: ./gradlew :shared:jvmTest :desktopApp:packageDeb --no-daemon
 
       - name: Collect and verify Linux DEB

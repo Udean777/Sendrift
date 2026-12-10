@@ -3,6 +3,7 @@ package id.sendrift.com.core.di
 import app.cash.sqldelight.db.SqlDriver
 import id.sendrift.com.core.database.DatabaseDriverFactory
 import id.sendrift.com.features.transfer.data.LocalDiscoveryDriverFactory
+import id.sendrift.com.features.transfer.data.WebRelayBridge
 import id.sendrift.com.features.transfer.domain.LocalDiscoveryDriver
 import id.sendrift.com.features.transfer.domain.PeerSessionTransport
 import id.sendrift.com.features.transfer.presentation.SendriftTransferStore
@@ -43,7 +44,11 @@ class DesktopSendrift(
     suspend fun close() {
         store.clear()
         try {
-            app.koin.get<LocalDiscoveryDriver>().stop()
+            try {
+                app.koin.getOrNull<WebRelayBridge>()?.close()
+            } finally {
+                app.koin.get<LocalDiscoveryDriver>().stop()
+            }
         } finally {
             job.cancelAndJoin()
             try {

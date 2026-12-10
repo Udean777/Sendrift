@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import {
   ArrowCircleDownIcon,
+  ArrowDownIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
   ArrowsClockwiseIcon,
@@ -44,6 +45,7 @@ import type { TransferItem, WebPeerDevice } from '../../lib/transfer/models';
 
 const iconMap = {
   arrow_back: { component: ArrowLeftIcon },
+  arrow_downward: { component: ArrowDownIcon },
   arrow_forward: { component: ArrowRightIcon },
   arrow_outward: { component: ArrowUpRightIcon },
   audio_file: { component: FileAudioIcon },

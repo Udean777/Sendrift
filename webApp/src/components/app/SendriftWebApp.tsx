@@ -234,11 +234,11 @@ export function SendriftWebApp({ signalingUrl }: SendriftWebAppProps) {
   const connected = connectionStatus === 'connected';
   const busy = ['ConfirmingSend', 'WaitingForPeerApproval', 'AwaitingApproval', 'Transferring'].includes(transferState.kind);
   const discoveryLabel = discoveryPaused ? 'Paused'
-    : connected ? `Live · ${peers.length} nearby`
+    : connected ? `Connected · ${peers.length} nearby`
     : connectionStatus === 'reconnecting' ? 'Reconnecting'
     : connectionStatus === 'disconnected' ? 'Disconnected' : 'Connecting';
   const sidebarStatusLabel = discoveryPaused ? 'Paused'
-    : connected ? 'Discovering'
+    : connected ? 'Connected'
     : connectionStatus === 'reconnecting' ? 'Reconnecting'
     : connectionStatus === 'disconnected' ? 'Disconnected' : 'Connecting';
   const networkLabel = activeRoomCode ? `Room ${activeRoomCode}` : 'Local network';
@@ -402,32 +402,43 @@ export function SendriftWebApp({ signalingUrl }: SendriftWebAppProps) {
 
         {/* Mobile Header */}
         <header className="sr-workspace-header">
-          <div className="sr-column sr-identity">
+          <div className="sr-mobile-header-top">
+            <span className="sr-inline sr-mobile-brand">
+              <SendriftLogo size={30} />
+              <span className="sr-brand" aria-hidden="true">Sendrift</span>
+            </span>
+            <div className="sr-inline sr-mobile-header-actions">
+              {tab === 'devices' && (
+                <button type="button" className="sr-icon-button" aria-label="Refresh nearby devices"
+                  disabled={busy} onClick={handleRefreshDiscovery}>
+                  <Icon name="refresh" size={18} />
+                </button>
+              )}
+              <button type="button" className="sr-icon-button" aria-label={`Device and connection settings for ${deviceName}`}
+                onClick={() => setSettingsOpen(true)}>
+                <Icon name="settings" size={18} />
+              </button>
+              <button type="button" className="sr-icon-button"
+                aria-label={darkTheme ? 'Switch to light theme' : 'Switch to dark theme'}
+                onClick={toggleTheme}>
+                <Icon name={darkTheme ? 'light_mode' : 'dark_mode'} size={18} />
+              </button>
+            </div>
+          </div>
+          <div className="sr-mobile-header-meta">
             <button type="button" className="sr-identity-link sr-label sr-muted sr-truncate"
               onClick={() => setSettingsOpen(true)} aria-label={`Device and connection settings for ${deviceName}`}
               title={`${deviceName} · ${networkLabel}`}>
               {deviceName} · {networkLabel}
             </button>
-            <span className="sr-inline">
-              <SendriftLogo size={26} />
-              <span className="sr-brand" aria-hidden="true">Sendrift</span>
-            </span>
-          </div>
-          <div className="sr-inline">
             {tab === 'history' ? (
               <span className="sr-badge sr-good"><Icon name="cloud_done" size={14} />Local · History</span>
             ) : tab === 'devices' ? (
-              <>
-                <button type="button" className={`sr-badge sr-discovery ${connected && !discoveryPaused ? 'sr-good' : 'sr-warning'}`}
-                  aria-label={`${discoveryPaused ? 'Resume' : 'Pause'} discovery. ${discoveryLabel}`}
-                  onClick={() => setDiscoveryPaused(!discoveryPaused)}>
-                  <Icon name={discoveryPaused ? 'play_arrow' : 'pause'} size={14} />{discoveryLabel}
-                </button>
-                <button type="button" className="sr-icon-button" aria-label="Refresh nearby devices"
-                  disabled={busy} onClick={handleRefreshDiscovery}>
-                  <Icon name="refresh" />
-                </button>
-              </>
+              <button type="button" className={`sr-badge sr-discovery ${connected && !discoveryPaused ? 'sr-good' : 'sr-warning'}`}
+                aria-label={`${discoveryPaused ? 'Resume' : 'Pause'} discovery. ${discoveryLabel}`}
+                onClick={() => setDiscoveryPaused(!discoveryPaused)}>
+                <Icon name={discoveryPaused ? 'play_arrow' : 'pause'} size={14} />{discoveryLabel}
+              </button>
             ) : (
               <span className={`sr-badge ${connected && !discoveryPaused ? 'sr-good' : 'sr-warning'}`}>
                 <Icon name="wifi" size={14} />{discoveryLabel}
@@ -440,7 +451,7 @@ export function SendriftWebApp({ signalingUrl }: SendriftWebAppProps) {
           {tab === 'devices' && (
             <div className="sr-nearby-layout">
               <div className="sr-split-left">
-                <DevicesPanel peers={peers} paused={discoveryPaused} connected={connected} roomCode={activeRoomCode}
+                <DevicesPanel peers={peers} paused={discoveryPaused} connectionStatus={connectionStatus} roomCode={activeRoomCode}
                   busy={busy} onOpenSettings={() => setSettingsOpen(true)}
                   onSendItems={(peer, items: TransferItem[]) => engineRef.current?.prepareSend(peer, items)} />
                 <div className="sr-mobile-only">
