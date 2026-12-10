@@ -2,32 +2,57 @@ import SwiftUI
 import UIKit
 import Shared
 
+enum SendriftViewport: Equatable {
+    case compact
+    case landscapePhone
+    case medium
+    case expanded
+
+    static func resolve(size: CGSize) -> SendriftViewport {
+        if size.width < 600 {
+            return .compact
+        }
+        if size.height < 500 {
+            return .landscapePhone
+        }
+        if size.width < 1024 {
+            return .medium
+        }
+        return .expanded
+    }
+}
+
 enum SendriftColors {
-    static let canvas = adaptive(light: 0xF5F6FA, dark: 0x0D0F14)
-    static let surface = adaptive(light: 0xFFFFFF, dark: 0x161922)
-    static let tonalSurface = adaptive(light: 0xECEFF6, dark: 0x1E2330)
-    static let border = adaptive(light: 0xDDE1EC, dark: 0x2B3242)
-    static let inkPrimary = adaptive(light: 0x111318, dark: 0xF3F5F9)
-    static let inkSecondary = adaptive(light: 0x4E5565, dark: 0x9DA6B8)
+    static let canvas = adaptive(light: 0xF4EFE6, dark: 0x14130E)
+    static let surface = adaptive(light: 0xFFFDF9, dark: 0x1D1C16)
+    static let tonalSurface = adaptive(light: 0xEAE3D5, dark: 0x2B2A24)
+    static let insetHigh = adaptive(light: 0xDED5C6, dark: 0x3B3933)
+    static let border = adaptive(light: 0xD8CFC0, dark: 0x59413C)
+    static let inkPrimary = adaptive(light: 0x1F2421, dark: 0xE7E2D9)
+    static let inkSecondary = adaptive(light: 0x575D59, dark: 0xE1BFB8)
 
-    static let cobaltBlue = adaptive(light: 0x1A66FF, dark: 0x5492FF)
-    static let onCobaltBlue = adaptive(light: 0xFFFFFF, dark: 0x071B45)
-    static let cobaltContainer = adaptive(light: 0xDCE8FF, dark: 0x162C59)
-    static let onCobaltContainer = adaptive(light: 0x0B3799, dark: 0xBFD7FF)
+    static let inverseSurface = Color(red: 31 / 255, green: 36 / 255, blue: 33 / 255)
+    static let onInverseSurface = Color(red: 255 / 255, green: 253 / 255, blue: 249 / 255)
+    static let inverseAccent = Color(red: 255 / 255, green: 180 / 255, blue: 164 / 255)
 
-    static let signalRed = adaptive(light: 0xE12D26, dark: 0xFF5C54)
-    static let onSignalRed = adaptive(light: 0xFFFFFF, dark: 0x3E0806)
-    static let signalRedContainer = adaptive(light: 0xFFE2E0, dark: 0x4B1918)
-    static let onSignalRedContainer = adaptive(light: 0x9E1510, dark: 0xFFC7C4)
+    static let terracotta = adaptive(light: 0xB83A21, dark: 0xFFB4A4)
+    static let onTerracotta = adaptive(light: 0xFFFFFF, dark: 0x640D00)
+    static let terracottaContainer = adaptive(light: 0xFCEAE6, dark: 0xB83A21)
+    static let onTerracottaContainer = adaptive(light: 0x7A2110, dark: 0xFFDED7)
 
-    static let emeraldGreen = adaptive(light: 0x087D43, dark: 0x2AD17E)
-    static let onEmeraldGreen = adaptive(light: 0xFFFFFF, dark: 0x062917)
-    static let emeraldContainer = adaptive(light: 0xD9F9E6, dark: 0x113924)
-    static let onEmeraldContainer = adaptive(light: 0x06562E, dark: 0xA9F5C9)
+    static let sage = adaptive(light: 0x245C43, dark: 0x99D3B3)
+    static let onSage = adaptive(light: 0xFFFFFF, dark: 0x003824)
+    static let sageContainer = adaptive(light: 0xE0EFE7, dark: 0x19533A)
+    static let onSageContainer = adaptive(light: 0x245C43, dark: 0x8BC5A6)
 
-    static let amberGold = adaptive(light: 0xD97706, dark: 0xFBBF24)
-    static let amberContainer = adaptive(light: 0xFEF0C7, dark: 0x423009)
-    static let onAmberContainer = adaptive(light: 0x8A4B03, dark: 0xFDE68A)
+    static let danger = adaptive(light: 0xBA1A1A, dark: 0xFFB4AB)
+    static let onDanger = adaptive(light: 0xFFFFFF, dark: 0x690005)
+    static let dangerContainer = adaptive(light: 0xFFDAD6, dark: 0x93000A)
+    static let onDangerContainer = adaptive(light: 0x93000A, dark: 0xFFDAD6)
+
+    static let amber = adaptive(light: 0xB45309, dark: 0xFBBF24)
+    static let amberContainer = adaptive(light: 0xFEF3C7, dark: 0x47320F)
+    static let onAmberContainer = adaptive(light: 0x78350F, dark: 0xFEF3C7)
 
     private static func adaptive(light: UInt32, dark: UInt32) -> Color {
         Color(
@@ -44,10 +69,10 @@ enum SendriftColors {
     }
 }
 
-struct SendriftPanelModifier: ViewModifier {
+struct SendriftCardModifier: ViewModifier {
     var background: Color = SendriftColors.surface
     var borderColor: Color = SendriftColors.border
-    var cornerRadius: CGFloat = 14
+    var cornerRadius: CGFloat = 20
 
     func body(content: Content) -> some View {
         content
@@ -63,13 +88,13 @@ struct SendriftPanelModifier: ViewModifier {
 }
 
 extension View {
-    func sendriftPanel(
+    func sendriftCard(
         background: Color = SendriftColors.surface,
         borderColor: Color = SendriftColors.border,
-        cornerRadius: CGFloat = 14
+        cornerRadius: CGFloat = 20
     ) -> some View {
         modifier(
-            SendriftPanelModifier(
+            SendriftCardModifier(
                 background: background,
                 borderColor: borderColor,
                 cornerRadius: cornerRadius
@@ -78,187 +103,242 @@ extension View {
     }
 }
 
-struct StatusTagView: View {
+struct StatusPillView: View {
     let label: String
     let background: Color
     let foreground: Color
+    var systemImage: String? = nil
+    var showDot: Bool = false
+    var dotColor: Color? = nil
 
     var body: some View {
-        Text(label)
-            .font(.system(size: 11, weight: .bold))
-            .tracking(0.3)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(background)
-            )
-            .foregroundStyle(foreground)
-    }
-}
-
-struct OsBadgeView: View {
-    let os: DeviceOS
-
-    private var colors: (Color, Color) {
-        switch os {
-        case .android:
-            return (SendriftColors.emeraldContainer, SendriftColors.onEmeraldContainer)
-        case .ios, .macos:
-            return (SendriftColors.cobaltContainer, SendriftColors.onCobaltContainer)
-        case .windows, .linux:
-            return (SendriftColors.amberContainer, SendriftColors.onAmberContainer)
-        }
-    }
-
-    var body: some View {
-        StatusTagView(
-            label: displayOSName(os).uppercased(),
-            background: colors.0,
-            foreground: colors.1
-        )
-    }
-}
-
-struct BeaconDotView: View {
-    let isActive: Bool
-    let color: Color
-
-    @State private var pulse = false
-
-    var body: some View {
-        ZStack {
-            if isActive {
+        HStack(spacing: 5) {
+            if showDot {
                 Circle()
-                    .fill(color.opacity(pulse ? 0.18 : 0.42))
-                    .frame(width: 14, height: 14)
-                    .animation(
-                        .easeInOut(duration: 0.85).repeatForever(autoreverses: true),
-                        value: pulse
-                    )
+                    .fill(dotColor ?? foreground)
+                    .frame(width: 6, height: 6)
+            } else if let systemImage {
+                Image(systemName: systemImage)
+                    .font(.system(size: 11, weight: .semibold))
             }
-            Circle()
-                .fill(color)
-                .frame(width: 8, height: 8)
+            Text(label)
+                .font(.caption.weight(.medium))
+                .lineLimit(1)
         }
-        .frame(width: 14, height: 14)
-        .onAppear {
-            pulse = isActive
-        }
-        .onChange(of: isActive) { _, active in
-            pulse = active
-        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(Capsule().fill(background))
+        .foregroundStyle(foreground)
     }
 }
 
-struct ScanningLineView: View {
-    let color: Color
-
-    @State private var sweep = false
+struct CircleIconButtonView: View {
+    let systemImage: String
+    let accessibilityLabel: String
+    var background: Color = SendriftColors.surface
+    var foreground: Color = SendriftColors.inkPrimary
+    var size: CGFloat = 38
+    var disabled: Bool = false
+    let action: () -> Void
 
     var body: some View {
-        GeometryReader { proxy in
-            let width = proxy.size.width
-            let segmentWidth = max(48, width * 0.34)
-            let startX = -segmentWidth
-            let endX = width
-
-            ZStack(alignment: .leading) {
-                Capsule()
-                    .fill(SendriftColors.tonalSurface)
-                Capsule()
-                    .fill(color)
-                    .frame(width: segmentWidth)
-                    .offset(x: sweep ? endX : startX)
-                    .animation(
-                        .easeInOut(duration: 1.15).repeatForever(autoreverses: false),
-                        value: sweep
-                    )
-            }
-            .clipShape(Capsule())
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(disabled ? foreground.opacity(0.45) : foreground)
+                .frame(width: size, height: size)
+                .background(Circle().fill(background))
+                .overlay(Circle().stroke(SendriftColors.border, lineWidth: 1))
         }
-        .frame(height: 4)
-        .onAppear {
-            sweep = true
-        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .accessibilityLabel(accessibilityLabel)
     }
 }
 
 struct TransferProgressBarView: View {
     let progress: Double
-    let color: Color
+    var color: Color = SendriftColors.terracotta
+    var trackColor: Color = SendriftColors.tonalSurface
+    var height: CGFloat = 10
 
     var body: some View {
         let clamped = max(0.0, min(1.0, progress))
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
                 Capsule()
-                    .fill(SendriftColors.tonalSurface)
+                    .fill(trackColor)
                 Capsule()
                     .fill(color)
                     .frame(width: proxy.size.width * clamped)
             }
         }
-        .frame(height: 6)
+        .frame(height: height)
     }
 }
 
-struct SessionFilePreviewCard: View {
-    let items: [TransferItem]
+struct SendriftLogoMark: View {
+    var size: CGFloat = 28
 
     var body: some View {
-        let previewItems = Array(items.prefix(4))
-        let extraCount = max(0, items.count - previewItems.count)
+        Canvas { context, canvasSize in
+            let sx = canvasSize.width / 100.0
+            let sy = canvasSize.height / 100.0
 
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(previewItems, id: \.id) { item in
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) {
-                        if let tag = kindLabel(for: item.kind) {
-                            StatusTagView(
-                                label: tag,
-                                background: item.kind == .link ? SendriftColors.cobaltContainer : SendriftColors.emeraldContainer,
-                                foreground: item.kind == .link ? SendriftColors.onCobaltContainer : SendriftColors.onEmeraldContainer
-                            )
-                        }
-                        Text(item.fileName)
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(SendriftColors.inkPrimary)
-                            .lineLimit(1)
-                        Spacer(minLength: 8)
-                        Text(formatBytes(item.sizeBytes))
-                            .font(.caption.monospaced())
-                            .foregroundStyle(SendriftColors.inkSecondary)
-                    }
+            let bgRect = CGRect(x: 0, y: 0, width: canvasSize.width, height: canvasSize.height)
+            context.fill(
+                Path(roundedRect: bgRect, cornerSize: CGSize(width: 24 * sx, height: 24 * sy)),
+                with: .color(Color(red: 26/255, green: 32/255, blue: 30/255))
+            )
 
-                    if let textContent = item.textContent, !textContent.isEmpty {
-                        Text(textContent)
-                            .font(.caption)
-                            .foregroundStyle(SendriftColors.inkSecondary)
-                            .lineLimit(3)
-                    }
+            let topRect = CGRect(x: 18 * sx, y: 16 * sy, width: 64 * sx, height: 32 * sy)
+            context.fill(
+                Path(roundedRect: topRect, cornerSize: CGSize(width: 16 * sx, height: 16 * sy)),
+                with: .color(Color(red: 189/255, green: 65/255, blue: 32/255))
+            )
+
+            let bottomRect = CGRect(x: 18 * sx, y: 52 * sy, width: 64 * sx, height: 32 * sy)
+            context.fill(
+                Path(roundedRect: bottomRect, cornerSize: CGSize(width: 16 * sx, height: 16 * sy)),
+                with: .color(Color(red: 35/255, green: 98/255, blue: 70/255))
+            )
+
+            let bridgeRect = CGRect(x: 27 * sx, y: 42 * sy, width: 46 * sx, height: 16 * sy)
+            context.fill(
+                Path(bridgeRect),
+                with: .color(Color(red: 24/255, green: 61/255, blue: 46/255))
+            )
+
+            var topArrow = Path()
+            topArrow.move(to: CGPoint(x: 28 * sx, y: 50 * sy))
+            topArrow.addCurve(
+                to: CGPoint(x: 46 * sx, y: 34 * sy),
+                control1: CGPoint(x: 28 * sx, y: 39.5 * sy),
+                control2: CGPoint(x: 35.5 * sx, y: 34 * sy)
+            )
+            topArrow.addLine(to: CGPoint(x: 60 * sx, y: 34 * sy))
+            topArrow.addLine(to: CGPoint(x: 60 * sx, y: 28.5 * sy))
+            topArrow.addLine(to: CGPoint(x: 72 * sx, y: 38.5 * sy))
+            topArrow.addLine(to: CGPoint(x: 60 * sx, y: 48.5 * sy))
+            topArrow.addLine(to: CGPoint(x: 60 * sx, y: 42.5 * sy))
+            topArrow.addLine(to: CGPoint(x: 45.5 * sx, y: 42.5 * sy))
+            topArrow.addCurve(
+                to: CGPoint(x: 35 * sx, y: 50 * sy),
+                control1: CGPoint(x: 40 * sx, y: 42.5 * sy),
+                control2: CGPoint(x: 36.5 * sx, y: 45.5 * sy)
+            )
+            topArrow.closeSubpath()
+
+            var bottomArrow = Path()
+            bottomArrow.move(to: CGPoint(x: 72 * sx, y: 50 * sy))
+            bottomArrow.addCurve(
+                to: CGPoint(x: 54 * sx, y: 66 * sy),
+                control1: CGPoint(x: 72 * sx, y: 60.5 * sy),
+                control2: CGPoint(x: 64.5 * sx, y: 66 * sy)
+            )
+            bottomArrow.addLine(to: CGPoint(x: 40 * sx, y: 66 * sy))
+            bottomArrow.addLine(to: CGPoint(x: 40 * sx, y: 71.5 * sy))
+            bottomArrow.addLine(to: CGPoint(x: 28 * sx, y: 61.5 * sy))
+            bottomArrow.addLine(to: CGPoint(x: 40 * sx, y: 51.5 * sy))
+            bottomArrow.addLine(to: CGPoint(x: 40 * sx, y: 57.5 * sy))
+            bottomArrow.addLine(to: CGPoint(x: 54.5 * sx, y: 57.5 * sy))
+            bottomArrow.addCurve(
+                to: CGPoint(x: 65 * sx, y: 50 * sy),
+                control1: CGPoint(x: 60 * sx, y: 57.5 * sy),
+                control2: CGPoint(x: 63.5 * sx, y: 54.5 * sy)
+            )
+            bottomArrow.closeSubpath()
+
+            let ivory = Color(red: 254/255, green: 251/255, blue: 245/255)
+            context.fill(topArrow, with: .color(ivory))
+            context.fill(bottomArrow, with: .color(ivory))
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+struct SegmentedVerificationCodeView: View {
+    let code: String
+    var expiresAtMs: Int64 = 0
+
+    @State private var secondsRemaining: Int = 0
+
+    private var digits: [String] {
+        let padded = code.padding(toLength: 4, withPad: " ", startingAt: 0)
+        return padded.prefix(4).map { String($0) }
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 8) {
+                ForEach(Array(digits.enumerated()), id: \.offset) { _, digit in
+                    Text(digit)
+                        .font(.system(size: 30, weight: .bold).monospacedDigit())
+                        .foregroundStyle(SendriftColors.onTerracottaContainer)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .fill(SendriftColors.terracottaContainer)
+                        )
                 }
             }
-            if extraCount > 0 {
-                Text("+\(extraCount) more item(s)")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(SendriftColors.cobaltBlue)
+            .frame(maxWidth: 280)
+
+            HStack(spacing: 8) {
+                StatusPillView(
+                    label: "Local LAN · Direct P2P",
+                    background: SendriftColors.sageContainer,
+                    foreground: SendriftColors.onSageContainer,
+                    systemImage: "lock.fill"
+                )
+
+                if expiresAtMs > 0 {
+                    Text(secondsRemaining > 0 ? "\(secondsRemaining)s left" : "Expired")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(SendriftColors.inkSecondary)
+                }
             }
         }
-        .padding(12)
-        .sendriftPanel(
-            background: SendriftColors.tonalSurface,
-            borderColor: SendriftColors.border,
-            cornerRadius: 12
-        )
-    }
-
-    private func kindLabel(for kind: TransferItemKind) -> String? {
-        switch kind {
-        case .link: return "LINK"
-        case .text: return "TEXT"
-        case .media: return "MEDIA"
-        case .file: return nil
+        .task(id: expiresAtMs) {
+            guard expiresAtMs > 0 else { return }
+            while !Task.isCancelled {
+                let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+                let rem = max(0, Int((expiresAtMs - nowMs + 999) / 1000))
+                secondsRemaining = rem
+                if rem <= 0 { break }
+                try? await Task.sleep(for: .milliseconds(250))
+            }
         }
     }
+}
+
+func deviceSymbolName(for os: DeviceOS) -> String {
+    switch os {
+    case .android, .ios: return "iphone"
+    case .macos: return "laptopcomputer"
+    case .windows, .linux: return "desktopcomputer"
+    case .web: return "globe"
+    }
+}
+
+func itemSymbolName(for item: TransferItem) -> String {
+    if item.kind == .link { return "link" }
+    if item.kind == .text { return "note.text" }
+    let mime = item.mimeType.lowercased()
+    if mime.hasPrefix("image/") { return "photo" }
+    if mime.hasPrefix("video/") { return "film" }
+    if mime.hasPrefix("audio/") { return "waveform" }
+    return "doc.text"
+}
+
+func itemTypeLabel(for item: TransferItem) -> String {
+    if item.kind == .link { return "Web link" }
+    if item.kind == .text { return "Note" }
+    let mime = item.mimeType.lowercased()
+    if mime.hasPrefix("image/") { return "Photo" }
+    if mime.hasPrefix("video/") { return "Video" }
+    if mime.hasPrefix("audio/") { return "Audio" }
+    return "Document"
 }

@@ -1,7 +1,10 @@
 # Sendrift KMP
 
-Sendrift is a cross-platform peer-to-peer local network file transfer and transfer-history app for **Android** and **iOS**, built with Kotlin Multiplatform.
+![Sendrift — Peer-to-Peer File Transfer Without Cloud](docs/assets/sendrift-og-banner.jpg)
 
+Sendrift is a cross-platform peer-to-peer file transfer and local transfer-history app for **Android**, **iOS**, **macOS**, **Windows**, **Linux**, and **Web**, built with Kotlin Multiplatform plus an Astro/WebRTC browser client.
+
+> Looking for installation instructions for any platform? See [docs/INSTALL.md](docs/INSTALL.md).
 > Looking for architecture diagrams, protocol sequences, module layout, or tech stack details? See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ---
@@ -23,39 +26,24 @@ Sendrift is a cross-platform peer-to-peer local network file transfer and transf
 
 ---
 
-## Installing on macOS
+## Installation
 
-Sendrift for macOS targets Apple Silicon (`arm64`) and macOS 13 (Ventura) or newer.
+See the complete multi-platform guide in **[docs/INSTALL.md](docs/INSTALL.md)** (covers Android APK, macOS, Windows, Linux, iOS local Xcode build, and SHA-256 verification).
 
-1. **One-line CLI installer (Recommended — verifies SHA-256 & handles Gatekeeper automatically):**
-   ```bash
-   curl -fsSL https://raw.githubusercontent.com/Udean777/Sendrift/main/scripts/install-macos.sh | bash
-   ```
-2. **Homebrew Cask:**
-   ```bash
-   brew tap Udean777/sendrift https://github.com/Udean777/Sendrift.git
-   brew install --cask Udean777/sendrift/sendrift-app
-   ```
-3. **Manual DMG:**
-   - Download `Sendrift-v<version>-macOS-arm64.dmg` from [GitHub Releases](https://github.com/Udean777/Sendrift/releases) and drag `Sendrift.app` into `Applications`.
-   - If macOS displays a Gatekeeper warning, either click **Open Anyway** in **System Settings → Privacy & Security**, or run:
-     ```bash
-     xattr -cr /Applications/Sendrift.app
-     ```
-
-## Installing on Linux
-
-Sendrift for Linux targets Debian/Ubuntu-based `x86_64` (`amd64`) distributions.
-
-1. **One-line CLI installer (verifies SHA-256 & installs via `apt-get`):**
-   ```bash
-   curl -fsSL https://raw.githubusercontent.com/Udean777/Sendrift/main/scripts/install-linux.sh | bash
-   ```
-2. **Manual DEB:**
-   - Download `Sendrift-v<version>-Linux-x64.deb` from [GitHub Releases](https://github.com/Udean777/Sendrift/releases) and install with:
-     ```bash
-     sudo apt install ./Sendrift-v<version>-Linux-x64.deb
-     ```
+- **macOS (Apple Silicon `arm64`, 1-line CLI):**
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/Udean777/Sendrift/main/scripts/install-macos.sh | bash
+  ```
+- **macOS (Homebrew Cask):**
+  ```bash
+  brew tap Udean777/sendrift https://github.com/Udean777/Sendrift.git
+  brew install --cask Udean777/sendrift/sendrift-app
+  ```
+- **Linux (Debian / Ubuntu `x86_64`, 1-line CLI):**
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/Udean777/Sendrift/main/scripts/install-linux.sh | bash
+  ```
+- **Android / Windows / Manual downloads:** [GitHub Releases](https://github.com/Udean777/Sendrift/releases)
 
 ---
 
@@ -104,8 +92,21 @@ Or pass `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`, `VERS
      build
    ```
 
-### 4. Release CI/CD Setup (GitHub Actions)
-Releases are triggered manually from the **Actions → Release** workflow (`workflow_dispatch` on `main`) with a `bump_type` choice (`patch`, `minor`, `major`, or `custom`). Initial release version starts at `1.0.0` and is injected dynamically across Android (`.apk`, `.aab`), macOS (`.dmg` arm64), Windows (`.exe` x64), Linux (`.deb` x64), and the iOS Release build verification.
+### 4. Web Setup & Deployment (Cloudflare Pages + Workers)
+Sendrift Web (`webApp/` + `webSignaling/`) uses **Bun**, **Astro 5**, **React 19** (isolated to `/app`), and **WebRTC DataChannels** with Cloudflare Durable Objects signaling.
+
+```bash
+# Terminal 1: Signaling server (http://localhost:8787)
+cd webSignaling && bun install && bun run dev
+
+# Terminal 2: Web app & SEO landing hub (http://localhost:4321)
+cd webApp && bun install && bun run dev
+```
+
+For full production deployment instructions on Cloudflare Pages and Cloudflare Workers, see [docs/WEB_DEPLOYMENT.md](docs/WEB_DEPLOYMENT.md).
+
+### 5. Release CI/CD Setup (GitHub Actions)
+Releases are triggered manually from the **Actions → Release** workflow (`workflow_dispatch` on `main`) with a `bump_type` choice (`patch`, `minor`, `major`, or `custom`). Initial release version starts at `1.0.0` and is injected dynamically across Android (`.apk`, `.aab`), macOS (`.dmg` arm64 + `Casks/sendrift-app.rb`), Windows (`.exe` x64), Linux (`.deb` x64), and iOS KMP tests + Release build verification.
 
 Configure these in **Settings → Secrets and variables → Actions**:
 - **Android Secrets (required):** `SIGNING_KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`

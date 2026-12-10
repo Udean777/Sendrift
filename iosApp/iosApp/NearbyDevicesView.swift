@@ -4,15 +4,16 @@ import UIKit
 import UniformTypeIdentifiers
 import Shared
 
-private struct PeerSheetTarget: Identifiable {
-    let id: String
-    let peer: PeerDevice
+private enum IosComposerMode: String, Identifiable {
+    case note
+    case link
+    var id: String { rawValue }
 }
 
-private enum PendingSendSource {
-    case media(PeerDevice)
-    case files(PeerDevice)
-    case text(PeerDevice)
+private struct IosComposerTarget: Identifiable {
+    let id: String
+    let peer: PeerDevice
+    let mode: IosComposerMode
 }
 
 struct NearbyDevicesView: View {
@@ -21,17 +22,32 @@ struct NearbyDevicesView: View {
     let isDiscovering: Bool
     let isAutoDiscoveryPaused: Bool
     let isTransferActive: Bool
+    let transferState: TransferState
+    let viewport: SendriftViewport
+    let sidebarOpen: Bool
+    var showDockedStrip: Bool = true
+    var scrollable: Bool = true
+    var horizontalPadding: CGFloat = 20
+    var bottomPadding: CGFloat = 20
+    let onOpenTransfers: () -> Void
     let onAction: (SendriftAction) -> Void
 
-    @State private var sendOptionsTarget: PeerSheetTarget?
-    @State private var pendingSendSource: PendingSendSource?
+    @State private var selectedPeerId: String? = nil
     @State private var pickerTargetPeer: PeerDevice?
-    @State private var textComposerTarget: PeerSheetTarget?
+    @State private var composerTarget: IosComposerTarget?
     @State private var showFileImporter = false
     @State private var showPhotosPicker = false
     @State private var selectedPhotoItems: [PhotosPickerItem] = []
     @State private var isPreparingMedia = false
     @State private var localNoticeMessage: String?
+
+    private var selectedPeer: PeerDevice? {
+        peers.first { $0.id == selectedPeerId } ?? peers.first
+    }
+
+    private var canSend: Bool {
+        !isAutoDiscoveryPaused && !isTransferActive && !isPreparingMedia && selectedPeer != nil
+    }
 
     private var isErrorStatus: Bool {
         switch onEnum(of: discoveryStatus) {
@@ -42,443 +58,388 @@ struct NearbyDevicesView: View {
         }
     }
 
-    private var discoverySubtitle: String {
-        switch onEnum(of: discoveryStatus) {
-        case .scanning:
-            return "Auto-discovery active · \(peers.count) peer(s) found"
-        case .permissionDenied(let denied):
-            return denied.message
-        case .error(let err):
-            return err.message
-        case .idle:
-            return isAutoDiscoveryPaused
-                ? "Visibility paused (\(peers.count) cached)"
-                : "Starting auto-discovery (\(peers.count) cached)"
-        }
-    }
-
-    private var headerAccentColor: Color {
-        if isErrorStatus { return SendriftColors.signalRed }
-        return isDiscovering ? SendriftColors.cobaltBlue : SendriftColors.amberGold
-    }
-
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 14) {
-                    discoveryHeaderCard
-
-                    if isPreparingMedia {
-                        HStack(spacing: 10) {
-                            ProgressView()
-                            Text("Preparing selected photos & videos...")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(SendriftColors.inkSecondary)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(12)
-                        .sendriftPanel(cornerRadius: 12)
-                    }
-
-                    if peers.isEmpty {
-                        emptyStateCard
-                    } else {
-                        Text("NEARBY PEERS (\(peers.count))")
-                            .font(.system(size: 11, weight: .bold))
-                            .tracking(0.3)
-                            .foregroundStyle(SendriftColors.inkSecondary)
-                            .padding(.horizontal, 4)
-
-                        ForEach(peers, id: \.id) { peer in
-                            peerCard(peer)
-                        }
-                    }
+        Group {
+            if scrollable {
+                ScrollView {
+                    contentStack
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
-            }
-            .background(SendriftColors.canvas.ignoresSafeArea())
-            .navigationTitle("Nearby Devices")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    toolbarStatusBadge
-                }
-            }
-            .sheet(
-                item: $sendOptionsTarget,
-                onDismiss: {
-                    guard let pending = pendingSendSource else { return }
-                    pendingSendSource = nil
-                    switch pending {
-                    case .media(let peer):
-                        pickerTargetPeer = peer
-                        showPhotosPicker = true
-                    case .files(let peer):
-                        pickerTargetPeer = peer
-                        showFileImporter = true
-                    case .text(let peer):
-                        textComposerTarget = PeerSheetTarget(id: peer.id, peer: peer)
-                    }
-                }
-            ) { target in
-                SendSourceSheetView(
-                    peer: target.peer,
-                    onPickMedia: {
-                        pendingSendSource = .media(target.peer)
-                        sendOptionsTarget = nil
-                    },
-                    onPickFiles: {
-                        pendingSendSource = .files(target.peer)
-                        sendOptionsTarget = nil
-                    },
-                    onComposeText: {
-                        pendingSendSource = .text(target.peer)
-                        sendOptionsTarget = nil
-                    },
-                    onSendClipboard: {
-                        pendingSendSource = nil
-                        sendOptionsTarget = nil
-                        handleSendClipboard(to: target.peer)
-                    }
-                )
-                .presentationDetents([.height(380), .medium])
-                .presentationDragIndicator(.visible)
-            }
-            .sheet(item: $textComposerTarget) { target in
-                TextComposerSheetView(
-                    peer: target.peer,
-                    onCancel: {
-                        textComposerTarget = nil
-                    },
-                    onSend: { rawText in
-                        textComposerTarget = nil
-                        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
-                        let item = TransferModelsKt.createTextTransferItem(
-                            id: "text-\(nowMs)",
-                            rawText: rawText
-                        )
-                        onAction(SendriftActionPrepareSendFiles(peer: target.peer, items: [item]))
-                    }
-                )
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-            }
-            .photosPicker(
-                isPresented: $showPhotosPicker,
-                selection: $selectedPhotoItems,
-                maxSelectionCount: 20,
-                matching: .any(of: [.images, .videos])
-            )
-            .onChange(of: selectedPhotoItems) { _, picked in
-                guard !picked.isEmpty else { return }
-                let targetPeer = pickerTargetPeer
-                selectedPhotoItems = []
-                pickerTargetPeer = nil
-                guard let targetPeer else { return }
-                Task {
-                    await prepareMediaItems(picked, for: targetPeer)
-                }
-            }
-            .fileImporter(
-                isPresented: $showFileImporter,
-                allowedContentTypes: [.item],
-                allowsMultipleSelection: true
-            ) { result in
-                defer { pickerTargetPeer = nil }
-                guard let targetPeer = pickerTargetPeer else { return }
-                guard case .success(let urls) = result, !urls.isEmpty else { return }
-                let items = buildTransferItems(from: urls)
-                if !items.isEmpty {
-                    onAction(SendriftActionPrepareSendFiles(peer: targetPeer, items: items))
-                }
-            }
-            .alert(
-                "Sendrift",
-                isPresented: Binding(
-                    get: { localNoticeMessage != nil },
-                    set: { if !$0 { localNoticeMessage = nil } }
-                )
-            ) {
-                Button("OK", role: .cancel) {
-                    localNoticeMessage = nil
-                }
-            } message: {
-                Text(localNoticeMessage ?? "")
+            } else {
+                contentStack
             }
         }
-    }
-
-    @ViewBuilder
-    private var toolbarStatusBadge: some View {
-        let content = HStack(spacing: 6) {
-            BeaconDotView(
-                isActive: isDiscovering && !isErrorStatus,
-                color: headerAccentColor
-            )
-            Text(isDiscovering ? "Scanning" : "Paused")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(SendriftColors.inkPrimary)
-        }
-        .fixedSize()
-
-        if #available(iOS 26.0, *) {
-            content
-                .padding(.horizontal, 6)
-        } else {
-            content
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(
-                    Capsule()
-                        .fill(SendriftColors.tonalSurface)
-                )
-        }
-    }
-
-    private var discoveryHeaderCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 10) {
-                BeaconDotView(
-                    isActive: isDiscovering && !isErrorStatus,
-                    color: headerAccentColor
-                )
-                .padding(.top, 3)
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Local Network Radar")
-                        .font(.headline)
-                        .foregroundStyle(SendriftColors.inkPrimary)
-                        .lineLimit(1)
-                    Text(discoverySubtitle)
-                        .font(.caption)
-                        .foregroundStyle(isErrorStatus ? SendriftColors.signalRed : SendriftColors.inkSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                Spacer(minLength: 0)
-            }
-
-            if isDiscovering {
-                ScanningLineView(color: headerAccentColor)
-            }
-
-            HStack(spacing: 10) {
-                Button {
-                    onAction(SendriftActionRefreshDiscovery.shared)
-                } label: {
-                    Label("Refresh", systemImage: "arrow.clockwise")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 44)
-                        .foregroundStyle(SendriftColors.inkPrimary)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(SendriftColors.tonalSurface)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .stroke(SendriftColors.border, lineWidth: 1)
-                        )
-                }
-
-                Button {
-                    if isDiscovering {
-                        onAction(SendriftActionStopDiscovery.shared)
-                    } else {
-                        onAction(SendriftActionStartDiscovery.shared)
-                    }
-                } label: {
-                    Label(
-                        isDiscovering ? "Pause" : "Resume",
-                        systemImage: isDiscovering ? "pause.fill" : "play.fill"
+        .sheet(item: $composerTarget) { target in
+            TextComposerSheetView(
+                peer: target.peer,
+                mode: target.mode,
+                onCancel: { composerTarget = nil },
+                onSend: { rawText in
+                    composerTarget = nil
+                    let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+                    let item = TransferModelsKt.createTextTransferItem(
+                        id: "text-\(nowMs)",
+                        rawText: rawText
                     )
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 44)
-                    .foregroundStyle(isDiscovering ? SendriftColors.onSignalRed : SendriftColors.onEmeraldGreen)
-                    .background(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(isDiscovering ? SendriftColors.signalRed : SendriftColors.emeraldGreen)
-                    )
+                    onAction(SendriftActionPrepareSendFiles(peer: target.peer, items: [item]))
                 }
-            }
+            )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
-        .padding(16)
-        .sendriftPanel(
-            borderColor: isDiscovering ? headerAccentColor.opacity(0.45) : SendriftColors.border,
-            cornerRadius: 18
+        .photosPicker(
+            isPresented: $showPhotosPicker,
+            selection: $selectedPhotoItems,
+            maxSelectionCount: 20,
+            matching: .any(of: [.images, .videos])
         )
+        .onChange(of: selectedPhotoItems) { _, picked in
+            guard !picked.isEmpty else { return }
+            let targetPeer = pickerTargetPeer
+            selectedPhotoItems = []
+            pickerTargetPeer = nil
+            guard let targetPeer else { return }
+            Task {
+                await prepareMediaItems(picked, for: targetPeer)
+            }
+        }
+        .fileImporter(
+            isPresented: $showFileImporter,
+            allowedContentTypes: [.item],
+            allowsMultipleSelection: true
+        ) { result in
+            defer { pickerTargetPeer = nil }
+            guard let targetPeer = pickerTargetPeer else { return }
+            guard case .success(let urls) = result, !urls.isEmpty else { return }
+            let items = buildTransferItems(from: urls)
+            if !items.isEmpty {
+                onAction(SendriftActionPrepareSendFiles(peer: targetPeer, items: items))
+            }
+        }
+        .alert(
+            "Sendrift",
+            isPresented: Binding(
+                get: { localNoticeMessage != nil },
+                set: { if !$0 { localNoticeMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {
+                localNoticeMessage = nil
+            }
+        } message: {
+            Text(localNoticeMessage ?? "")
+        }
     }
 
-    private func peerCard(_ peer: PeerDevice) -> some View {
-        let iconColors: (Color, Color) = {
-            switch peer.os {
-            case .android:
-                return (SendriftColors.emeraldContainer, SendriftColors.onEmeraldContainer)
-            case .ios, .macos:
-                return (SendriftColors.cobaltContainer, SendriftColors.onCobaltContainer)
-            case .windows, .linux:
-                return (SendriftColors.amberContainer, SendriftColors.onAmberContainer)
-            }
-        }()
+    private var contentStack: some View {
+        let isCompact = viewport == .compact
+        let peerColumnsCount = (viewport == .medium && sidebarOpen) ? 3 : 2
+        let peerColumns = Array(repeating: GridItem(.flexible(), spacing: 12), count: peerColumnsCount)
 
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(iconColors.0)
-                    .frame(width: 44, height: 44)
-                    .overlay(
-                        Image(systemName: peer.os == .android ? "smartphone" : "iphone")
-                            .font(.system(size: 19, weight: .semibold))
-                            .foregroundStyle(iconColors.1)
+        return VStack(alignment: .leading, spacing: 20) {
+            // 1. Nearby Devices Section
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("1. Pick a nearby device")
+                        .font(viewport == .expanded ? .title3.weight(.semibold) : (isCompact ? .subheadline.weight(.semibold) : .headline))
+                        .foregroundStyle(isCompact ? SendriftColors.inkSecondary : SendriftColors.inkPrimary)
+                    Spacer(minLength: 8)
+                    if !isAutoDiscoveryPaused, let peer = selectedPeer {
+                        Text("\(peer.name) selected")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(SendriftColors.onTerracottaContainer)
+                            .lineLimit(1)
+                    }
+                }
+
+                if isPreparingMedia {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text("Preparing selected photos & videos...")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(SendriftColors.inkSecondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .sendriftCard(cornerRadius: 16)
+                }
+
+                if isAutoDiscoveryPaused || peers.isEmpty || isErrorStatus {
+                    emptyDiscoveryCard
+                } else if isCompact {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 12) {
+                            ForEach(peers, id: \.id) { peer in
+                                peerTile(peer, compact: true)
+                                    .frame(width: 144)
+                            }
+                        }
+                        .padding(.bottom, 2)
+                    }
+                } else {
+                    LazyVGrid(columns: peerColumns, spacing: 12) {
+                        ForEach(peers, id: \.id) { peer in
+                            peerTile(peer, compact: false)
+                        }
+                    }
+                }
+            }
+
+            // 2. Tactile 2x2 Send Tray
+            sendTrayCard(isCompact: isCompact)
+
+            if showDockedStrip && isCompact {
+                TransferStripView(
+                    state: transferState,
+                    onOpen: onOpenTransfers
+                )
+            }
+        }
+        .padding(.horizontal, horizontalPadding)
+        .padding(.top, 4)
+        .padding(.bottom, bottomPadding)
+    }
+
+    private func peerTile(_ peer: PeerDevice, compact: Bool) -> some View {
+        let selected = peer.id == selectedPeer?.id
+        let bg = selected ? SendriftColors.terracotta : SendriftColors.surface
+        let fg = selected ? SendriftColors.onTerracotta : SendriftColors.inkPrimary
+        let subFg = selected ? SendriftColors.onTerracotta.opacity(0.9) : SendriftColors.inkSecondary
+        let badgeBg = selected ? SendriftColors.surface : SendriftColors.tonalSurface
+        let badgeFg = selected ? SendriftColors.onTerracottaContainer : SendriftColors.inkSecondary
+        let osSubtitle = (selected && viewport == .expanded)
+            ? "\(displayOSName(peer.os)) · Selected"
+            : displayOSName(peer.os)
+
+        return Button {
+            selectedPeerId = peer.id
+        } label: {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Image(systemName: deviceSymbolName(for: peer.os))
+                        .font(.system(size: 20, weight: .medium))
+                        .foregroundStyle(selected ? SendriftColors.onTerracotta : SendriftColors.inkSecondary)
+                    Spacer()
+                    StatusPillView(
+                        label: "LAN",
+                        background: badgeBg,
+                        foreground: badgeFg
                     )
+                }
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(peer.name)
-                        .font(.headline)
-                        .foregroundStyle(SendriftColors.inkPrimary)
+                        .font(compact ? .subheadline.weight(.semibold) : .headline)
+                        .foregroundStyle(fg)
                         .lineLimit(1)
-                    Text("\(peer.host):\(peer.port)")
-                        .font(.caption.monospaced())
-                        .foregroundStyle(SendriftColors.inkSecondary)
+                    Text(osSubtitle)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(subFg)
                         .lineLimit(1)
                 }
-
-                Spacer(minLength: 8)
-
-                VStack(alignment: .trailing, spacing: 4) {
-                    OsBadgeView(os: peer.os)
-                    if peer.isTrusted {
-                        StatusTagView(
-                            label: "TRUSTED",
-                            background: SendriftColors.emeraldContainer,
-                            foreground: SendriftColors.onEmeraldContainer
-                        )
-                    }
-                }
             }
-
-            Button {
-                sendOptionsTarget = PeerSheetTarget(id: peer.id, peer: peer)
-            } label: {
-                Label("Send Content", systemImage: "arrow.up.right")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 44)
-                    .foregroundStyle(isTransferActive || isPreparingMedia ? SendriftColors.inkSecondary : SendriftColors.onCobaltBlue)
-                    .background(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(isTransferActive || isPreparingMedia ? SendriftColors.tonalSurface : SendriftColors.cobaltBlue)
-                    )
-            }
-            .disabled(isTransferActive || isPreparingMedia)
+            .padding(compact ? 12 : 16)
+            .frame(maxWidth: .infinity, minHeight: compact ? 98 : 108, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(bg)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(selected ? Color.clear : SendriftColors.border, lineWidth: 1)
+            )
         }
-        .padding(16)
-        .sendriftPanel(cornerRadius: 14)
+        .buttonStyle(.plain)
     }
 
-    private var emptyStateCard: some View {
-        VStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(isErrorStatus ? SendriftColors.signalRedContainer : (isDiscovering ? SendriftColors.cobaltContainer : SendriftColors.amberContainer))
-                .frame(width: 56, height: 56)
-                .overlay(
-                    Image(systemName: "antenna.radiowaves.left.and.right")
-                        .font(.system(size: 24, weight: .semibold))
-                        .foregroundStyle(headerAccentColor)
-                )
+    private func sendTrayCard(isCompact: Bool) -> some View {
+        let targetName = (!isAutoDiscoveryPaused && selectedPeer != nil)
+            ? selectedPeer!.name
+            : "a nearby device"
+        let horizontalTile = !isCompact
+        let gridColumns = [
+            GridItem(.flexible(), spacing: 12),
+            GridItem(.flexible(), spacing: 12),
+        ]
 
-            Text(isDiscovering ? "Scanning for nearby peers..." : "Discovery is paused")
-                .font(.headline)
-                .foregroundStyle(SendriftColors.inkPrimary)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("2. Send to \(targetName)")
+                    .font(.headline)
+                    .foregroundStyle(SendriftColors.inkPrimary)
+                    .lineLimit(1)
+                Spacer()
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(SendriftColors.terracotta)
+            }
 
-            Text(
-                isDiscovering
-                    ? "Open Sendrift on your Android or iPhone on the same Wi-Fi network."
-                    : "Tap Resume Discovery to broadcast and find nearby devices."
+            LazyVGrid(columns: gridColumns, spacing: 12) {
+                sendTileButton(
+                    systemImage: "folder",
+                    label: "Files",
+                    description: "Docs, archives",
+                    background: SendriftColors.terracottaContainer,
+                    iconColor: SendriftColors.terracotta,
+                    horizontal: horizontalTile
+                ) {
+                    guard let peer = selectedPeer else { return }
+                    pickerTargetPeer = peer
+                    showFileImporter = true
+                }
+
+                sendTileButton(
+                    systemImage: "photo.on.rectangle.angled",
+                    label: viewport == .expanded ? "Photos & media" : "Photos",
+                    description: "Camera & video",
+                    background: SendriftColors.tonalSurface,
+                    iconColor: SendriftColors.sage,
+                    horizontal: horizontalTile
+                ) {
+                    guard let peer = selectedPeer else { return }
+                    pickerTargetPeer = peer
+                    showPhotosPicker = true
+                }
+
+                sendTileButton(
+                    systemImage: "square.and.pencil",
+                    label: "Quick note",
+                    description: "Short message",
+                    background: SendriftColors.tonalSurface,
+                    iconColor: SendriftColors.inkPrimary,
+                    horizontal: horizontalTile
+                ) {
+                    guard let peer = selectedPeer else { return }
+                    composerTarget = IosComposerTarget(id: "\(peer.id)-note", peer: peer, mode: .note)
+                }
+
+                sendTileButton(
+                    systemImage: "link",
+                    label: "Share link",
+                    description: "Paste a URL",
+                    background: SendriftColors.tonalSurface,
+                    iconColor: SendriftColors.inkPrimary,
+                    horizontal: horizontalTile
+                ) {
+                    guard let peer = selectedPeer else { return }
+                    composerTarget = IosComposerTarget(id: "\(peer.id)-link", peer: peer, mode: .link)
+                }
+            }
+        }
+        .padding(viewport == .expanded ? 20 : 16)
+        .sendriftCard(cornerRadius: 20)
+    }
+
+    private func sendTileButton(
+        systemImage: String,
+        label: String,
+        description: String,
+        background: Color,
+        iconColor: Color,
+        horizontal: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Group {
+                if horizontal {
+                    HStack(spacing: 12) {
+                        Image(systemName: systemImage)
+                            .font(.system(size: 19, weight: .medium))
+                            .foregroundStyle(iconColor)
+                        Text(label)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(SendriftColors.inkPrimary)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 14)
+                    .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+                } else {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Image(systemName: systemImage)
+                            .font(.system(size: 20, weight: .medium))
+                            .foregroundStyle(iconColor)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(label)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(SendriftColors.inkPrimary)
+                                .lineLimit(1)
+                            Text(description)
+                                .font(.caption)
+                                .foregroundStyle(SendriftColors.inkSecondary)
+                                .lineLimit(1)
+                        }
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, minHeight: 86, alignment: .leading)
+                }
+            }
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(background)
             )
-            .font(.caption)
-            .foregroundStyle(SendriftColors.inkSecondary)
-            .multilineTextAlignment(.center)
+            .opacity(canSend ? 1.0 : 0.5)
+        }
+        .buttonStyle(.plain)
+        .disabled(!canSend)
+    }
 
-            if !isDiscovering {
+    private var emptyDiscoveryCard: some View {
+        let title: String
+        let subtitle: String
+        switch onEnum(of: discoveryStatus) {
+        case .permissionDenied(let denied):
+            title = "Local network access is off"
+            subtitle = denied.message
+        case .error(let err):
+            title = "Could not find devices"
+            subtitle = err.message
+        case .scanning, .idle:
+            if isAutoDiscoveryPaused {
+                title = "Discovery paused"
+                subtitle = "Resume discovery to see available devices on your Wi-Fi."
+            } else {
+                title = "Waiting for nearby devices"
+                subtitle = "Open Sendrift on another device connected to the same Wi-Fi."
+            }
+        }
+
+        return VStack(spacing: 8) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(isErrorStatus ? SendriftColors.onDangerContainer : SendriftColors.inkPrimary)
+                .multilineTextAlignment(.center)
+            Text(subtitle)
+                .font(.caption)
+                .foregroundStyle(isErrorStatus ? SendriftColors.onDangerContainer : SendriftColors.inkSecondary)
+                .multilineTextAlignment(.center)
+            if isAutoDiscoveryPaused || isErrorStatus {
                 Button {
                     onAction(SendriftActionStartDiscovery.shared)
                 } label: {
-                    Label("Resume Discovery", systemImage: "play.fill")
-                        .font(.subheadline.weight(.semibold))
+                    Text(isErrorStatus ? "Try again" : "Resume discovery")
+                        .font(.caption.weight(.semibold))
                         .padding(.horizontal, 16)
-                        .frame(height: 44)
-                        .foregroundStyle(SendriftColors.onEmeraldGreen)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(SendriftColors.emeraldGreen)
-                        )
+                        .frame(height: 38)
+                        .foregroundStyle(SendriftColors.inkPrimary)
+                        .background(Capsule().fill(SendriftColors.tonalSurface))
                 }
+                .buttonStyle(.plain)
+                .padding(.top, 4)
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(24)
-        .sendriftPanel(cornerRadius: 16)
-    }
-
-    private func handleSendClipboard(to peer: PeerDevice) {
-        let pasteboard = UIPasteboard.general
-        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
-
-        if pasteboard.hasStrings,
-           let text = pasteboard.string?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !text.isEmpty {
-            let item = TransferModelsKt.createTextTransferItem(id: "clip-txt-\(nowMs)", rawText: text)
-            onAction(SendriftActionPrepareSendFiles(peer: peer, items: [item]))
-            return
-        }
-
-        if pasteboard.hasURLs,
-           let url = pasteboard.url?.absoluteString.trimmingCharacters(in: .whitespacesAndNewlines),
-           !url.isEmpty {
-            let item = TransferModelsKt.createTextTransferItem(id: "clip-url-\(nowMs)", rawText: url)
-            onAction(SendriftActionPrepareSendFiles(peer: peer, items: [item]))
-            return
-        }
-
-        if pasteboard.hasImages,
-           let image = pasteboard.image,
-           let pngData = image.pngData() {
-            let fileName = "clipboard_\(nowMs).png"
-            let destUrl = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
-            do {
-                try pngData.write(to: destUrl, options: .atomic)
-                let item = TransferItem(
-                    id: "clip-img-\(nowMs)",
-                    fileName: fileName,
-                    mimeType: "image/png",
-                    sizeBytes: Int64(pngData.count),
-                    bytesTransferred: 0,
-                    localUri: destUrl.absoluteString,
-                    kind: .media,
-                    textContent: nil
-                )
-                onAction(SendriftActionPrepareSendFiles(peer: peer, items: [item]))
-                return
-            } catch {
-                localNoticeMessage = "Could not read clipboard image: \(error.localizedDescription)"
-                return
-            }
-        }
-
-        localNoticeMessage = "Clipboard is empty. Copy text, a link, or an image first."
+        .padding(20)
+        .sendriftCard(
+            background: isErrorStatus ? SendriftColors.dangerContainer : SendriftColors.surface,
+            borderColor: isErrorStatus ? SendriftColors.danger.opacity(0.35) : SendriftColors.border,
+            cornerRadius: 20
+        )
     }
 
     private func prepareMediaItems(_ picked: [PhotosPickerItem], for peer: PeerDevice) async {
-        await MainActor.run {
-            isPreparingMedia = true
-        }
-        defer {
-            Task { @MainActor in
-                isPreparingMedia = false
-            }
-        }
+        await MainActor.run { isPreparingMedia = true }
+        defer { Task { @MainActor in isPreparingMedia = false } }
 
         let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
         var resolved: [TransferItem] = []
@@ -527,9 +488,7 @@ struct NearbyDevicesView: View {
         return urls.enumerated().map { index, url in
             let accessed = url.startAccessingSecurityScopedResource()
             defer {
-                if accessed {
-                    url.stopAccessingSecurityScopedResource()
-                }
+                if accessed { url.stopAccessingSecurityScopedResource() }
             }
             let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentTypeKey])
             let size = Int64(values?.fileSize ?? 0)
@@ -548,124 +507,15 @@ struct NearbyDevicesView: View {
     }
 }
 
-private struct SendSourceSheetView: View {
-    let peer: PeerDevice
-    let onPickMedia: () -> Void
-    let onPickFiles: () -> Void
-    let onComposeText: () -> Void
-    let onSendClipboard: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Send to \(peer.name)")
-                        .font(.title3.weight(.bold))
-                        .foregroundStyle(SendriftColors.inkPrimary)
-                        .lineLimit(1)
-                    Text("Choose what you want to share over local Wi-Fi.")
-                        .font(.caption)
-                        .foregroundStyle(SendriftColors.inkSecondary)
-                }
-                Spacer(minLength: 8)
-                OsBadgeView(os: peer.os)
-            }
-            .padding(.bottom, 4)
-
-            optionButton(
-                title: "Photos & Videos",
-                subtitle: "Select images or video clips from Photos",
-                systemImage: "photo.on.rectangle",
-                badgeBg: SendriftColors.cobaltContainer,
-                badgeFg: SendriftColors.onCobaltContainer,
-                action: onPickMedia
-            )
-
-            optionButton(
-                title: "Files & Documents",
-                subtitle: "PDFs, archives, or any file from Files",
-                systemImage: "doc.fill",
-                badgeBg: SendriftColors.emeraldContainer,
-                badgeFg: SendriftColors.onEmeraldContainer,
-                action: onPickFiles
-            )
-
-            optionButton(
-                title: "Text or Link",
-                subtitle: "Send a note, snippet, or URL directly",
-                systemImage: "text.alignleft",
-                badgeBg: SendriftColors.amberContainer,
-                badgeFg: SendriftColors.onAmberContainer,
-                action: onComposeText
-            )
-
-            optionButton(
-                title: "Clipboard",
-                subtitle: "Send copied text, link, or image right away",
-                systemImage: "doc.on.clipboard",
-                badgeBg: SendriftColors.signalRedContainer,
-                badgeFg: SendriftColors.onSignalRedContainer,
-                action: onSendClipboard
-            )
-        }
-        .padding(20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(SendriftColors.surface.ignoresSafeArea())
-    }
-
-    private func optionButton(
-        title: String,
-        subtitle: String,
-        systemImage: String,
-        badgeBg: Color,
-        badgeFg: Color,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(badgeBg)
-                    .frame(width: 42, height: 42)
-                    .overlay(
-                        Image(systemName: systemImage)
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(badgeFg)
-                    )
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(SendriftColors.inkPrimary)
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(SendriftColors.inkSecondary)
-                        .lineLimit(1)
-                }
-
-                Spacer(minLength: 8)
-
-                Image(systemName: "arrow.up.right")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(SendriftColors.inkSecondary)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .sendriftPanel(
-                background: SendriftColors.tonalSurface,
-                borderColor: SendriftColors.border,
-                cornerRadius: 14
-            )
-        }
-    }
-}
-
 private struct TextComposerSheetView: View {
     let peer: PeerDevice
+    let mode: IosComposerMode
     let onCancel: () -> Void
     let onSend: (String) -> Void
 
     @State private var draftText: String = ""
     @State private var pasteFeedback: String?
+    @State private var validationError: String?
 
     private var trimmed: String {
         draftText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -683,16 +533,20 @@ private struct TextComposerSheetView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("Text or Link to \(peer.name)")
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(SendriftColors.inkPrimary)
-                    .lineLimit(1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(mode == .link ? "Share link" : "Quick note")
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(SendriftColors.inkPrimary)
+                    Text("To \(peer.name)")
+                        .font(.caption)
+                        .foregroundStyle(SendriftColors.inkSecondary)
+                }
                 Spacer(minLength: 8)
                 if !trimmed.isEmpty {
-                    StatusTagView(
-                        label: isLink ? "LINK DETECTED" : "PLAIN TEXT",
-                        background: isLink ? SendriftColors.cobaltContainer : SendriftColors.tonalSurface,
-                        foreground: isLink ? SendriftColors.onCobaltContainer : SendriftColors.inkSecondary
+                    StatusPillView(
+                        label: isLink ? "Web link" : "Note",
+                        background: isLink ? SendriftColors.terracottaContainer : SendriftColors.tonalSurface,
+                        foreground: isLink ? SendriftColors.onTerracottaContainer : SendriftColors.inkSecondary
                     )
                 }
             }
@@ -701,16 +555,19 @@ private struct TextComposerSheetView: View {
                 TextEditor(text: $draftText)
                     .scrollContentBackground(.hidden)
                     .padding(10)
-                    .frame(minHeight: 130, maxHeight: 220)
-                    .background(SendriftColors.tonalSurface)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .frame(minHeight: mode == .link ? 72 : 130, maxHeight: 220)
+                    .background(SendriftColors.surface)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
                             .stroke(SendriftColors.border, lineWidth: 1)
                     )
+                    .onChange(of: draftText) { _, _ in
+                        validationError = nil
+                    }
 
                 if draftText.isEmpty {
-                    Text("Type or paste a message or https:// link...")
+                    Text(mode == .link ? "https://" : "Write a short note or paste a link")
                         .font(.subheadline)
                         .foregroundStyle(SendriftColors.inkSecondary)
                         .padding(.horizontal, 16)
@@ -723,23 +580,22 @@ private struct TextComposerSheetView: View {
                 PasteButton(supportedContentTypes: [.url, .utf8PlainText, .plainText, .text]) { providers in
                     loadPastedText(from: providers)
                 }
-                .tint(SendriftColors.cobaltBlue)
-                .buttonBorderShape(.roundedRectangle(radius: 8))
+                .tint(SendriftColors.terracotta)
+                .buttonBorderShape(.capsule)
 
                 if !draftText.isEmpty {
                     Button {
                         draftText = ""
+                        validationError = nil
                     } label: {
                         Text("Clear")
                             .font(.caption.weight(.semibold))
                             .padding(.horizontal, 12)
-                            .frame(height: 36)
+                            .frame(height: 34)
                             .foregroundStyle(SendriftColors.inkPrimary)
-                            .background(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .stroke(SendriftColors.border, lineWidth: 1)
-                            )
+                            .background(Capsule().stroke(SendriftColors.border, lineWidth: 1))
                     }
+                    .buttonStyle(.plain)
                 }
 
                 Spacer()
@@ -749,45 +605,53 @@ private struct TextComposerSheetView: View {
                     .foregroundStyle(SendriftColors.inkSecondary)
             }
 
+            if let validationError {
+                Text(validationError)
+                    .font(.caption)
+                    .foregroundStyle(SendriftColors.danger)
+            }
+
             if let pasteFeedback {
                 Text(pasteFeedback)
                     .font(.caption)
-                    .foregroundStyle(SendriftColors.emeraldGreen)
+                    .foregroundStyle(SendriftColors.sage)
             }
 
             Spacer(minLength: 8)
 
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Button(action: onCancel) {
                     Text("Cancel")
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .frame(height: 46)
                         .foregroundStyle(SendriftColors.inkPrimary)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .stroke(SendriftColors.border, lineWidth: 1)
-                        )
+                        .background(Capsule().fill(SendriftColors.tonalSurface))
                 }
+                .buttonStyle(.plain)
 
                 Button {
-                    onSend(trimmed)
+                    if mode == .link && !isLink {
+                        validationError = "Enter a complete URL starting with https:// or http://."
+                    } else {
+                        onSend(trimmed)
+                    }
                 } label: {
-                    Label("Continue", systemImage: "arrow.up.right")
+                    Text("Review transfer")
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .frame(height: 46)
-                        .foregroundStyle(trimmed.isEmpty ? SendriftColors.inkSecondary : SendriftColors.onCobaltBlue)
+                        .foregroundStyle(trimmed.isEmpty ? SendriftColors.inkSecondary : SendriftColors.onTerracotta)
                         .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(trimmed.isEmpty ? SendriftColors.tonalSurface : SendriftColors.cobaltBlue)
+                            Capsule().fill(trimmed.isEmpty ? SendriftColors.tonalSurface : SendriftColors.terracotta)
                         )
                 }
+                .buttonStyle(.plain)
                 .disabled(trimmed.isEmpty)
             }
         }
         .padding(20)
-        .background(SendriftColors.surface.ignoresSafeArea())
+        .background(SendriftColors.canvas.ignoresSafeArea())
         .task(id: pasteFeedback) {
             guard pasteFeedback != nil else { return }
             try? await Task.sleep(for: .seconds(1.8))

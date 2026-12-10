@@ -2,22 +2,18 @@ package id.sendrift.com.ui.screens.transfer
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -25,7 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.sendrift.com.features.transfer.domain.TransferItem
@@ -33,11 +28,11 @@ import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.presentation.formatBytes
 import id.sendrift.com.ui.InlineTextContentCard
 import id.sendrift.com.ui.SendriftIcons
-import id.sendrift.com.ui.SendriftPanel
 import id.sendrift.com.ui.SendriftThemeExtras
+import id.sendrift.com.ui.StatusPill
 
 @Composable
-internal fun TransferItemsList(
+internal fun TransferItemsSection(
     items: List<TransferItem>,
     isIncoming: Boolean,
     isCompleted: Boolean,
@@ -45,16 +40,16 @@ internal fun TransferItemsList(
     onOpenUri: (String, String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(
-            items = items,
-            key = { it.id },
-            contentType = { "transfer_item" },
-        ) { item ->
+        Text(
+            text = "Files in this transfer",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        items.forEach { item ->
             TransferItemRowCard(
                 item = item,
                 isIncoming = isIncoming,
@@ -75,142 +70,142 @@ private fun TransferItemRowCard(
     onOpenUri: (String, String, String) -> Unit,
 ) {
     val palette = SendriftThemeExtras.palette
-    val badgeText = itemBadgeLabel(item)
     val pct = (item.progress * 100f).toInt().coerceIn(0, 100)
-    val isDone = pct >= 100
-    val barColor = if (isDone) palette.emeraldGreen else palette.cobaltBlue
-    val trackColor = if (isDone) palette.emeraldContainer else palette.cobaltContainer
+    val isDone = isCompleted || pct >= 100
+    val isMoving = !isDone && pct > 0
 
-    SendriftPanel(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 12.dp,
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (isMoving) palette.terracottaContainer else palette.tonalSurface)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (isDone) palette.emeraldContainer else palette.cobaltContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = badgeText,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isDone) palette.onEmeraldContainer else palette.onCobaltContainer,
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
+                Icon(
+                    imageVector =
+                        when {
+                            isDone -> SendriftIcons.CheckCircle
+                            isMoving -> SendriftIcons.Downloading
+                            else -> SendriftIcons.Clock
+                        },
+                    contentDescription = null,
+                    tint =
+                        when {
+                            isDone -> palette.sage
+                            isMoving -> palette.onTerracottaContainer
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    modifier = Modifier.size(16.dp),
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(
                         text = item.fileName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "${formatBytes(item.bytesTransferred)} / ${formatBytes(item.sizeBytes)}",
+                        text =
+                            if (isMoving) {
+                                "${formatBytes(item.bytesTransferred)} / ${formatBytes(item.sizeBytes)}"
+                            } else {
+                                formatBytes(item.sizeBytes)
+                            },
                         style = SendriftThemeExtras.monoDigitStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "$pct%",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = barColor,
-                )
             }
-            Spacer(Modifier.height(10.dp))
-            LinearProgressIndicator(
-                progress = { item.progress },
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(4.dp)),
-                color = barColor,
-                trackColor = trackColor,
-            )
-
-            val textContent = item.textContent?.takeIf { it.isNotBlank() }
-            if (textContent != null) {
-                Spacer(Modifier.height(12.dp))
-                InlineTextContentCard(
-                    text = textContent,
-                    isLink = item.kind == TransferItemKind.LINK,
-                    onCopy = { onCopyText(textContent) },
-                    onOpenLink = { onOpenUri(textContent, "text/plain", "No browser found to open link") },
-                )
-            }
-            if (isCompleted && isIncoming && !item.localUri.isNullOrBlank()) {
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+            Spacer(Modifier.width(8.dp))
+            when {
+                isMoving -> {
                     Text(
-                        text = savedLocationLabel(item),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        text = "$pct%",
+                        style = SendriftThemeExtras.monoDigitStyle,
+                        color = palette.onTerracottaContainer,
                     )
-                    Spacer(Modifier.width(8.dp))
-                    OutlinedButton(
-                        onClick = {
-                            onOpenUri(
-                                item.localUri.orEmpty(),
-                                item.mimeType,
-                                "No app installed to open ${item.fileName}",
-                            )
-                        },
-                        shape = MaterialTheme.shapes.small,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.height(36.dp),
-                    ) {
-                        Icon(
-                            imageVector = SendriftIcons.ExternalLink,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp),
+                }
+
+                isDone -> {
+                    StatusPill(
+                        label = "Done",
+                        containerColor = palette.sageContainer,
+                        contentColor = palette.onSageContainer,
+                    )
+                }
+
+                else -> {
+                    StatusPill(
+                        label = "Queued",
+                        containerColor = palette.insetHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        val textContent = item.textContent?.takeIf { it.isNotBlank() }
+        if (textContent != null) {
+            InlineTextContentCard(
+                text = textContent,
+                isLink = item.kind == TransferItemKind.LINK,
+                onCopy = { onCopyText(textContent) },
+                onOpenLink = { onOpenUri(textContent, "text/plain", "No browser found to open link") },
+            )
+        }
+
+        if (isCompleted && isIncoming && !item.localUri.isNullOrBlank()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = savedLocationLabel(item),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.width(8.dp))
+                OutlinedButton(
+                    onClick = {
+                        onOpenUri(
+                            item.localUri.orEmpty(),
+                            item.mimeType,
+                            "No app installed to open ${item.fileName}",
                         )
-                        Spacer(Modifier.width(6.dp))
-                        Text("Open")
-                    }
+                    },
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    modifier = Modifier.height(36.dp),
+                ) {
+                    Icon(
+                        imageVector = SendriftIcons.ExternalLink,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text("Open")
                 }
             }
         }
     }
 }
-
-private fun itemBadgeLabel(item: TransferItem): String =
-    when (item.kind) {
-        TransferItemKind.LINK -> "LINK"
-        TransferItemKind.TEXT -> "TEXT"
-        TransferItemKind.MEDIA -> {
-            val mime = item.mimeType.lowercase()
-            when {
-                mime.startsWith("image/") -> "IMG"
-                mime.startsWith("video/") -> "VID"
-                else -> "MED"
-            }
-        }
-
-        TransferItemKind.FILE ->
-            item.fileName
-                .substringAfterLast('.', "")
-                .uppercase()
-                .take(4)
-                .ifBlank { "FILE" }
-    }
 
 private fun savedLocationLabel(item: TransferItem): String {
     val mime = item.mimeType.lowercase()

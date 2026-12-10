@@ -1,59 +1,435 @@
 package id.sendrift.com.desktop.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.sendrift.com.features.transfer.data.TransferHistoryRecord
+import id.sendrift.com.features.transfer.data.TransferRecordStatus
+import id.sendrift.com.features.transfer.presentation.SendriftAction
+import id.sendrift.com.features.transfer.presentation.SendriftUiState
 import id.sendrift.com.features.transfer.presentation.formatBytes
 import java.text.DateFormat
 import java.util.Date
 
 @Composable
 internal fun HistoryPane(
-    records: List<TransferHistoryRecord>,
+    state: SendriftUiState,
+    dispatch: (SendriftAction) -> Unit,
     modifier: Modifier = Modifier,
+    viewport: DesktopViewport = DesktopViewport.EXPANDED,
 ) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        if (records.isEmpty()) {
-            Text("Sent and received files will appear here.")
+    val palette = DesktopThemeExtras.palette
+    val query = state.searchQuery.trim().lowercase()
+    val filtered =
+        state.historyRecords.filter { record ->
+            val matchesStatus = state.selectedStatusFilter == null || record.status == state.selectedStatusFilter
+            val matchesQuery =
+                query.isEmpty() ||
+                    record.fileName.lowercase().contains(query) ||
+                    record.peerName.lowercase().contains(query)
+            matchesStatus && matchesQuery
         }
-        val formatter = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
-        LazyColumn {
-            items(records, key = { it.id }) { record ->
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (viewport == DesktopViewport.EXPANDED) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                HistorySearchField(
+                    query = state.searchQuery,
+                    onQueryChange = { dispatch(SendriftAction.UpdateSearchQuery(it)) },
+                    modifier = Modifier.weight(1f).widthIn(max = 420.dp),
+                )
+                HistoryFilterBar(
+                    selectedStatusFilter = state.selectedStatusFilter,
+                    hasCancelled = state.historyRecords.any { it.status == TransferRecordStatus.CANCELLED },
+                    onSelect = { dispatch(SendriftAction.SelectStatusFilter(it)) },
+                )
+            }
+        } else {
+            HistorySearchField(
+                query = state.searchQuery,
+                onQueryChange = { dispatch(SendriftAction.UpdateSearchQuery(it)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            HistoryFilterBar(
+                selectedStatusFilter = state.selectedStatusFilter,
+                hasCancelled = state.historyRecords.any { it.status == TransferRecordStatus.CANCELLED },
+                onSelect = { dispatch(SendriftAction.SelectStatusFilter(it)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "${filtered.size} ${if (filtered.size == 1) "transfer" else "transfers"}",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "Stored locally on this device",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        if (filtered.isEmpty()) {
+            SendriftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 20.dp) {
                 Column(
-                    Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        text = record.fileName,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+                        text = if (state.historyRecords.isEmpty()) "No transfers yet" else "No matching transfers",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
-                    val direction = if (record.isIncoming) "From" else "To"
                     Text(
                         text =
-                            "$direction ${record.peerName} · " +
-                                "${record.status.name.lowercase().replaceFirstChar { it.titlecase() }} · " +
-                                "${formatBytes(record.sizeBytes)} · ${formatter.format(Date(record.createdAt))}",
+                            if (state.historyRecords.isEmpty()) {
+                                "Transfer outcomes appear here automatically."
+                            } else {
+                                "Try a different search or filter."
+                            },
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                HorizontalDivider()
+            }
+        } else {
+            val formatter = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
+            BoxWithConstraints(modifier = Modifier.weight(1f, fill = false).fillMaxWidth()) {
+                val columns =
+                    if (viewport == DesktopViewport.COMPACT || filtered.size == 1) {
+                        1
+                    } else {
+                        (maxWidth / 340.dp).toInt().coerceIn(1, 3)
+                    }
+                val rows = remember(filtered, columns) { filtered.chunked(columns) }
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(rows, key = { row -> row.joinToString("|") { it.id } }) { rowRecords ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            rowRecords.forEach { record ->
+                                HistoryRecordCard(
+                                    record = record,
+                                    formattedDate = formatter.format(Date(record.createdAt)),
+                                    onDelete = { dispatch(SendriftAction.DeleteHistoryRecord(record.id)) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistorySearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = DesktopThemeExtras.palette
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        placeholder = {
+            Text(
+                text = "Search files, links, or devices",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        leadingIcon = {
+            Icon(
+                imageVector = DesktopIcons.Search,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+        },
+        trailingIcon =
+            if (query.isNotEmpty()) {
+                {
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .clickable(role = Role.Button) {
+                                    onQueryChange("")
+                                },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = DesktopIcons.Close,
+                            contentDescription = "Clear search",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+            } else {
+                null
+            },
+        singleLine = true,
+        shape = CircleShape,
+        colors =
+            OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                focusedBorderColor = palette.terracotta,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+            ),
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun HistoryFilterBar(
+    selectedStatusFilter: TransferRecordStatus?,
+    hasCancelled: Boolean,
+    onSelect: (TransferRecordStatus?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        HistoryFilterChip(
+            label = "All",
+            selected = selectedStatusFilter == null,
+            onClick = { onSelect(null) },
+        )
+        HistoryFilterChip(
+            label = "Completed",
+            selected = selectedStatusFilter == TransferRecordStatus.COMPLETED,
+            onClick = { onSelect(TransferRecordStatus.COMPLETED) },
+        )
+        HistoryFilterChip(
+            label = "Failed",
+            selected = selectedStatusFilter == TransferRecordStatus.FAILED,
+            onClick = { onSelect(TransferRecordStatus.FAILED) },
+        )
+        if (hasCancelled) {
+            HistoryFilterChip(
+                label = "Cancelled",
+                selected = selectedStatusFilter == TransferRecordStatus.CANCELLED,
+                onClick = { onSelect(TransferRecordStatus.CANCELLED) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun HistoryFilterChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val palette = DesktopThemeExtras.palette
+    Surface(
+        modifier =
+            Modifier
+                .heightIn(min = 36.dp)
+                .clip(CircleShape)
+                .pointerHoverIcon(PointerIcon.Hand)
+                .clickable(role = Role.Tab, onClick = onClick),
+        shape = CircleShape,
+        color = if (selected) palette.terracotta else MaterialTheme.colorScheme.surface,
+        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (selected) palette.onTerracotta else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HistoryRecordCard(
+    record: TransferHistoryRecord,
+    formattedDate: String,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = DesktopThemeExtras.palette
+    val (statusLabel, statusBg, statusFg) =
+        when (record.status) {
+            TransferRecordStatus.COMPLETED ->
+                Triple("Completed", palette.sageContainer, palette.onSageContainer)
+
+            TransferRecordStatus.FAILED ->
+                Triple("Failed", palette.dangerContainer, palette.onDangerContainer)
+
+            TransferRecordStatus.CANCELLED ->
+                Triple("Cancelled", palette.inset, MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    val (avatarBg, avatarFg, avatarIcon) =
+        when {
+            record.status == TransferRecordStatus.FAILED ->
+                Triple(palette.dangerContainer, palette.onDangerContainer, DesktopIcons.Warning)
+
+            record.isIncoming && record.status == TransferRecordStatus.COMPLETED ->
+                Triple(palette.terracottaContainer, palette.onTerracottaContainer, DesktopIcons.Download)
+
+            record.isIncoming ->
+                Triple(palette.inset, MaterialTheme.colorScheme.onSurfaceVariant, DesktopIcons.Download)
+
+            else ->
+                Triple(palette.inset, MaterialTheme.colorScheme.onSurface, DesktopIcons.Upload)
+        }
+
+    SendriftCard(modifier = modifier.fillMaxWidth(), contentPadding = 12.dp) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(avatarBg),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = avatarIcon,
+                            contentDescription = null,
+                            tint = avatarFg,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = record.fileName,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val direction = if (record.isIncoming) "From" else "To"
+                        Text(
+                            text = "$direction ${record.peerName}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                StatusPill(
+                    label = statusLabel,
+                    background = statusBg,
+                    foreground = statusFg,
+                )
+            }
+
+            HorizontalDivider(color = palette.border)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "${formatBytes(record.sizeBytes)} · LAN",
+                    style = DesktopThemeExtras.metricStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = formattedDate,
+                        style = DesktopThemeExtras.metricStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .clickable(role = Role.Button, onClick = onDelete),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = DesktopIcons.Trash,
+                            contentDescription = "Delete ${record.fileName}",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
+                }
             }
         }
     }

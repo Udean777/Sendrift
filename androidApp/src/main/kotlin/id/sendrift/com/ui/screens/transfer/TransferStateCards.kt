@@ -1,6 +1,7 @@
 package id.sendrift.com.ui.screens.transfer
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,141 +12,180 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import id.sendrift.com.features.transfer.data.TransferHistoryRecord
 import id.sendrift.com.features.transfer.domain.TransferSession
 import id.sendrift.com.features.transfer.domain.TransferState
+import id.sendrift.com.features.transfer.presentation.displayLabel
 import id.sendrift.com.features.transfer.presentation.formatBytes
 import id.sendrift.com.features.transfer.presentation.formatThroughput
-import id.sendrift.com.ui.BeaconDot
-import id.sendrift.com.ui.OsTag
+import id.sendrift.com.ui.PillActionButton
+import id.sendrift.com.ui.SendriftCard
 import id.sendrift.com.ui.SendriftIcons
-import id.sendrift.com.ui.SendriftPanel
 import id.sendrift.com.ui.SendriftThemeExtras
-import id.sendrift.com.ui.StatusTag
+import id.sendrift.com.ui.StatusPill
+import id.sendrift.com.ui.components.VerificationDetails
 
 @Composable
-internal fun IdleQueueCard(
-    onFindDevices: () -> Unit,
+internal fun TransferStrip(
+    state: TransferState,
+    onOpen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = SendriftThemeExtras.palette
-    SendriftPanel(
-        modifier = modifier.fillMaxWidth(),
-        cornerRadius = 18.dp,
-    ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(
-                modifier =
-                    Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(palette.cobaltContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = SendriftIcons.Transfer,
-                    contentDescription = null,
-                    tint = palette.cobaltBlue,
-                    modifier = Modifier.size(28.dp),
-                )
-            }
-            Spacer(Modifier.height(14.dp))
-            Text(
-                text = "No Active Transfers",
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "Pick a nearby device to stream files, media, or text over local Wi-Fi.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(16.dp))
-            Button(
-                onClick = onFindDevices,
-                shape = MaterialTheme.shapes.small,
-                colors =
-                    ButtonDefaults.buttonColors(
-                        containerColor = palette.cobaltBlue,
-                        contentColor = palette.onCobaltBlue,
-                    ),
-                modifier = Modifier.height(46.dp),
-            ) {
-                Icon(
-                    imageVector = SendriftIcons.Radar,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text("Browse Nearby Devices")
-            }
-        }
-    }
-}
+    val transferring = state as? TransferState.Transferring
+    val total = transferring?.session?.items?.sumOf { it.sizeBytes } ?: 0L
+    val done = transferring?.session?.items?.sumOf { it.bytesTransferred } ?: 0L
+    val progress = if (total > 0L) (done.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
 
-@Composable
-internal fun PendingConfirmationSummaryCard(
-    session: TransferSession,
-    badgeLabel: String,
-    badgeBg: Color,
-    badgeFg: Color,
-    accentColor: Color,
-    headline: String,
-    subtitle: String,
-    modifier: Modifier = Modifier,
-) {
-    SendriftPanel(
-        modifier = modifier.fillMaxWidth(),
-        cornerRadius = 20.dp,
-        borderColor = accentColor.copy(alpha = 0.5f),
+    Surface(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .clickable(role = Role.Button, onClick = onOpen),
+        shape = RoundedCornerShape(20.dp),
+        color = palette.inverseSurface,
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                StatusTag(
-                    label = badgeLabel,
-                    containerColor = badgeBg,
-                    contentColor = badgeFg,
-                )
-                OsTag(os = session.peer.os)
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector =
+                            if (transferring?.session?.isIncoming == true) {
+                                SendriftIcons.ReceiveArrow
+                            } else {
+                                SendriftIcons.SendArrow
+                            },
+                        contentDescription = null,
+                        tint = palette.inverseAccent,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text =
+                                if (transferring != null) {
+                                    val prefix = if (transferring.session.isIncoming) "Receiving from" else "Sending to"
+                                    "$prefix ${transferring.session.peer.name}"
+                                } else {
+                                    "No active transfer"
+                                },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = palette.onInverseSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text =
+                                if (transferring != null) {
+                                    "${formatBytes(done)} / ${formatBytes(total)} · " +
+                                        formatThroughput(transferring.throughputBytesPerSecond)
+                                } else {
+                                    "View transfers"
+                                },
+                            style = SendriftThemeExtras.monoDigitStyle,
+                            color = palette.onInverseSurface.copy(alpha = 0.8f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (transferring != null) {
+                    Text(
+                        text = "${(progress * 100).toInt()}%",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = palette.onInverseSurface,
+                    )
+                } else {
+                    Icon(
+                        imageVector = SendriftIcons.ArrowOutward,
+                        contentDescription = null,
+                        tint = palette.inverseAccent,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
+            if (transferring != null) {
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                    color = palette.terracotta,
+                    trackColor = Color(0xFF575D59),
+                    strokeCap = StrokeCap.Round,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun IdleQueueCard(
+    inline: Boolean,
+    onFindDevices: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = SendriftThemeExtras.palette
+    SendriftCard(modifier = modifier.fillMaxWidth(), contentPadding = 20.dp) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             Text(
-                text = headline,
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                text = "No active transfer",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = subtitle,
+                text =
+                    if (inline) {
+                        "Pick a nearby device and choose an item from the send tray."
+                    } else {
+                        "Pick a nearby device to send files, notes, or links."
+                    },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
             )
+            if (!inline) {
+                Spacer(Modifier.height(4.dp))
+                PillActionButton(
+                    label = "Browse devices",
+                    background = palette.tonalSurface,
+                    foreground = MaterialTheme.colorScheme.onSurface,
+                    onClick = onFindDevices,
+                )
+            }
         }
     }
 }
@@ -153,298 +193,233 @@ internal fun PendingConfirmationSummaryCard(
 @Composable
 internal fun WaitingForApprovalCard(
     session: TransferSession,
+    verificationCode: String,
+    expiresAtMs: Long,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = SendriftThemeExtras.palette
-    val totalSize = session.items.sumOf { it.sizeBytes }
-    SendriftPanel(
-        modifier = modifier.fillMaxWidth(),
-        cornerRadius = 20.dp,
-        borderColor = palette.amberGold.copy(alpha = 0.6f),
-    ) {
+    SendriftCard(modifier = modifier.fillMaxWidth(), contentPadding = 20.dp) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                StatusTag(
-                    label = "WAITING FOR APPROVAL",
-                    containerColor = palette.amberContainer,
-                    contentColor = palette.onAmberContainer,
-                )
-                OsTag(os = session.peer.os)
-            }
-            Column {
-                Text(
-                    text = "Waiting for ${session.peer.name}...",
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "${session.items.size} item(s) · ${formatBytes(totalSize)} queued for transfer",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            LinearProgressIndicator(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(4.dp)),
-                color = palette.amberGold,
-                trackColor = palette.amberContainer,
-            )
-            OutlinedButton(
-                onClick = onCancel,
-                shape = MaterialTheme.shapes.small,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.signalRed),
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(46.dp),
-            ) {
-                Text("Cancel Request")
-            }
-        }
-    }
-}
-
-@Composable
-internal fun TransferringSessionCard(
-    state: TransferState.Transferring,
-    onPause: () -> Unit,
-    onCancel: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val palette = SendriftThemeExtras.palette
-    SessionHeaderCard(
-        session = state.session,
-        badgeLabel = "LIVE TRANSFER",
-        badgeBg = palette.cobaltContainer,
-        badgeFg = palette.onCobaltContainer,
-        accentColor = palette.cobaltBlue,
-        isLive = true,
-        metricText = formatThroughput(state.throughputBytesPerSecond),
-        modifier = modifier,
-    ) {
-        Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            if (state.canPause) {
-                OutlinedButton(
-                    onClick = onPause,
-                    shape = MaterialTheme.shapes.small,
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .height(46.dp),
-                ) {
-                    Icon(
-                        imageVector = SendriftIcons.Pause,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text("Pause")
-                }
-            }
-            Button(
+            StatusPill(
+                label = "Awaiting approval",
+                containerColor = palette.amberContainer,
+                contentColor = palette.onAmberContainer,
+            )
+            Text(
+                text = "Ask ${session.peer.name} to confirm this code",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+            )
+            VerificationDetails(verificationCode, expiresAtMs)
+            PillActionButton(
+                label = "Cancel offer",
+                icon = SendriftIcons.Close,
+                background = palette.dangerContainer,
+                foreground = palette.onDangerContainer,
                 onClick = onCancel,
-                shape = MaterialTheme.shapes.small,
-                colors =
-                    ButtonDefaults.buttonColors(
-                        containerColor = palette.signalRed,
-                        contentColor = palette.onSignalRed,
-                    ),
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .height(46.dp),
-            ) {
-                Icon(
-                    imageVector = SendriftIcons.Close,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text("Cancel")
-            }
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
 
 @Composable
-internal fun PausedSessionCard(
-    state: TransferState.Paused,
+internal fun ActiveSessionCard(
+    session: TransferSession,
+    completed: Boolean,
+    paused: Boolean,
+    canPause: Boolean,
+    throughputBytesPerSecond: Long,
+    durationMs: Long,
+    onPause: () -> Unit,
     onResume: () -> Unit,
     onCancel: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val palette = SendriftThemeExtras.palette
-    SessionHeaderCard(
-        session = state.session,
-        badgeLabel = "PAUSED",
-        badgeBg = palette.amberContainer,
-        badgeFg = palette.onAmberContainer,
-        accentColor = palette.amberGold,
-        isLive = false,
-        metricText = "Transfer paused",
-        modifier = modifier,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Button(
-                onClick = onResume,
-                shape = MaterialTheme.shapes.small,
-                colors =
-                    ButtonDefaults.buttonColors(
-                        containerColor = palette.emeraldGreen,
-                        contentColor = palette.onEmeraldGreen,
-                    ),
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .height(46.dp),
-            ) {
-                Icon(
-                    imageVector = SendriftIcons.Play,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text("Resume")
-            }
-            OutlinedButton(
-                onClick = onCancel,
-                shape = MaterialTheme.shapes.small,
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .height(46.dp),
-            ) {
-                Text("Cancel")
-            }
-        }
-    }
-}
-
-@Composable
-internal fun CompletedSessionCard(
-    state: TransferState.Completed,
     onDone: () -> Unit,
+    onCopyText: (String) -> Unit,
+    onOpenUri: (String, String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = SendriftThemeExtras.palette
-    val totalBytes = state.session.items.sumOf { it.sizeBytes }
-    SessionHeaderCard(
-        session = state.session,
-        badgeLabel = "COMPLETED",
-        badgeBg = palette.emeraldContainer,
-        badgeFg = palette.onEmeraldContainer,
-        accentColor = palette.emeraldGreen,
-        isLive = false,
-        metricText = "${formatBytes(totalBytes)} in ${state.durationMs} ms",
-        modifier = modifier,
-    ) {
-        Button(
-            onClick = onDone,
-            shape = MaterialTheme.shapes.small,
-            colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = palette.emeraldGreen,
-                    contentColor = palette.onEmeraldGreen,
-                ),
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(46.dp),
-        ) {
-            Icon(
-                imageVector = SendriftIcons.Check,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text("Done")
+    val totalBytes = session.items.sumOf { it.sizeBytes }
+    val transferredBytes =
+        if (completed) {
+            totalBytes
+        } else {
+            session.items.sumOf { it.bytesTransferred.coerceIn(0L, it.sizeBytes.coerceAtLeast(0L)) }
         }
-    }
-}
+    val progress =
+        when {
+            completed -> 1f
+            totalBytes > 0L -> (transferredBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+            else -> 0f
+        }
 
-@Composable
-private fun SessionHeaderCard(
-    session: TransferSession,
-    badgeLabel: String,
-    badgeBg: Color,
-    badgeFg: Color,
-    accentColor: Color,
-    isLive: Boolean,
-    metricText: String,
-    modifier: Modifier = Modifier,
-    actions: @Composable () -> Unit,
-) {
-    SendriftPanel(
-        modifier = modifier.fillMaxWidth(),
-        cornerRadius = 20.dp,
-        borderColor = accentColor.copy(alpha = 0.5f),
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    SendriftCard(modifier = modifier.fillMaxWidth(), contentPadding = 16.dp) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(palette.terracottaContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (session.isIncoming) SendriftIcons.ReceiveArrow else SendriftIcons.SendArrow,
+                            contentDescription = null,
+                            tint = palette.onTerracottaContainer,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        val prefix =
+                            when {
+                                completed && session.isIncoming -> "Received from"
+                                completed -> "Sent to"
+                                session.isIncoming -> "Receiving from"
+                                else -> "Sending to"
+                            }
+                        Text(
+                            text = "$prefix ${session.peer.name}",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val count = session.items.size
+                        Text(
+                            text = "$count ${if (count == 1) "item" else "items"} · ${session.peer.os.displayLabel()}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Text(
+                    text = "${(progress * 100).toInt()}%",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = palette.terracotta,
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth().height(10.dp).clip(CircleShape),
+                    color = palette.terracotta,
+                    trackColor = palette.tonalSurface,
+                    strokeCap = StrokeCap.Round,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    BeaconDot(
-                        isActive = isLive,
-                        activeColor = accentColor,
-                        idleColor = accentColor,
+                    MetricWell(
+                        label = "Transferred",
+                        value = "${formatBytes(transferredBytes)} / ${formatBytes(totalBytes)}",
+                        valueColor = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
                     )
-                    StatusTag(
-                        label = badgeLabel,
-                        containerColor = badgeBg,
-                        contentColor = badgeFg,
+                    MetricWell(
+                        label =
+                            when {
+                                completed -> "Duration"
+                                paused -> "Status"
+                                else -> "Speed"
+                            },
+                        value =
+                            when {
+                                completed -> "${String.format(java.util.Locale.US, "%.1fs", durationMs / 1000.0)}"
+                                paused -> "Paused"
+                                else -> formatThroughput(throughputBytesPerSecond)
+                            },
+                        valueColor = palette.onTerracottaContainer,
+                        modifier = Modifier.weight(1f),
                     )
                 }
-                OsTag(os = session.peer.os)
             }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = if (session.isIncoming) "From ${session.peer.name}" else "To ${session.peer.name}",
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+
+            HorizontalDivider(color = palette.border)
+
+            TransferItemsSection(
+                items = session.items,
+                isIncoming = session.isIncoming,
+                isCompleted = completed,
+                onCopyText = onCopyText,
+                onOpenUri = onOpenUri,
             )
-            Spacer(Modifier.height(4.dp))
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    text = metricText,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = accentColor,
-                )
-                Text(
-                    text = "#${session.sessionId.take(10)}",
-                    style = SendriftThemeExtras.monoDigitStyle,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                when {
+                    completed -> {
+                        PillActionButton(
+                            label = "Done",
+                            icon = SendriftIcons.CheckCircle,
+                            background = palette.terracotta,
+                            foreground = palette.onTerracotta,
+                            onClick = onDone,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    paused -> {
+                        PillActionButton(
+                            label = "Resume",
+                            icon = SendriftIcons.Play,
+                            background = palette.terracotta,
+                            foreground = palette.onTerracotta,
+                            onClick = onResume,
+                            modifier = Modifier.weight(1f),
+                        )
+                        PillActionButton(
+                            label = "Cancel",
+                            icon = SendriftIcons.Close,
+                            background = palette.dangerContainer,
+                            foreground = palette.onDangerContainer,
+                            onClick = onCancel,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    else -> {
+                        PillActionButton(
+                            label = "Pause",
+                            icon = SendriftIcons.Pause,
+                            background = palette.tonalSurface,
+                            foreground = MaterialTheme.colorScheme.onSurface,
+                            enabled = canPause,
+                            onClick = onPause,
+                            modifier = Modifier.weight(1f),
+                        )
+                        PillActionButton(
+                            label = "Cancel",
+                            icon = SendriftIcons.Close,
+                            background = palette.dangerContainer,
+                            foreground = palette.onDangerContainer,
+                            onClick = onCancel,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
             }
-            Spacer(Modifier.height(14.dp))
-            actions()
         }
     }
 }
@@ -457,37 +432,172 @@ internal fun TransferErrorCard(
     modifier: Modifier = Modifier,
 ) {
     val palette = SendriftThemeExtras.palette
-    SendriftPanel(
+    SendriftCard(
         modifier = modifier.fillMaxWidth(),
-        cornerRadius = 20.dp,
-        containerColor = palette.signalRedContainer,
-        borderColor = palette.signalRed.copy(alpha = 0.5f),
+        containerColor = palette.dangerContainer,
+        borderColor = palette.danger.copy(alpha = 0.35f),
+        contentPadding = 20.dp,
     ) {
-        Column(modifier = Modifier.padding(18.dp)) {
-            StatusTag(
-                label = "TRANSFER FAILED",
-                containerColor = palette.signalRed,
-                contentColor = palette.onSignalRed,
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = "Transfer interrupted",
+                style = MaterialTheme.typography.titleSmall,
+                color = palette.onDangerContainer,
             )
-            Spacer(Modifier.height(10.dp))
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodyMedium,
-                color = palette.onSignalRedContainer,
+                color = palette.onDangerContainer,
+                textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(14.dp))
-            Button(
+            Spacer(Modifier.height(4.dp))
+            PillActionButton(
+                label = if (retryable) "Back to ready" else "Dismiss",
+                background = MaterialTheme.colorScheme.surface,
+                foreground = MaterialTheme.colorScheme.onSurface,
                 onClick = onDismiss,
-                shape = MaterialTheme.shapes.small,
-                colors =
-                    ButtonDefaults.buttonColors(
-                        containerColor = palette.signalRed,
-                        contentColor = palette.onSignalRed,
-                    ),
-                modifier = Modifier.height(46.dp),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun RecentTransferCard(
+    recent: TransferHistoryRecord,
+    inline: Boolean,
+    onNavigateHistory: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = SendriftThemeExtras.palette
+    val dir = if (recent.isIncoming) "From" else "To"
+
+    if (inline) {
+        Surface(
+            modifier = modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            color = palette.inverseSurface,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(if (retryable) "Dismiss & Retry Later" else "Dismiss")
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "Last transfer · $dir ${recent.peerName}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.onInverseSurface.copy(alpha = 0.82f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "${recent.fileName} · ${formatBytes(recent.sizeBytes)}",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = palette.onInverseSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Button(
+                    onClick = onNavigateHistory,
+                    shape = CircleShape,
+                    colors =
+                        ButtonDefaults.buttonColors(
+                            containerColor = palette.terracotta,
+                            contentColor = palette.onTerracotta,
+                        ),
+                ) {
+                    Text("History", style = MaterialTheme.typography.labelMedium)
+                }
             }
         }
+    } else {
+        Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "Just finished",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            SendriftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = SendriftIcons.CheckCircle,
+                            contentDescription = null,
+                            tint = palette.sage,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "$dir ${recent.peerName}",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = "${recent.fileName} · ${formatBytes(recent.sizeBytes)}",
+                                style = SendriftThemeExtras.monoDigitStyle,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    StatusPill(
+                        label = "Completed",
+                        containerColor = palette.sageContainer,
+                        contentColor = palette.onSageContainer,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MetricWell(
+    label: String,
+    value: String,
+    valueColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val palette = SendriftThemeExtras.palette
+    Column(
+        modifier =
+            modifier
+                .clip(RoundedCornerShape(16.dp))
+                .background(palette.tonalSurface)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = value,
+            style = SendriftThemeExtras.monoDigitStyle,
+            color = valueColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

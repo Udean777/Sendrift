@@ -24,5 +24,6 @@ func displayOSName(_ os: DeviceOS) -> String {
     case .macos: return "macOS"
     case .windows: return "Windows"
     case .linux: return "Linux"
+    case .web: return "Web"
     }
 }

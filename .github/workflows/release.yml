@@ -482,12 +482,24 @@ jobs:
           mkdir -p "$STAGING" dist
           ditto "$APP_PATH" "$STAGING/Sendrift.app"
           ln -s /Applications "$STAGING/Applications"
+          touch "$STAGING/.metadata_never_index"
 
-          hdiutil create \
-            -volname "Sendrift Installer" \
-            -srcfolder "$STAGING" \
-            -ov -format UDZO \
-            "dist/$DMG_NAME"
+          for attempt in 1 2 3 4 5; do
+            rm -f "dist/$DMG_NAME"
+            if hdiutil create \
+              -volname "Sendrift Installer" \
+              -srcfolder "$STAGING" \
+              -ov -format ULFO \
+              "dist/$DMG_NAME"; then
+              break
+            fi
+            if [ "$attempt" -eq 5 ]; then
+              echo "::error::hdiutil create failed after 5 attempts"
+              exit 1
+            fi
+            echo "hdiutil create hit transient failure (attempt $attempt/5); retrying in 5s..."
+            sleep 5
+          done
 
           hdiutil verify "dist/$DMG_NAME"
 
@@ -750,6 +762,8 @@ jobs:
             - **`sendrift-app.rb`**: Homebrew Cask definition for this release
             - **`INSTALL_GUIDE.txt`**: macOS installation & Gatekeeper guide
             - **`SHA256SUMS.txt`**: Cryptographic verification checksums
+
+            > Full installation instructions for all platforms (Android, macOS, Windows, Linux): **[docs/INSTALL.md](https://github.com/Udean777/Sendrift/blob/main/docs/INSTALL.md)**
 
             ### macOS Installation (Apple Silicon)
             **Option 1: One-line CLI Installer (Recommended — verifies SHA-256 & bypasses Gatekeeper automatically)**

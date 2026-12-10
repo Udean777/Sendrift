@@ -2,6 +2,7 @@ package id.sendrift.com.features.transfer.data
 
 import id.sendrift.com.core.util.parseEnumOrDefault
 import id.sendrift.com.features.transfer.domain.DeviceOS
+import id.sendrift.com.features.transfer.domain.LocalDeviceIdentity
 import id.sendrift.com.features.transfer.domain.LocalDiscoveryDriver
 import id.sendrift.com.features.transfer.domain.PeerDevice
 import id.sendrift.com.features.transfer.domain.PeerSessionTransport
@@ -15,6 +16,10 @@ expect class LocalDiscoveryDriverFactory {
     fun create(): LocalDiscoveryDriver
 
     fun createPeerSessionTransport(): PeerSessionTransport
+
+    internal fun localIdentity(): LocalDeviceIdentity
+
+    internal fun createTransferStorage(): PlatformTransferStorage
 }
 
 internal fun parseDiscoveredPeer(

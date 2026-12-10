@@ -342,4 +342,76 @@ class SendriftTransferStoreTest {
 
             store.clear()
         }
+
+    @Test
+    fun `local-only store saves and deletes history without sync engine`() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val scope = TestScope(dispatcher)
+            var now = 20_000L
+            val clock = { now.also { now += 100L } }
+            val repo = FakeHistoryRepo()
+            val discovery =
+                object : LocalDiscoveryDriver {
+                    override fun discoverPeers(): Flow<List<PeerDevice>> = flowOf(listOf(peerMac))
+
+                    override suspend fun stop() = Unit
+                }
+            val transport =
+                object : ChunkStreamTransport {
+                    override fun sendSession(
+                        session: TransferSession,
+                        chunkSizeBytes: Int,
+                    ): Flow<ChunkProgress> =
+                        flow {
+                            for (item in session.items) {
+                                emit(ChunkProgress(item.id, item.sizeBytes, 55_000_000L))
+                            }
+                        }
+
+                    override suspend fun pause(sessionId: String) = Unit
+
+                    override suspend fun cancel(sessionId: String) = Unit
+                }
+            val machine =
+                TransferStateMachine(
+                    discoveryDriver = discovery,
+                    transport = transport,
+                    scope = scope,
+                    historyRepository = repo,
+                    clockMs = clock,
+                    syncEngine = null,
+                )
+            val store =
+                SendriftTransferStore(
+                    stateMachine = machine,
+                    historyRepository = repo,
+                    pendingSyncQueue = null,
+                    offlineSyncEngine = null,
+                    parentScope = scope,
+                )
+
+            val collector = backgroundScope.launch(dispatcher) { store.uiState.collect {} }
+
+            store.dispatch(SendriftAction.SendFiles(peerMac, sampleItems(2)))
+            scope.advanceUntilIdle()
+
+            assertEquals(2, store.uiState.value.historyRecords.size)
+            assertEquals(0L, store.uiState.value.pendingSyncCount)
+
+            val firstId =
+                store.uiState.value.historyRecords
+                    .first()
+                    .id
+            store.dispatch(SendriftAction.DeleteHistoryRecord(firstId))
+            store.dispatch(SendriftAction.SyncNow)
+            scope.advanceUntilIdle()
+
+            assertEquals(1, store.uiState.value.historyRecords.size)
+            assertEquals(0L, store.uiState.value.pendingSyncCount)
+            assertIs<SyncUiState.Idle>(store.uiState.value.syncState)
+
+            collector.cancel()
+            store.clear()
+        }
 }

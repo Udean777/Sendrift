@@ -1,0 +1,248 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { LANDING_FAQS, PLATFORMS } from '@/data/platforms';
+import {
+  DEFAULT_SITE_URL,
+  buildFaqPageJsonLd,
+  buildSoftwareApplicationJsonLd,
+} from '@/lib/seo';
+
+const siteBase = Astro.site ?? new URL(DEFAULT_SITE_URL);
+const schemas = [
+  buildSoftwareApplicationJsonLd(siteBase.href),
+  buildFaqPageJsonLd(LANDING_FAQS),
+];
+
+const features = [
+  {
+    title: 'Auto-Discovery & Instant Pairing',
+    description:
+      'Native apps advertise and discover nearby devices automatically on your local network (_sendrift._tcp). On Web, peers on the same network appear automatically or connect across networks with a 6-character room code.',
+    accent: 'var(--sr-primary)',
+  },
+  {
+    title: 'Two-Way 4-Digit Verification',
+    description:
+      'Every transfer requires explicit confirmation from both sender and receiver with a matching 4-digit code, a 45-second approval timeout, and automatic BUSY rejection when another transfer is active.',
+    accent: 'var(--sr-secondary)',
+  },
+  {
+    title: 'Chunked Streaming & Live Mbps',
+    description:
+      'Files stream directly device-to-device in 16 KB–64 KB chunks with backpressure control and live throughput readouts—supporting multi-file selection, plain text notes, and links.',
+    accent: 'var(--sr-primary)',
+  },
+  {
+    title: 'Offline-First Local History',
+    description:
+      'Native apps persist transfer history in local SQLite with instant search and filter support. Sendrift Web stores your history privately in browser IndexedDB.',
+    accent: 'var(--sr-amber)',
+  },
+  {
+    title: 'Zero Server-Side File Storage',
+    description:
+      'No accounts, no cloud uploads, and no intermediate file storage. Bytes flow over local TCP on native apps and encrypted WebRTC DTLS/SCTP DataChannels in the browser.',
+    accent: 'var(--sr-secondary)',
+  },
+  {
+    title: 'Cross-Platform Unified Design',
+    description:
+      'Consistent workflows across Android, iOS, macOS, Windows, Linux, and Web—built around a single verified protocol and clean native/web experiences.',
+    accent: 'var(--sr-primary)',
+  },
+];
+---
+
+<BaseLayout
+  title="Sendrift — Peer-to-Peer File Transfer for Web, Mobile & Desktop"
+  description="Fast, private peer-to-peer file and text transfer across Android, iOS, macOS, Windows, Linux, and Web with two-way 4-digit verification and zero cloud uploads."
+  jsonLd={schemas}
+  activeNav="home"
+>
+  <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-20">
+    <div class="grid items-center gap-10 lg:grid-cols-12">
+      <div class="space-y-6 lg:col-span-7">
+        <span class="inline-flex items-center gap-2 rounded-full border border-[var(--sr-border)] bg-[var(--sr-surface)] px-3.5 py-1 text-xs font-semibold text-[var(--sr-primary)]">
+          <span class="h-2 w-2 rounded-full bg-[var(--sr-secondary)]" aria-hidden="true"></span>
+          Peer-to-Peer · Zero Cloud Uploads
+        </span>
+
+        <h1 class="text-4xl font-bold tracking-tight text-[var(--sr-ink)] sm:text-5xl">
+          Send files &amp; notes directly between your devices.
+        </h1>
+
+        <p class="max-w-2xl text-base leading-relaxed text-[var(--sr-muted)] sm:text-lg">
+          Sendrift delivers fast local-network transfers on <strong>Android, iOS, macOS, Windows, and Linux</strong>, plus instant browser-to-browser <strong>WebRTC P2P</strong> sharing right on the Web—protected by two-way 4-digit verification.
+        </p>
+
+        <div class="flex flex-wrap items-center gap-3 pt-1">
+          <a
+            href="/app"
+            class="inline-flex items-center justify-center rounded-full bg-[var(--sr-primary)] px-5 py-3 text-sm font-semibold text-[var(--sr-on-primary)] no-underline transition-opacity hover:opacity-90"
+          >
+            Open Web App
+          </a>
+          <a
+            href="/download"
+            class="inline-flex items-center justify-center rounded-xl border border-[var(--sr-border)] bg-[var(--sr-surface)] px-5 py-3 text-sm font-semibold text-[var(--sr-ink)] no-underline transition-colors hover:border-[var(--sr-primary)]"
+          >
+            Download Native Apps
+          </a>
+        </div>
+
+        <p class="text-xs text-[var(--sr-muted)]">
+          No sign-up required · Free &amp; open-source · <a href="/how-it-works" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2">See how it works</a>
+        </p>
+      </div>
+
+      <div class="lg:col-span-5">
+        <div
+          class="rounded-[20px] border border-[var(--sr-border)] bg-[var(--sr-surface)] p-5"
+          aria-label="Preview of Sendrift two-way 4-digit verification transfer prompt"
+        >
+          <div class="flex items-center justify-between border-b border-[var(--sr-border)] pb-3">
+            <div class="flex items-center gap-2">
+              <span class="h-2.5 w-2.5 rounded-full bg-[var(--sr-secondary)]" aria-hidden="true"></span>
+              <span class="text-xs font-bold tracking-wide text-[var(--sr-ink)] uppercase">Incoming Transfer</span>
+            </div>
+            <span class="tabular-nums rounded-md bg-[var(--sr-amber-container)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--sr-on-amber-container)]">
+              38s left
+            </span>
+          </div>
+
+          <div class="mt-4 space-y-4">
+            <div class="flex items-center justify-between gap-3 rounded-xl bg-[var(--sr-surface-variant)] p-3">
+              <div>
+                <p class="text-xs font-semibold text-[var(--sr-muted)]">From nearby peer</p>
+                <p class="text-sm font-bold text-[var(--sr-ink)]">Pixel 9 Pro · Android</p>
+              </div>
+              <span class="rounded-lg bg-[var(--sr-primary-container)] px-2.5 py-1 text-xs font-semibold text-[var(--sr-on-primary-container)]">
+                2 files · 42.8 MB
+              </span>
+            </div>
+
+            <div class="rounded-xl border border-dashed border-[var(--sr-border)] p-4 text-center">
+              <p class="text-xs font-semibold text-[var(--sr-muted)]">Match 4-digit verification code</p>
+              <p class="tabular-nums mt-1 font-mono text-3xl font-bold tracking-[0.25em] text-[var(--sr-primary)]">
+                4829
+              </p>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-medium text-[var(--sr-muted)]">design-handoff.zip</span>
+                <span class="tabular-nums font-mono font-semibold text-[var(--sr-secondary)]">94.2 Mbps</span>
+              </div>
+              <div class="h-2 w-full overflow-hidden rounded-full bg-[var(--sr-surface-variant)]">
+                <div class="h-full w-3/4 rounded-full bg-[var(--sr-primary)]"></div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+              <span class="rounded-xl border border-[var(--sr-border)] bg-[var(--sr-surface-variant)] py-2 text-center text-xs font-semibold text-[var(--sr-ink)]">
+                Decline
+              </span>
+              <span class="rounded-full bg-[var(--sr-primary)] py-2 text-center text-xs font-semibold text-[var(--sr-on-primary)]">
+                Accept Transfer
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="features-heading" class="border-t border-[var(--sr-border)] bg-[var(--sr-surface)]/50 py-14 sm:py-18">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6">
+      <div class="max-w-2xl space-y-2">
+        <h2 id="features-heading" class="text-2xl font-bold tracking-tight text-[var(--sr-ink)] sm:text-3xl">
+          Built for speed, verification, and privacy
+        </h2>
+        <p class="text-sm leading-relaxed text-[var(--sr-muted)] sm:text-base">
+          Every feature in Sendrift Web follows the same trusted protocol principles proven across our native apps.
+        </p>
+      </div>
+
+      <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {features.map((feature) => (
+          <article class="rounded-[20px] border border-[var(--sr-border)] bg-[var(--sr-surface)] p-5">
+            <span
+              class="mb-3 inline-block h-2 w-8 rounded-full"
+              style={`background-color: ${feature.accent};`}
+              aria-hidden="true"
+            ></span>
+            <h3 class="text-base font-bold text-[var(--sr-ink)]">{feature.title}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-[var(--sr-muted)]">{feature.description}</p>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="platforms-heading" class="border-t border-[var(--sr-border)] py-14 sm:py-18">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6">
+      <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div class="max-w-2xl space-y-2">
+          <h2 id="platforms-heading" class="text-2xl font-bold tracking-tight text-[var(--sr-ink)] sm:text-3xl">
+            Available across all six platforms
+          </h2>
+          <p class="text-sm leading-relaxed text-[var(--sr-muted)] sm:text-base">
+            Use Sendrift instantly in your browser or install the native client for direct local-network transfers.
+          </p>
+        </div>
+        <a
+          href="/download"
+          class="inline-flex shrink-0 items-center text-sm font-semibold text-[var(--sr-primary)] no-underline hover:underline"
+        >
+          All downloads &amp; checksums →
+        </a>
+      </div>
+
+      <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {PLATFORMS.map((platform) => (
+          <article class="flex flex-col justify-between rounded-[20px] border border-[var(--sr-border)] bg-[var(--sr-surface)] p-5">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-base font-bold text-[var(--sr-ink)]">{platform.name}</h3>
+                <span class="rounded-md bg-[var(--sr-surface-variant)] px-2 py-0.5 text-xs font-semibold text-[var(--sr-muted)]">
+                  {platform.badge.split('·')[0].trim()}
+                </span>
+              </div>
+              <p class="mt-2 text-sm leading-relaxed text-[var(--sr-muted)]">{platform.summary}</p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-[var(--sr-border)] flex items-center justify-between text-xs">
+              <span class="text-[var(--sr-muted)]">{platform.requirements}</span>
+              <a
+                href={platform.id === 'web' ? '/app' : `/download#${platform.id}`}
+                class="shrink-0 font-semibold text-[var(--sr-primary)] no-underline hover:underline"
+              >
+                {platform.id === 'web' ? 'Launch →' : 'Install →'}
+              </a>
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="faq-heading" class="border-t border-[var(--sr-border)] bg-[var(--sr-surface)]/50 py-14 sm:py-18">
+    <div class="mx-auto max-w-4xl px-4 sm:px-6">
+      <h2 id="faq-heading" class="text-2xl font-bold tracking-tight text-[var(--sr-ink)] sm:text-3xl">
+        Frequently asked questions
+      </h2>
+      <div class="mt-6 space-y-3">
+        {LANDING_FAQS.map((faq) => (
+          <details class="group rounded-[20px] border border-[var(--sr-border)] bg-[var(--sr-surface)] p-5">
+            <summary class="cursor-pointer list-none text-sm font-bold text-[var(--sr-ink)] sm:text-base">
+              <span class="flex items-center justify-between gap-4">
+                <span>{faq.question}</span>
+                <span class="text-[var(--sr-muted)] transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+              </span>
+            </summary>
+            <p class="mt-3 text-sm leading-relaxed text-[var(--sr-muted)]">{faq.answer}</p>
+          </details>
+        ))}
+      </div>
+    </div>
+  </section>
+</BaseLayout>

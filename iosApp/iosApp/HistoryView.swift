@@ -6,200 +6,186 @@ struct HistoryView: View {
     let historyRecords: [TransferHistoryRecord]
     let searchQuery: String
     let selectedStatusFilter: TransferRecordStatus?
-    let pendingSyncCount: Int64
-    let syncState: SyncUiState
+    var horizontalPadding: CGFloat = 20
+    var bottomPadding: CGFloat = 24
     let onAction: (SendriftAction) -> Void
 
     @Environment(\.openURL) private var openURL
     @State private var copiedRecordId: String?
 
-    var body: some View {
-        NavigationStack {
-            VStack(spacing: 12) {
-                syncHeaderCard
-                    .padding(.horizontal, 16)
-                    .padding(.top, 10)
+    private static let dateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        return formatter
+    }()
 
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        filterButton(
-                            title: "All",
-                            status: nil,
-                            activeBg: SendriftColors.cobaltBlue,
-                            activeFg: SendriftColors.onCobaltBlue
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                // Pill Search Field
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(SendriftColors.inkSecondary)
+                    TextField(
+                        "Search files, links, or devices",
+                        text: Binding(
+                            get: { searchQuery },
+                            set: { onAction(SendriftActionUpdateSearchQuery(query: $0)) }
                         )
-                        filterButton(
-                            title: "Completed",
-                            status: .completed,
-                            activeBg: SendriftColors.emeraldGreen,
-                            activeFg: SendriftColors.onEmeraldGreen
-                        )
-                        filterButton(
-                            title: "Failed",
-                            status: .failed,
-                            activeBg: SendriftColors.signalRed,
-                            activeFg: SendriftColors.onSignalRed
-                        )
-                        filterButton(
-                            title: "Cancelled",
-                            status: .cancelled,
-                            activeBg: SendriftColors.amberGold,
-                            activeFg: SendriftColors.onAmberContainer
-                        )
+                    )
+                    .font(.subheadline)
+                    .foregroundStyle(SendriftColors.inkPrimary)
+                    if !searchQuery.isEmpty {
+                        Button {
+                            onAction(SendriftActionUpdateSearchQuery(query: ""))
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(SendriftColors.inkSecondary)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Clear search")
                     }
-                    .padding(.horizontal, 16)
+                }
+                .padding(.horizontal, 14)
+                .frame(height: 44)
+                .background(Capsule().fill(SendriftColors.surface))
+                .overlay(Capsule().stroke(SendriftColors.border, lineWidth: 1))
+
+                // Outcome Filter Chips
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        filterChip(title: "All", status: nil)
+                        filterChip(title: "Completed", status: .completed)
+                        filterChip(title: "Failed", status: .failed)
+                        filterChip(title: "Cancelled", status: .cancelled)
+                    }
                 }
 
+                // Local-only History Summary
+                localSummaryRow
+
                 if historyRecords.isEmpty {
-                    VStack(spacing: 12) {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(SendriftColors.tonalSurface)
-                            .frame(width: 52, height: 52)
-                            .overlay(
-                                Image(systemName: "clock.arrow.circlepath")
-                                    .font(.system(size: 22, weight: .semibold))
-                                    .foregroundStyle(SendriftColors.inkSecondary)
-                            )
-
+                    VStack(spacing: 6) {
                         Text(searchQuery.isEmpty && selectedStatusFilter == nil ? "No transfers yet" : "No matching transfers")
-                            .font(.headline)
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(SendriftColors.inkPrimary)
-
                         Text(
                             searchQuery.isEmpty && selectedStatusFilter == nil
-                                ? "Sent and received files will be logged here."
-                                : "Clear the filter or search query to view all transfers."
+                                ? "Transfer outcomes appear here automatically."
+                                : "Try a different search or filter."
                         )
                         .font(.caption)
                         .foregroundStyle(SendriftColors.inkSecondary)
                         .multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(24)
-                    .sendriftPanel(cornerRadius: 16)
-                    .padding(.horizontal, 16)
-                    .frame(maxHeight: .infinity, alignment: .top)
+                    .padding(20)
+                    .sendriftCard(cornerRadius: 20)
                 } else {
-                    List {
+                    LazyVStack(spacing: 12) {
                         ForEach(historyRecords, id: \.id) { record in
                             historyRow(record)
-                                .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
-                                .listRowSeparator(.hidden)
-                                .listRowBackground(Color.clear)
-                                .swipeActions(edge: .trailing) {
-                                    Button("Delete", role: .destructive) {
-                                        onAction(SendriftActionDeleteHistoryRecord(recordId: record.id))
-                                    }
-                                }
                         }
                     }
-                    .listStyle(.plain)
-                    .scrollContentBackground(.hidden)
                 }
             }
-            .background(SendriftColors.canvas.ignoresSafeArea())
-            .navigationTitle("History")
-            .searchable(
-                text: Binding(
-                    get: { searchQuery },
-                    set: { onAction(SendriftActionUpdateSearchQuery(query: $0)) }
-                ),
-                prompt: "Search file or device..."
-            )
+            .padding(.horizontal, horizontalPadding)
+            .padding(.top, 4)
+            .padding(.bottom, bottomPadding)
         }
     }
 
-    private var syncHeaderCard: some View {
-        let hasPending = pendingSyncCount > 0
-        let isFailed: Bool = {
-            if case .failed = onEnum(of: syncState) { return true }
-            return false
-        }()
-
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                HStack(spacing: 8) {
-                    Text("\(historyRecords.count) transfers")
-                        .font(.headline)
-                        .foregroundStyle(SendriftColors.inkPrimary)
-                    StatusTagView(
-                        label: hasPending ? "\(pendingSyncCount) PENDING" : "SYNCED",
-                        background: hasPending ? SendriftColors.amberContainer : SendriftColors.emeraldContainer,
-                        foreground: hasPending ? SendriftColors.onAmberContainer : SendriftColors.onEmeraldContainer
-                    )
-                }
-
-                Spacer(minLength: 8)
-
-                Button {
-                    onAction(SendriftActionSyncNow.shared)
-                } label: {
-                    Label(isSyncing(syncState) ? "Syncing..." : "Sync Now", systemImage: "arrow.triangle.2.circlepath")
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 12)
-                        .frame(height: 40)
-                        .foregroundStyle(isSyncing(syncState) ? SendriftColors.inkSecondary : SendriftColors.onCobaltBlue)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(isSyncing(syncState) ? SendriftColors.tonalSurface : SendriftColors.cobaltBlue)
-                        )
-                }
-                .fixedSize()
-                .disabled(isSyncing(syncState))
-            }
-
-            Text(syncLabel(syncState))
-                .font(.caption)
-                .foregroundStyle(isFailed ? SendriftColors.signalRed : SendriftColors.inkSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .lineLimit(2)
+    private func filterChip(title: String, status: TransferRecordStatus?) -> some View {
+        let selected = selectedStatusFilter == status
+        return Button {
+            onAction(SendriftActionSelectStatusFilter(status: status))
+        } label: {
+            Text(title)
+                .font(.caption.weight(.medium))
+                .padding(.horizontal, 14)
+                .frame(height: 36)
+                .foregroundStyle(selected ? SendriftColors.onTerracotta : SendriftColors.inkSecondary)
+                .background(Capsule().fill(selected ? SendriftColors.terracotta : SendriftColors.surface))
+                .overlay(Capsule().stroke(selected ? Color.clear : SendriftColors.border, lineWidth: 1))
         }
-        .padding(14)
-        .sendriftPanel(cornerRadius: 16)
+        .buttonStyle(.plain)
+    }
+
+    private var localSummaryRow: some View {
+        HStack {
+            Text("\(historyRecords.count) \(historyRecords.count == 1 ? "transfer" : "transfers")")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(SendriftColors.inkPrimary)
+            Spacer(minLength: 8)
+            Text("Stored locally on this device")
+                .font(.caption)
+                .foregroundStyle(SendriftColors.inkSecondary)
+        }
+        .padding(.horizontal, 4)
     }
 
     private func historyRow(_ record: TransferHistoryRecord) -> some View {
-        let dirBg = record.isIncoming ? SendriftColors.emeraldContainer : SendriftColors.cobaltContainer
-        let dirFg = record.isIncoming ? SendriftColors.onEmeraldContainer : SendriftColors.onCobaltContainer
-        let dirIcon = record.isIncoming ? "arrow.down.left" : "arrow.up.right"
-        let statusColors = statusTagColors(record.status)
+        let avatarBg: Color
+        let avatarFg: Color
+        let avatarIcon: String
+        if record.status == .failed {
+            avatarBg = SendriftColors.dangerContainer
+            avatarFg = SendriftColors.onDangerContainer
+            avatarIcon = "exclamationmark.circle"
+        } else if record.isIncoming && record.status == .completed {
+            avatarBg = SendriftColors.terracottaContainer
+            avatarFg = SendriftColors.onTerracottaContainer
+            avatarIcon = "arrow.down"
+        } else if record.isIncoming {
+            avatarBg = SendriftColors.tonalSurface
+            avatarFg = SendriftColors.inkSecondary
+            avatarIcon = "arrow.down"
+        } else {
+            avatarBg = SendriftColors.tonalSurface
+            avatarFg = SendriftColors.inkPrimary
+            avatarIcon = "arrow.up"
+        }
 
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(dirBg)
-                    .frame(width: 40, height: 40)
+        let (statusLabel, statusBg, statusFg): (String, Color, Color) = {
+            switch record.status {
+            case .completed:
+                return ("Completed", SendriftColors.sageContainer, SendriftColors.onSageContainer)
+            case .failed:
+                return ("Failed", SendriftColors.dangerContainer, SendriftColors.onDangerContainer)
+            case .cancelled:
+                return ("Cancelled", SendriftColors.tonalSurface, SendriftColors.inkSecondary)
+            }
+        }()
+
+        let date = Date(timeIntervalSince1970: Double(record.createdAt) / 1000.0)
+
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 12) {
+                Circle()
+                    .fill(avatarBg)
+                    .frame(width: 36, height: 36)
                     .overlay(
-                        Image(systemName: dirIcon)
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(dirFg)
+                        Image(systemName: avatarIcon)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(avatarFg)
                     )
 
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(record.fileName)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(SendriftColors.inkPrimary)
                         .lineLimit(1)
-
-                    Text("\(record.isIncoming ? "From" : "To") \(record.peerName) (\(displayOSName(record.peerOs)))")
+                    Text("\(record.isIncoming ? "From" : "To") \(record.peerName) · \(displayOSName(record.peerOs))")
                         .font(.caption)
-                        .foregroundStyle(SendriftColors.inkSecondary)
-                        .lineLimit(1)
-
-                    Text("\(formatBytes(record.sizeBytes)) · \(record.durationMs) ms")
-                        .font(.caption2.monospacedDigit())
                         .foregroundStyle(SendriftColors.inkSecondary)
                         .lineLimit(1)
                 }
 
                 Spacer(minLength: 6)
 
-                StatusTagView(
-                    label: record.status.name,
-                    background: statusColors.0,
-                    foreground: statusColors.1
-                )
-                .fixedSize()
+                StatusPillView(label: statusLabel, background: statusBg, foreground: statusFg)
             }
 
             if let textContent = record.textContent, !textContent.isEmpty {
@@ -209,7 +195,7 @@ struct HistoryView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(textContent)
                         .font(isLink ? .caption.monospaced() : .caption)
-                        .foregroundStyle(isLink ? SendriftColors.cobaltBlue : SendriftColors.inkPrimary)
+                        .foregroundStyle(isLink ? SendriftColors.terracotta : SendriftColors.inkPrimary)
                         .lineLimit(4)
                         .textSelection(.enabled)
 
@@ -219,9 +205,7 @@ struct HistoryView: View {
                             copiedRecordId = record.id
                             Task {
                                 try? await Task.sleep(for: .seconds(1.8))
-                                if copiedRecordId == record.id {
-                                    copiedRecordId = nil
-                                }
+                                if copiedRecordId == record.id { copiedRecordId = nil }
                             }
                         } label: {
                             Label(isCopied ? "Copied" : "Copy", systemImage: isCopied ? "checkmark" : "doc.on.doc")
@@ -229,98 +213,52 @@ struct HistoryView: View {
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 36)
                                 .foregroundStyle(SendriftColors.inkPrimary)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .stroke(SendriftColors.border, lineWidth: 1)
-                                )
+                                .background(Capsule().stroke(SendriftColors.border, lineWidth: 1))
                         }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.plain)
 
                         if isLink, let url = URL(string: textContent) {
                             Button {
                                 openURL(url)
                             } label: {
-                                Label("Open Link", systemImage: "arrow.up.right.square")
+                                Label("Open link", systemImage: "arrow.up.right")
                                     .font(.caption.weight(.semibold))
                                     .frame(maxWidth: .infinity)
                                     .frame(height: 36)
-                                    .foregroundStyle(SendriftColors.onCobaltBlue)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                            .fill(SendriftColors.cobaltBlue)
-                                    )
+                                    .foregroundStyle(SendriftColors.onTerracotta)
+                                    .background(Capsule().fill(SendriftColors.terracotta))
                             }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.plain)
                         }
                     }
                 }
                 .padding(10)
-                .sendriftPanel(
-                    background: SendriftColors.tonalSurface,
-                    borderColor: SendriftColors.border,
-                    cornerRadius: 10
-                )
+                .sendriftCard(background: SendriftColors.tonalSurface, cornerRadius: 16)
+            }
+
+            Divider().overlay(SendriftColors.border)
+
+            HStack {
+                Text("\(formatBytes(record.sizeBytes)) · LAN")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(SendriftColors.inkSecondary)
+                Spacer()
+                Text(Self.dateFormatter.string(from: date))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(SendriftColors.inkSecondary)
+                Button {
+                    onAction(SendriftActionDeleteHistoryRecord(recordId: record.id))
+                } label: {
+                    Image(systemName: "trash")
+                        .font(.system(size: 13))
+                        .foregroundStyle(SendriftColors.inkSecondary)
+                        .frame(width: 30, height: 30)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Delete \(record.fileName)")
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .sendriftPanel(cornerRadius: 12)
-    }
-
-    private func filterButton(
-        title: String,
-        status: TransferRecordStatus?,
-        activeBg: Color,
-        activeFg: Color
-    ) -> some View {
-        let isSelected = selectedStatusFilter == status
-        return Button {
-            onAction(SendriftActionSelectStatusFilter(status: status))
-        } label: {
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .padding(.horizontal, 14)
-                .frame(height: 34)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(isSelected ? activeBg : SendriftColors.surface)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .stroke(isSelected ? activeBg : SendriftColors.border, lineWidth: 1)
-                )
-                .foregroundStyle(isSelected ? activeFg : SendriftColors.inkPrimary)
-        }
-    }
-
-    private func isSyncing(_ state: SyncUiState) -> Bool {
-        if case .syncing = onEnum(of: state) {
-            return true
-        }
-        return false
-    }
-
-    private func syncLabel(_ state: SyncUiState) -> String {
-        switch onEnum(of: state) {
-        case .idle:
-            return "Offline-first queue ready"
-        case .syncing:
-            return "Pushing & pulling history..."
-        case .synced(let synced):
-            return "Synced up:\(synced.pushedCount) down:\(synced.pulledCount) (\(synced.resolvedConflicts) conflicts)"
-        case .failed(let failed):
-            return "Sync failed (\(failed.pendingCount) pending): \(failed.message)"
-        }
-    }
-
-    private func statusTagColors(_ status: TransferRecordStatus) -> (Color, Color) {
-        switch status {
-        case .completed:
-            return (SendriftColors.emeraldContainer, SendriftColors.onEmeraldContainer)
-        case .failed:
-            return (SendriftColors.signalRedContainer, SendriftColors.onSignalRedContainer)
-        case .cancelled:
-            return (SendriftColors.amberContainer, SendriftColors.onAmberContainer)
-        }
+        .padding(12)
+        .sendriftCard(cornerRadius: 20)
     }
 }

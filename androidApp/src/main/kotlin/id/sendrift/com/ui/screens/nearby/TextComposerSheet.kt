@@ -6,22 +6,22 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,17 +39,25 @@ import id.sendrift.com.features.transfer.domain.PeerDevice
 import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.domain.detectTextTransferKind
 import id.sendrift.com.features.transfer.presentation.formatBytes
+import id.sendrift.com.ui.PillActionButton
 import id.sendrift.com.ui.SendriftIcons
 import id.sendrift.com.ui.SendriftThemeExtras
-import id.sendrift.com.ui.StatusTag
+import id.sendrift.com.ui.StatusPill
+import id.sendrift.com.ui.components.TransferPrompt
 import id.sendrift.com.ui.rememberTransientState
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
+
+internal enum class ComposerMode {
+    NOTE,
+    LINK,
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TextComposerSheet(
     peer: PeerDevice,
+    mode: ComposerMode,
     onDismiss: () -> Unit,
     onPasteFromClipboard: suspend () -> String?,
     onSend: (String) -> Unit,
@@ -58,26 +66,19 @@ internal fun TextComposerSheet(
     val scope = rememberCoroutineScope()
     var draftField by remember { mutableStateOf(TextFieldValue("")) }
     var pasteFeedback by rememberTransientState<String?>(resetValue = null, duration = 2_000.milliseconds)
+    var validationError by remember { mutableStateOf<String?>(null) }
     val trimmed = draftField.text.trim()
     val detectedKind = remember(trimmed) { detectTextTransferKind(trimmed) }
     val byteSize = remember(trimmed) { trimmed.encodeToByteArray().size.toLong() }
 
-    val sheetState =
-        rememberBottomSheetState(
-            initialValue = SheetValue.Hidden,
-            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-        )
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) {
+    TransferPrompt(onDismiss = onDismiss) {
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
                     .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -87,36 +88,54 @@ internal fun TextComposerSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "Text or Link to ${peer.name}",
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (mode == ComposerMode.LINK) "Share link" else "Quick note",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "To ${peer.name}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Spacer(Modifier.width(8.dp))
                 if (trimmed.isNotEmpty()) {
                     val isLink = detectedKind == TransferItemKind.LINK
-                    StatusTag(
-                        label = if (isLink) "LINK DETECTED" else "PLAIN TEXT",
-                        containerColor = if (isLink) palette.cobaltContainer else palette.tonalSurface,
-                        contentColor = if (isLink) palette.onCobaltContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    StatusPill(
+                        label = if (isLink) "Web link" else "Note",
+                        containerColor = if (isLink) palette.terracottaContainer else palette.tonalSurface,
+                        contentColor = if (isLink) palette.onTerracottaContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
 
             OutlinedTextField(
                 value = draftField,
-                onValueChange = { draftField = it },
-                placeholder = { Text("Type or paste a message or https:// link...") },
-                minLines = 4,
-                maxLines = 8,
-                shape = MaterialTheme.shapes.medium,
+                onValueChange = {
+                    draftField = it
+                    validationError = null
+                },
+                placeholder = {
+                    Text(
+                        if (mode == ComposerMode.LINK) {
+                            "https://"
+                        } else {
+                            "Write a short note or paste a link"
+                        },
+                    )
+                },
+                minLines = if (mode == ComposerMode.LINK) 1 else 4,
+                maxLines = if (mode == ComposerMode.LINK) 2 else 8,
+                shape = RoundedCornerShape(16.dp),
                 colors =
                     OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = MaterialTheme.colorScheme.surface,
                         unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                        focusedBorderColor = palette.cobaltBlue,
+                        focusedBorderColor = palette.terracotta,
                         unfocusedBorderColor = palette.border,
                     ),
                 modifier =
@@ -144,16 +163,17 @@ internal fun TextComposerSheet(
                                             text = pasted,
                                             selection = TextRange(pasted.length),
                                         )
+                                    validationError = null
                                     pasteFeedback = "Pasted from clipboard"
                                 } else {
                                     pasteFeedback = "Clipboard has no text"
                                 }
                             }
                         },
-                        shape = MaterialTheme.shapes.small,
+                        shape = CircleShape,
                         modifier =
                             Modifier
-                                .height(44.dp)
+                                .height(40.dp)
                                 .testTag("text_composer_paste_button"),
                     ) {
                         Icon(
@@ -167,9 +187,12 @@ internal fun TextComposerSheet(
 
                     if (draftField.text.isNotEmpty()) {
                         OutlinedButton(
-                            onClick = { draftField = TextFieldValue("") },
-                            shape = MaterialTheme.shapes.small,
-                            modifier = Modifier.height(44.dp),
+                            onClick = {
+                                draftField = TextFieldValue("")
+                                validationError = null
+                            },
+                            shape = CircleShape,
+                            modifier = Modifier.height(40.dp),
                         ) {
                             Text("Clear")
                         }
@@ -183,16 +206,19 @@ internal fun TextComposerSheet(
                 )
             }
 
+            validationError?.let { errorMsg ->
+                Text(
+                    text = errorMsg,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.danger,
+                )
+            }
+
             pasteFeedback?.let { feedback ->
                 Text(
                     text = feedback,
                     style = MaterialTheme.typography.bodySmall,
-                    color =
-                        if (feedback.startsWith("Pasted")) {
-                            palette.emeraldGreen
-                        } else {
-                            palette.signalRed
-                        },
+                    color = if (feedback.startsWith("Pasted")) palette.sage else palette.danger,
                 )
             }
 
@@ -200,39 +226,27 @@ internal fun TextComposerSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OutlinedButton(
+                PillActionButton(
+                    label = "Cancel",
+                    background = palette.tonalSurface,
+                    foreground = MaterialTheme.colorScheme.onSurface,
                     onClick = onDismiss,
-                    shape = MaterialTheme.shapes.small,
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                ) {
-                    Text("Cancel")
-                }
-                Button(
-                    onClick = { onSend(trimmed) },
+                    modifier = Modifier.weight(1f),
+                )
+                PillActionButton(
+                    label = "Review transfer",
+                    background = palette.terracotta,
+                    foreground = palette.onTerracotta,
                     enabled = trimmed.isNotEmpty(),
-                    shape = MaterialTheme.shapes.small,
-                    colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = palette.cobaltBlue,
-                            contentColor = palette.onCobaltBlue,
-                        ),
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("text_composer_send_button"),
-                ) {
-                    Icon(
-                        imageVector = SendriftIcons.SendArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text("Continue")
-                }
+                    onClick = {
+                        if (mode == ComposerMode.LINK && detectedKind != TransferItemKind.LINK) {
+                            validationError = "Enter a complete URL starting with https:// or http://."
+                        } else {
+                            onSend(trimmed)
+                        }
+                    },
+                    modifier = Modifier.weight(1f).testTag("text_composer_send_button"),
+                )
             }
         }
     }

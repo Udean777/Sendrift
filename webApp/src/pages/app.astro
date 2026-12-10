@@ -1,0 +1,32 @@
+---
+import '@/styles/workspace.css';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { SendriftWebApp } from '@/components/app/SendriftWebApp';
+import { DEFAULT_SITE_URL, buildBreadcrumbListJsonLd } from '@/lib/seo';
+
+const siteBase = Astro.site ?? new URL(DEFAULT_SITE_URL);
+const breadcrumbSchema = buildBreadcrumbListJsonLd(
+  [
+    { name: 'Home', path: '/' },
+    { name: 'Web App', path: '/app' },
+  ],
+  siteBase.href,
+);
+
+const signalingUrl = import.meta.env.PUBLIC_SIGNALING_URL || 'ws://localhost:8787/ws';
+---
+
+<BaseLayout
+  title="Sendrift Web App: Browser Peer-to-Peer File Transfer"
+  description="Send and receive files, text notes, and links directly between browsers using encrypted WebRTC DataChannels and two-way 4-digit verification."
+  jsonLd={breadcrumbSchema}
+  workspace
+>
+  <noscript>
+    <div class="mx-auto my-8 max-w-3xl rounded-2xl border border-[var(--sr-border)] bg-[var(--sr-surface)] p-6 text-sm text-[var(--sr-ink)]">
+      JavaScript and WebRTC are required to run the interactive Sendrift Web transfer workspace. You can also download the native apps on the <a href="/download" class="font-semibold text-[var(--sr-primary)] underline">Download page</a>.
+    </div>
+  </noscript>
+
+  <SendriftWebApp client:load signalingUrl={signalingUrl} />
+</BaseLayout>

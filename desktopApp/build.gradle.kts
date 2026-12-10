@@ -19,6 +19,7 @@ kotlin {
             implementation(project(":shared"))
             implementation(compose.desktop.currentOs)
             implementation(libs.compose.material3)
+            implementation(libs.phosphor.icons)
             implementation(libs.kotlinx.coroutines.swing)
         }
     }
@@ -39,10 +40,17 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Exe, TargetFormat.Deb)
             packageName = "Sendrift"
             packageVersion = desktopPackageVersion
-            includeAllModules = true
+            modules(
+                "java.instrument",
+                "java.management",
+                "java.sql",
+                "jdk.crypto.ec",
+                "jdk.unsupported",
+            )
             macOS {
                 bundleID = "id.sendrift.com.desktop"
                 minimumSystemVersion = "13.0"
+                iconFile.set(project.file("src/jvmMain/resources/icons/sendrift.icns"))
                 infoPlist {
                     extraKeysRawXml =
                         """
@@ -58,6 +66,7 @@ compose.desktop {
                 shortcut = true
                 perUserInstall = true
                 upgradeUuid = "8f4d6a2e-7b1c-4e9f-9a3d-2c5b8e1f4a70"
+                iconFile.set(project.file("src/jvmMain/resources/icons/sendrift.ico"))
             }
             linux {
                 packageName = "sendrift"
@@ -65,6 +74,7 @@ compose.desktop {
                 menuGroup = "Network"
                 appCategory = "Network"
                 shortcut = true
+                iconFile.set(project.file("src/jvmMain/resources/icons/sendrift.png"))
             }
         }
     }

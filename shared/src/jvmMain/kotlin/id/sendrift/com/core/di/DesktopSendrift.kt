@@ -18,6 +18,9 @@ import java.nio.file.Path
 class DesktopSendrift(
     dataDirectory: Path = DesktopDirectories.data,
     downloadsDirectory: Path = DesktopDirectories.downloads,
+    webSignalingUrl: String? =
+        System.getenv("SENDRIFT_SIGNALING_URL")
+            ?: System.getProperty("sendrift.signaling.url"),
 ) {
     private val job = SupervisorJob()
     private val app =
@@ -26,6 +29,7 @@ class DesktopSendrift(
                 sendriftSharedModule(
                     driverFactory = DatabaseDriverFactory(dataDirectory),
                     discoveryDriverFactory = LocalDiscoveryDriverFactory(dataDirectory, downloadsDirectory),
+                    webSignalingUrl = webSignalingUrl,
                 ),
                 module {
                     single { CoroutineScope(job + Dispatchers.Main.immediate) }
@@ -45,7 +49,7 @@ class DesktopSendrift(
             try {
                 app.koin.get<PeerSessionTransport>().stopServer()
             } finally {
-                app.koin.get<HttpClient>().close()
+                app.koin.getOrNull<HttpClient>()?.close()
                 database.close()
                 app.close()
             }

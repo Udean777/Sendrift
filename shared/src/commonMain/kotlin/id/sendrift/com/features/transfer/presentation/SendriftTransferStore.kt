@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -32,8 +33,8 @@ import kotlinx.coroutines.launch
 class SendriftTransferStore(
     private val stateMachine: TransferStateMachine,
     private val historyRepository: TransferHistoryRepository,
-    pendingSyncQueue: PendingSyncQueue,
-    private val offlineSyncEngine: OfflineSyncEngine,
+    pendingSyncQueue: PendingSyncQueue? = null,
+    private val offlineSyncEngine: OfflineSyncEngine? = null,
     parentScope: CoroutineScope,
 ) {
     private val storeScope =
@@ -118,7 +119,7 @@ class SendriftTransferStore(
         combine(
             transferSnapshotFlow,
             historyInputsFlow,
-            pendingSyncQueue.observePendingCount(),
+            pendingSyncQueue?.observePendingCount() ?: flowOf(0L),
             syncState,
         ) { snapshot, history, pendingCount, currentSyncState ->
             SendriftUiState(
@@ -163,16 +164,22 @@ class SendriftTransferStore(
 
     private fun deleteRecord(recordId: String) {
         storeScope.launch {
-            offlineSyncEngine.deleteOptimistically(recordId)
+            val engine = offlineSyncEngine
+            if (engine != null) {
+                engine.deleteOptimistically(recordId)
+            } else {
+                historyRepository.deleteById(recordId)
+            }
         }
     }
 
     private fun triggerSync() {
+        val engine = offlineSyncEngine ?: return
         if (syncState.value is SyncUiState.Syncing) return
         syncState.value = SyncUiState.Syncing
 
         storeScope.launch {
-            when (val result = offlineSyncEngine.sync()) {
+            when (val result = engine.sync()) {
                 is SyncResult.Success -> {
                     syncState.value =
                         SyncUiState.Synced(

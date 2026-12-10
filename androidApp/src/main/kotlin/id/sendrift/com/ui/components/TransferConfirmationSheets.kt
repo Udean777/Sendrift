@@ -1,319 +1,551 @@
 package id.sendrift.com.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.domain.TransferSession
 import id.sendrift.com.features.transfer.presentation.formatBytes
-import id.sendrift.com.ui.OsTag
+import id.sendrift.com.ui.CircleIconButton
+import id.sendrift.com.ui.PillActionButton
+import id.sendrift.com.ui.SendriftCard
 import id.sendrift.com.ui.SendriftIcons
-import id.sendrift.com.ui.SendriftPanel
 import id.sendrift.com.ui.SendriftThemeExtras
-import id.sendrift.com.ui.StatusTag
+import id.sendrift.com.ui.StatusPill
+import id.sendrift.com.ui.deviceOsIcon
+import id.sendrift.com.ui.transferItemIcon
+import kotlinx.coroutines.delay
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ConfirmSendSheet(
     session: TransferSession,
+    localDeviceName: String,
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    val palette = SendriftThemeExtras.palette
-    val sizeLabel = formatBytes(session.items.sumOf { it.sizeBytes })
-    val sheetState =
-        rememberBottomSheetState(
-            initialValue = SheetValue.Hidden,
-            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-        )
-
-    ModalBottomSheet(
-        onDismissRequest = onCancel,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Confirm Send",
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                OsTag(os = session.peer.os)
-            }
-
-            Text(
-                text = "Send ${session.items.size} item(s) ($sizeLabel) to ${session.peer.name}?",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            SessionFilePreview(session = session)
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                OutlinedButton(
-                    onClick = onCancel,
-                    shape = MaterialTheme.shapes.small,
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("cancel_send_button"),
-                ) {
-                    Text("Cancel")
-                }
-                Button(
-                    onClick = onConfirm,
-                    shape = MaterialTheme.shapes.small,
-                    colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = palette.cobaltBlue,
-                            contentColor = palette.onCobaltBlue,
-                        ),
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("confirm_send_button"),
-                ) {
-                    Icon(
-                        imageVector = SendriftIcons.SendArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text("Send")
-                }
-            }
-        }
-    }
+    ConfirmationTransferPrompt(
+        session = session,
+        localDeviceName = localDeviceName,
+        badgeLabel = "Review items",
+        primaryLabel = "Send offer",
+        secondaryLabel = "Cancel",
+        primaryTestTag = "confirm_send_button",
+        secondaryTestTag = "cancel_send_button",
+        verificationCode = "",
+        expiresAtMs = 0L,
+        isIncoming = false,
+        onPrimary = onConfirm,
+        onSecondary = onCancel,
+    )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun IncomingApprovalSheet(
     session: TransferSession,
+    localDeviceName: String,
     onAccept: () -> Unit,
     onDecline: () -> Unit,
+    verificationCode: String = "",
+    expiresAtMs: Long = 0L,
+) {
+    ConfirmationTransferPrompt(
+        session = session,
+        localDeviceName = localDeviceName,
+        badgeLabel = "Awaiting code",
+        primaryLabel = "Accept transfer",
+        secondaryLabel = "Decline",
+        primaryTestTag = "accept_incoming_button",
+        secondaryTestTag = "decline_incoming_button",
+        verificationCode = verificationCode,
+        expiresAtMs = expiresAtMs,
+        isIncoming = true,
+        onPrimary = onAccept,
+        onSecondary = onDecline,
+    )
+}
+
+@Composable
+private fun ConfirmationTransferPrompt(
+    session: TransferSession,
+    localDeviceName: String,
+    badgeLabel: String,
+    primaryLabel: String,
+    secondaryLabel: String,
+    primaryTestTag: String,
+    secondaryTestTag: String,
+    verificationCode: String,
+    expiresAtMs: Long,
+    isIncoming: Boolean,
+    onPrimary: () -> Unit,
+    onSecondary: () -> Unit,
 ) {
     val palette = SendriftThemeExtras.palette
-    val sizeLabel = formatBytes(session.items.sumOf { it.sizeBytes })
-    val sheetState =
-        rememberBottomSheetState(
-            initialValue = SheetValue.Hidden,
-            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-        )
+    val fromName = if (isIncoming) session.peer.name else localDeviceName
+    val toName = if (isIncoming) localDeviceName else session.peer.name
 
-    ModalBottomSheet(
-        onDismissRequest = onDecline,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) {
+    TransferPrompt(onDismiss = onSecondary) {
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                    .imePadding(),
         ) {
+            // Contextual Task Header
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    StatusTag(
-                        label = "INCOMING REQUEST",
-                        containerColor = palette.signalRedContainer,
-                        contentColor = palette.onSignalRedContainer,
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    CircleIconButton(
+                        icon = SendriftIcons.ArrowBack,
+                        contentDescription = "Go back",
+                        size = 38.dp,
+                        onClick = onSecondary,
                     )
-                    Spacer(Modifier.height(6.dp))
                     Text(
-                        text = session.peer.name,
+                        text = "Confirm transfer",
                         style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                OsTag(os = session.peer.os)
+                Spacer(Modifier.width(8.dp))
+                StatusPill(
+                    label = badgeLabel,
+                    containerColor = palette.amberContainer,
+                    contentColor = palette.onAmberContainer,
+                )
             }
 
-            Text(
-                text = "Wants to send ${session.items.size} item(s) ($sizeLabel) over local Wi-Fi.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            SessionFilePreview(session = session)
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                OutlinedButton(
-                    onClick = onDecline,
-                    shape = MaterialTheme.shapes.small,
-                    colors =
-                        ButtonDefaults.outlinedButtonColors(
-                            contentColor = palette.signalRed,
-                        ),
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("decline_incoming_button"),
+                // Participants Row
+                SendriftCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = palette.tonalSurface,
+                    contentPadding = 12.dp,
                 ) {
-                    Text("Decline")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surface),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = if (isIncoming) deviceOsIcon(session.peer.os) else SendriftIcons.Phone,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = if (isIncoming) "From" else "From (You)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = fromName,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = SendriftIcons.ArrowForward,
+                            contentDescription = null,
+                            tint = palette.terracotta,
+                            modifier = Modifier.padding(horizontal = 6.dp).size(18.dp),
+                        )
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        ) {
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = if (isIncoming) "To (You)" else "To",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = toName,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(palette.terracottaContainer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = if (isIncoming) SendriftIcons.Phone else deviceOsIcon(session.peer.os),
+                                    contentDescription = null,
+                                    tint = palette.onTerracottaContainer,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                    }
                 }
-                Button(
-                    onClick = onAccept,
-                    shape = MaterialTheme.shapes.small,
-                    colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = palette.emeraldGreen,
-                            contentColor = palette.onEmeraldGreen,
-                        ),
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("accept_incoming_button"),
-                ) {
-                    Icon(
-                        imageVector = SendriftIcons.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text("Accept")
-                }
-            }
-        }
-    }
-}
 
-@Composable
-private fun SessionFilePreview(
-    session: TransferSession,
-    modifier: Modifier = Modifier,
-) {
-    val palette = SendriftThemeExtras.palette
-    SendriftPanel(
-        modifier = modifier.fillMaxWidth(),
-        containerColor = palette.tonalSurface,
-        borderColor = palette.border,
-        cornerRadius = 12.dp,
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            val previewItems = session.items.take(4)
-            for (item in previewItems) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                // 4-Digit Verification Code Card
+                if (verificationCode.isNotBlank()) {
+                    SendriftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 20.dp) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(
+                                text = "4-digit verification code",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "Verify that ${session.peer.name} shows this exact code before accepting.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                            VerificationDetails(verificationCode, expiresAtMs)
+                        }
+                    }
+                }
+
+                // Payload Review List
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        val kindLabel =
-                            when (item.kind) {
-                                TransferItemKind.LINK -> "LINK"
-                                TransferItemKind.TEXT -> "TEXT"
-                                TransferItemKind.MEDIA -> "MEDIA"
-                                TransferItemKind.FILE -> null
-                            }
-                        if (kindLabel != null) {
-                            StatusTag(
-                                label = kindLabel,
-                                containerColor =
-                                    if (item.kind == TransferItemKind.LINK) {
-                                        palette.cobaltContainer
-                                    } else {
-                                        palette.emeraldContainer
-                                    },
-                                contentColor =
-                                    if (item.kind == TransferItemKind.LINK) {
-                                        palette.onCobaltContainer
-                                    } else {
-                                        palette.onEmeraldContainer
-                                    },
-                            )
-                            Spacer(Modifier.width(8.dp))
-                        }
                         Text(
-                            text = item.fileName,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
+                            text = if (isIncoming) "Items to receive" else "Items to send",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
                         )
-                        Spacer(Modifier.width(8.dp))
+                        val count = session.items.size
+                        val total = formatBytes(session.items.sumOf { it.sizeBytes })
                         Text(
-                            text = formatBytes(item.sizeBytes),
+                            text = "$count ${if (count == 1) "item" else "items"} · $total",
                             style = SendriftThemeExtras.monoDigitStyle,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    val snippet = item.textContent?.takeIf { it.isNotBlank() }
-                    if (snippet != null) {
-                        Text(
-                            text = snippet,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    SendriftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+                        session.items.forEachIndexed { index, item ->
+                            if (index > 0) {
+                                HorizontalDivider(color = palette.border)
+                            }
+                            PayloadReviewRow(item = item)
+                        }
                     }
                 }
             }
-            val extraCount = session.items.size - previewItems.size
-            if (extraCount > 0) {
+
+            // Two-Way Decision Footer
+            HorizontalDivider(color = palette.border)
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    PillActionButton(
+                        label = secondaryLabel,
+                        background = if (isIncoming) palette.dangerContainer else palette.tonalSurface,
+                        foreground = if (isIncoming) palette.onDangerContainer else MaterialTheme.colorScheme.onSurface,
+                        onClick = onSecondary,
+                        modifier = Modifier.weight(1f).testTag(secondaryTestTag),
+                    )
+                    PillActionButton(
+                        label = primaryLabel,
+                        background = palette.terracotta,
+                        foreground = palette.onTerracotta,
+                        onClick = onPrimary,
+                        modifier = Modifier.weight(1f).testTag(primaryTestTag),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PayloadReviewRow(item: TransferItem) {
+    val palette = SendriftThemeExtras.palette
+    val iconTint =
+        when {
+            item.kind == TransferItemKind.LINK || item.kind == TransferItemKind.TEXT -> {
+                MaterialTheme.colorScheme.onSurface
+            }
+
+            item.mimeType.startsWith("image/") ||
+                item.mimeType.startsWith("video/") ||
+                item.mimeType.startsWith("audio/") -> palette.sage
+
+            else -> palette.terracotta
+        }
+    val typeLabel =
+        when {
+            item.kind == TransferItemKind.LINK -> "Web link"
+            item.kind == TransferItemKind.TEXT -> "Note"
+            item.mimeType.startsWith("image/") -> "Photo"
+            item.mimeType.startsWith("video/") -> "Video"
+            item.mimeType.startsWith("audio/") -> "Audio"
+            else -> "Document"
+        }
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(palette.tonalSurface),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = transferItemIcon(item),
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = item.fileName,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = typeLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = if (item.kind == TransferItemKind.LINK) "URL" else formatBytes(item.sizeBytes),
+                style = SendriftThemeExtras.monoDigitStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        val snippet = item.textContent?.takeIf { it.isNotBlank() }
+        if (snippet != null) {
+            Text(
+                text = snippet,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun TransferPrompt(
+    onDismiss: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val wideOrLandscape =
+        with(LocalDensity.current) {
+            val size = LocalWindowInfo.current.containerSize
+            size.width.toDp() >= 600.dp
+        }
+    if (wideOrLandscape) {
+        Dialog(onDismissRequest = onDismiss) {
+            Surface(
+                modifier = Modifier.widthIn(min = 340.dp, max = 440.dp).fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.background,
+            ) {
+                content()
+            }
+        }
+    } else {
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState =
+                rememberBottomSheetState(
+                    initialValue = SheetValue.Hidden,
+                    enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+                ),
+            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+            containerColor = MaterialTheme.colorScheme.background,
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
+internal fun VerificationDetails(
+    code: String,
+    expiresAtMs: Long,
+) {
+    if (code.isBlank()) return
+    val palette = SendriftThemeExtras.palette
+    val digits = code.padEnd(4, ' ').take(4).toList()
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.widthIn(max = 280.dp).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            digits.forEach { digit ->
+                Box(
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(palette.terracottaContainer)
+                            .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = digit.toString(),
+                        style =
+                            MaterialTheme.typography.headlineLarge.copy(
+                                fontSize = 32.sp,
+                                lineHeight = 38.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum",
+                            ),
+                        color = palette.onTerracottaContainer,
+                    )
+                }
+            }
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            StatusPill(
+                label = "Local LAN · Direct P2P",
+                containerColor = palette.sageContainer,
+                contentColor = palette.onSageContainer,
+                leading = {
+                    Icon(
+                        imageVector = SendriftIcons.Lock,
+                        contentDescription = null,
+                        tint = palette.onSageContainer,
+                        modifier = Modifier.size(14.dp),
+                    )
+                },
+            )
+            if (expiresAtMs > 0L) {
+                val remaining =
+                    produceState(
+                        ((expiresAtMs - System.currentTimeMillis() + 999) / 1000).coerceAtLeast(0),
+                        expiresAtMs,
+                    ) {
+                        value = ((expiresAtMs - System.currentTimeMillis() + 999) / 1000).coerceAtLeast(0)
+                        while (value > 0) {
+                            delay(250)
+                            value = ((expiresAtMs - System.currentTimeMillis() + 999) / 1000).coerceAtLeast(0)
+                        }
+                    }
                 Text(
-                    text = "+$extraCount more item(s)",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = palette.cobaltBlue,
+                    text = if (remaining.value > 0) "${remaining.value}s left" else "Expired",
+                    style = SendriftThemeExtras.monoDigitStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

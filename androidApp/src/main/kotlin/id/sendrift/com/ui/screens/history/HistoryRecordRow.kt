@@ -1,16 +1,16 @@
 package id.sendrift.com.ui.screens.history
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -19,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.sendrift.com.features.transfer.data.TransferHistoryRecord
@@ -28,10 +27,12 @@ import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.presentation.displayLabel
 import id.sendrift.com.features.transfer.presentation.formatBytes
 import id.sendrift.com.ui.InlineTextContentCard
+import id.sendrift.com.ui.SendriftCard
 import id.sendrift.com.ui.SendriftIcons
-import id.sendrift.com.ui.SendriftPanel
 import id.sendrift.com.ui.SendriftThemeExtras
-import id.sendrift.com.ui.StatusTag
+import id.sendrift.com.ui.StatusPill
+import java.text.DateFormat
+import java.util.Date
 
 @Composable
 internal fun HistoryRecordRow(
@@ -42,75 +43,84 @@ internal fun HistoryRecordRow(
     modifier: Modifier = Modifier,
 ) {
     val palette = SendriftThemeExtras.palette
-    val dirBg = if (record.isIncoming) palette.emeraldContainer else palette.cobaltContainer
-    val dirFg = if (record.isIncoming) palette.onEmeraldContainer else palette.onCobaltContainer
-    val dirIcon = if (record.isIncoming) SendriftIcons.ReceiveArrow else SendriftIcons.SendArrow
+    val (avatarBg, avatarFg, avatarIcon) =
+        when {
+            record.status == TransferRecordStatus.FAILED ->
+                Triple(palette.dangerContainer, palette.onDangerContainer, SendriftIcons.Warning)
 
-    SendriftPanel(
-        modifier = modifier.fillMaxWidth(),
-        cornerRadius = 12.dp,
-    ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = if (record.textContent.isNullOrBlank()) 0.dp else 12.dp),
-        ) {
+            record.isIncoming && record.status == TransferRecordStatus.COMPLETED ->
+                Triple(palette.terracottaContainer, palette.onTerracottaContainer, SendriftIcons.ReceiveArrow)
+
+            record.isIncoming ->
+                Triple(palette.tonalSurface, MaterialTheme.colorScheme.onSurfaceVariant, SendriftIcons.ReceiveArrow)
+
+            else ->
+                Triple(palette.tonalSurface, MaterialTheme.colorScheme.onSurface, SendriftIcons.SendArrow)
+        }
+    val (statusLabel, statusBg, statusFg) =
+        when (record.status) {
+            TransferRecordStatus.COMPLETED ->
+                Triple("Completed", palette.sageContainer, palette.onSageContainer)
+
+            TransferRecordStatus.FAILED ->
+                Triple("Failed", palette.dangerContainer, palette.onDangerContainer)
+
+            TransferRecordStatus.CANCELLED ->
+                Triple("Cancelled", palette.tonalSurface, MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
+    SendriftCard(modifier = modifier.fillMaxWidth(), contentPadding = 12.dp) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
             ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(dirBg),
-                    contentAlignment = Alignment.Center,
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = dirIcon,
-                        contentDescription = if (record.isIncoming) "Incoming" else "Outgoing",
-                        tint = dirFg,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = record.fileName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text =
-                            "${if (record.isIncoming) "From" else "To"} ${record.peerName} " +
-                                "(${record.peerOs.displayLabel()}) · ${formatBytes(record.sizeBytes)} · ${record.durationMs} ms",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(avatarBg),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = avatarIcon,
+                            contentDescription = if (record.isIncoming) "Incoming" else "Outgoing",
+                            tint = avatarFg,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = record.fileName,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text =
+                                "${if (record.isIncoming) "From" else "To"} ${record.peerName} · " +
+                                    record.peerOs.displayLabel(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 Spacer(Modifier.width(8.dp))
-                StatusBadge(status = record.status)
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.size(44.dp),
-                ) {
-                    Icon(
-                        imageVector = SendriftIcons.Trash,
-                        contentDescription = "Delete record",
-                        tint = palette.signalRed,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                StatusPill(
+                    label = statusLabel,
+                    containerColor = statusBg,
+                    contentColor = statusFg,
+                )
             }
 
             val textContent = record.textContent?.takeIf { it.isNotBlank() }
@@ -122,25 +132,43 @@ internal fun HistoryRecordRow(
                     onOpenLink = { onOpenLink(textContent) },
                     maxLines = 4,
                     textStyle = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = 14.dp),
                 )
+            }
+
+            HorizontalDivider(color = palette.border)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "${formatBytes(record.sizeBytes)} · LAN",
+                    style = SendriftThemeExtras.monoDigitStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(record.createdAt)),
+                        style = SendriftThemeExtras.monoDigitStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    IconButton(
+                        onClick = onDelete,
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Icon(
+                            imageVector = SendriftIcons.Trash,
+                            contentDescription = "Delete record",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
             }
         }
     }
-}
-
-@Composable
-private fun StatusBadge(status: TransferRecordStatus) {
-    val palette = SendriftThemeExtras.palette
-    val (bg, fg) =
-        when (status) {
-            TransferRecordStatus.COMPLETED -> palette.emeraldContainer to palette.onEmeraldContainer
-            TransferRecordStatus.FAILED -> palette.signalRedContainer to palette.onSignalRedContainer
-            TransferRecordStatus.CANCELLED -> palette.amberContainer to palette.onAmberContainer
-        }
-    StatusTag(
-        label = status.name,
-        containerColor = bg,
-        contentColor = fg,
-    )
 }

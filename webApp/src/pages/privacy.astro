@@ -1,0 +1,64 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { DEFAULT_SITE_URL, GITHUB_REPO_URL, buildBreadcrumbListJsonLd } from '@/lib/seo';
+
+const siteBase = Astro.site ?? new URL(DEFAULT_SITE_URL);
+const breadcrumbSchema = buildBreadcrumbListJsonLd(
+  [
+    { name: 'Home', path: '/' },
+    { name: 'Privacy', path: '/privacy' },
+  ],
+  siteBase.href,
+);
+---
+
+<BaseLayout
+  title="Privacy Policy — Sendrift Peer-to-Peer File Transfer"
+  description="Sendrift keeps your transfers private: zero server-side file storage, zero ad trackers, and ephemeral WebRTC signaling."
+  jsonLd={breadcrumbSchema}
+  activeNav="privacy"
+>
+  <article class="mx-auto max-w-4xl px-4 py-12 sm:px-6 sm:py-16">
+    <header class="space-y-4 border-b border-[var(--sr-border)] pb-8">
+      <span class="inline-flex rounded-full bg-[var(--sr-secondary-container)] px-3 py-1 text-xs font-semibold text-[var(--sr-on-secondary-container)]">
+        Privacy-First Design
+      </span>
+      <h1 class="text-3xl font-bold tracking-tight text-[var(--sr-ink)] sm:text-4xl">
+        Sendrift Privacy Commitment
+      </h1>
+      <p class="text-base leading-relaxed text-[var(--sr-muted)]">
+        Sendrift is engineered so your files, notes, and transfer history stay strictly on your own devices.
+      </p>
+    </header>
+
+    <div class="mt-10 space-y-8 text-sm leading-relaxed text-[var(--sr-muted)]">
+      <section class="space-y-2">
+        <h2 class="text-lg font-bold text-[var(--sr-ink)]">Zero server-side file storage</h2>
+        <p>
+          Neither Sendrift&apos;s static website nor its WebRTC signaling service ever receives, inspects, or stores the files, notes, or links you transfer. Native apps communicate directly over your local Wi-Fi TCP connection, and Sendrift Web streams data directly browser-to-browser via DTLS-encrypted WebRTC DataChannels.
+        </p>
+      </section>
+
+      <section class="space-y-2">
+        <h2 class="text-lg font-bold text-[var(--sr-ink)]">Ephemeral WebRTC signaling</h2>
+        <p>
+          When you open <a href="/app" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2">/app</a>, a lightweight WebSocket signaling connection exchanges only the peer display name you choose and temporary WebRTC session descriptors (SDP/ICE candidates) needed to establish a direct peer-to-peer connection. To group browsers on the same network automatically, the signaling edge computes a one-way SHA-256 hash of the connecting IP combined with a rotating daily UTC salt—raw IP addresses are never written to disk or exposed to other users.
+        </p>
+      </section>
+
+      <section class="space-y-2">
+        <h2 class="text-lg font-bold text-[var(--sr-ink)]">Local-only transfer history &amp; preferences</h2>
+        <p>
+          Native clients store your transfer history locally in SQLite. Sendrift Web stores your transfer records in browser IndexedDB and your Light/Dark theme preference in <code class="font-mono text-xs text-[var(--sr-ink)]">localStorage</code>. You can clear those records anytime inside the History panel or browser site settings.
+        </p>
+      </section>
+
+      <section class="space-y-2">
+        <h2 class="text-lg font-bold text-[var(--sr-ink)]">No ad trackers or behavioral analytics</h2>
+        <p>
+          Sendrift Web contains zero advertising SDKs, zero third-party tracking cookies, and zero external font CDN requests—fonts are self-hosted directly with the site bundle. You can audit the full source code on <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2">GitHub</a>.
+        </p>
+      </section>
+    </div>
+  </article>
+</BaseLayout>

@@ -7,32 +7,37 @@ import id.sendrift.com.features.transfer.data.TransferHistoryRepository
 import id.sendrift.com.features.transfer.presentation.SendriftTransferStore
 import id.sendrift.com.features.transfer.presentation.TransferStateMachine
 import org.koin.core.KoinApplication
+import platform.Foundation.NSBundle
 
 fun initKoinForIos(
-    syncBaseUrl: String = DEFAULT_SYNC_BASE_URL,
+    syncBaseUrl: String? = null,
     useSimulatedDiscovery: Boolean = false,
+    webSignalingUrl: String? = readBundleSignalingUrl(),
 ): KoinApplication =
     initKoin(
         driverFactory = DatabaseDriverFactory(),
         syncBaseUrl = syncBaseUrl,
         discoveryDriverFactory = LocalDiscoveryDriverFactory(),
         useSimulatedDiscovery = useSimulatedDiscovery,
+        webSignalingUrl = webSignalingUrl,
     )
 
 object SendriftIosContainer {
     fun start() {
-        start(DEFAULT_SYNC_BASE_URL, useSimulatedDiscovery = false)
+        start(syncBaseUrl = null, useSimulatedDiscovery = false, webSignalingUrl = readBundleSignalingUrl())
     }
 
     fun start(
-        syncBaseUrl: String,
+        syncBaseUrl: String?,
         useSimulatedDiscovery: Boolean = false,
+        webSignalingUrl: String? = readBundleSignalingUrl(),
     ) {
         ensureKoinStarted(
             driverFactory = DatabaseDriverFactory(),
             syncBaseUrl = syncBaseUrl,
             discoveryDriverFactory = LocalDiscoveryDriverFactory(),
             useSimulatedDiscovery = useSimulatedDiscovery,
+            webSignalingUrl = webSignalingUrl,
         )
     }
 
@@ -42,5 +47,10 @@ object SendriftIosContainer {
 
     fun getHistoryRepository(): TransferHistoryRepository = SendriftSharedContainer.getHistoryRepository()
 
-    fun getOfflineSyncEngine(): OfflineSyncEngine = SendriftSharedContainer.getOfflineSyncEngine()
+    fun getOfflineSyncEngine(): OfflineSyncEngine? = SendriftSharedContainer.getOfflineSyncEngine()
 }
+
+private fun readBundleSignalingUrl(): String? =
+    (NSBundle.mainBundle.objectForInfoDictionaryKey("SendriftSignalingURL") as? String)
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }

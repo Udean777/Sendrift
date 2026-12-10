@@ -29,4 +29,8 @@ actual class LocalDiscoveryDriverFactory(
             identity = identity,
             activePort = activePort,
         )
+
+    internal actual fun localIdentity(): LocalDeviceIdentity = identity
+
+    internal actual fun createTransferStorage(): PlatformTransferStorage = AndroidIncomingStorage(appContext)
 }

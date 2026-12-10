@@ -1,0 +1,117 @@
+# Sendrift Installation Guide
+
+Official installation instructions for **Sendrift** across **Android**, **iOS**, **macOS**, **Windows**, **Linux**, and **Web**.
+
+All release binaries are published on [GitHub Releases](https://github.com/Udean777/Sendrift/releases).
+
+---
+
+## Web (Browser · No Install)
+
+Sendrift Web runs directly in any modern Chromium, Firefox, or Safari browser using encrypted WebRTC DataChannels and two-way 4-digit verification—no installation required.
+
+1. Open **`/app`** on your hosted Sendrift Web instance (for example, your Cloudflare Pages deployment).
+2. Devices on the same network are discovered automatically, or you can pair across networks with a **6-character room code** or shareable `/app?room=XXXXXX` link.
+3. Want to self-host or deploy your own instance? Follow [docs/WEB_DEPLOYMENT.md](WEB_DEPLOYMENT.md).
+
+---
+
+## Android
+
+1. Download **`Sendrift-latest.apk`** (or **`Sendrift-v<version>-<code>.apk`**) from [GitHub Releases](https://github.com/Udean777/Sendrift/releases).
+2. Open the downloaded `.apk` file on your Android device.
+3. If prompted, allow your browser or file manager to **Install unknown apps**, then tap **Install**.
+4. Grant **Nearby devices / Wi-Fi** permissions when asked so Sendrift can discover devices on your local network.
+
+*(The signed `.aab` artifact is also published for Google Play Console distribution.)*
+
+---
+
+## iOS (Build from Source via Xcode)
+
+Prebuilt `.ipa` releases for iOS are not published yet. To run Sendrift on an iOS Simulator or your own iPhone/iPad:
+
+1. Clone this repository on macOS with Xcode 16+ installed.
+2. Open `iosApp/iosApp.xcodeproj` in Xcode.
+3. Select the `iosApp` scheme and run on **iOS Simulator**, or choose your **Personal Team** under **Signing & Capabilities** to install directly to a connected device via USB.
+
+---
+
+## macOS (Apple Silicon `arm64`, macOS 13+)
+
+### Option 1: One-Line CLI Installer (Recommended)
+
+Downloads the latest DMG, verifies its SHA-256 checksum, installs `Sendrift.app` to `/Applications`, and clears Gatekeeper quarantine automatically:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Udean777/Sendrift/main/scripts/install-macos.sh | bash
+```
+
+### Option 2: Homebrew Cask
+
+```bash
+brew tap Udean777/sendrift https://github.com/Udean777/Sendrift.git
+brew install --cask Udean777/sendrift/sendrift-app
+```
+
+### Option 3: Manual `.dmg`
+
+1. Download **`Sendrift-v<version>-macOS-arm64.dmg`** from [GitHub Releases](https://github.com/Udean777/Sendrift/releases).
+2. Open the DMG and drag **`Sendrift.app`** into **`Applications`**.
+3. If macOS Gatekeeper warns that Sendrift cannot be opened or is damaged:
+   - **GUI:** Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
+   - **Terminal:** Run:
+     ```bash
+     xattr -cr /Applications/Sendrift.app
+     ```
+4. On first launch, allow **Local Network** access when prompted so nearby devices can be discovered.
+
+---
+
+## Windows (`x64`)
+
+1. Download **`Sendrift-v<version>-Windows-x64.exe`** from [GitHub Releases](https://github.com/Udean777/Sendrift/releases).
+2. Double-click the `.exe` installer.
+   - If **Windows Defender SmartScreen** appears (*"Windows protected your PC"*), click **More info** → **Run anyway**.
+   - Upgrading from an older version works in-place (Sendrift uses a fixed `upgradeUuid`).
+3. When launching Sendrift for the first time, click **Allow** on the **Windows Firewall** prompt for **Private networks** so local network discovery and transfers work.
+
+---
+
+## Linux (Debian / Ubuntu `x86_64`)
+
+### Option 1: One-Line CLI Installer (Recommended)
+
+Downloads the latest `.deb`, verifies its SHA-256 checksum, and installs it cleanly with `apt-get` (resolving dependencies automatically):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Udean777/Sendrift/main/scripts/install-linux.sh | bash
+```
+
+### Option 2: Manual `.deb`
+
+Download **`Sendrift-v<version>-Linux-x64.deb`** from [GitHub Releases](https://github.com/Udean777/Sendrift/releases) and install using `apt`:
+
+```bash
+sudo apt install ./Sendrift-v<version>-Linux-x64.deb
+```
+
+---
+
+## Verifying Downloads (`SHA256SUMS.txt`)
+
+Every GitHub Release includes a unified **`SHA256SUMS.txt`** file. Download both the installer and `SHA256SUMS.txt` into the same directory and verify:
+
+- **macOS:**
+  ```bash
+  shasum -a 256 -c SHA256SUMS.txt --ignore-missing
+  ```
+- **Linux:**
+  ```bash
+  sha256sum -c SHA256SUMS.txt --ignore-missing
+  ```
+- **Windows (PowerShell):**
+  ```powershell
+  Get-FileHash .\Sendrift-v<version>-Windows-x64.exe -Algorithm SHA256
+  ```
+  Compare the output hash with the corresponding entry in `SHA256SUMS.txt`.

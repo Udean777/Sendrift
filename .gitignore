@@ -53,3 +53,10 @@ iosApp/Configuration/Local.xcconfig
 .env.*
 *.log
 node_modules/
+
+# Web & Cloudflare
+.astro/
+webApp/.astro/
+webApp/dist/
+webSignaling/.wrangler/
+webSignaling/dist/

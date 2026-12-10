@@ -26,6 +26,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <meta-data
+            android:name="id.sendrift.com.SIGNALING_URL"
+            android:value="${sendriftSignalingUrl}" />
     </application>
 
 </manifest>
