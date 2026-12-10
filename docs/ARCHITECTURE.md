@@ -185,6 +185,13 @@ sendrift-kmp/
 
 ---
 
+## UI feedback and recovery
+
+- Android routes transient messages through one Material 3 snackbar host shared by the compact and wide layouts. Nearby, Transfers, and History render persistent states from the existing presentation store. A cancellation dialog for a running or paused transfer is tied to the session ID, which the shared state machine also checks when it handles the action.
+- Desktop renders startup failure and shutdown in the window shell, outside the transfer workspace. On macOS, launching the packaged bundle provides the Sendrift identity for system prompts. Window reopen integration can keep the process alive when the window is hidden.
+- iOS and desktop use lazy peer layouts. iOS keys peer items by device ID and applies the platform Reduce Motion preference to the peer, filter, and progress transitions.
+- Astro renders the public pages, homepage demo markup, and static `404.html`. The homepage demo adds a scoped script. The React workspace wraps its UI in an error boundary that offers a page reload if rendering fails.
+
 ## Tech Stack
 
 | Layer | Technology |

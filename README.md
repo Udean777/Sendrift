@@ -26,6 +26,7 @@ No accounts. No cloud uploads. Local-first by design.
 | **Background Transfers & Notifications** | Keeps transfers alive with an Android Foreground Service and rich offer/progress notifications, iOS Live Activities (Dynamic Island) and notification actions, and macOS menu bar tray + Dock reopen support. |
 | **Local Transfer History** | Keeps transfer records strictly on your device (SQLite on native apps, IndexedDB on Web) with instant search, status and direction filtering, one-tap copy/open for text and links, individual deletion, and **Clear all**. |
 | **Adaptive UI, Motion & Accessibility** | Responsive layout across portrait/landscape phones, tablets, desktop windows, and Web with light/dark themes, cross-platform motion with reduced-motion support, and keyboard/screen-reader accessibility. |
+| **Transfer Feedback & Recovery** | Android shows contextual discovery and transfer states, branded snackbars, and confirmation for cancelling an active transfer or clearing history. Desktop shows shutdown progress and startup recovery. Web includes an interactive homepage demo, a 404 page, and workspace reload recovery. |
 
 ## Supported Platforms
 

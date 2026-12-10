@@ -110,6 +110,8 @@ Set these **Environment Variables** in Cloudflare Pages (**Settings → Environm
 
 ## 4. Discovery and transfer verification
 
+After deploying Pages, request an unknown public URL. Verify HTTP 404, the Sendrift **Page not found** page, and its links to home and `/app`. Publish the generated `404.html` at the output root and preserve the 404 response when configuring redirects. The SEO check verifies that the page is static, marked `noindex`, and excluded from the sitemap. Check **Reload workspace** separately when testing a workspace render failure.
+
 Deploy the Worker first and check its `/health` endpoint. On the same Wi-Fi, open Sendrift in a phone browser, laptop browser, and the official Android app. Confirm that each connection reaches **Connected** and opens the same automatic discovery room. Reconnect after changing networks and confirm that the old peers disappear.
 
 Use physical devices to verify browser ↔ Android, browser ↔ iOS, browser ↔ desktop, and browser ↔ browser. Send a file, text, and a link in both directions for each pair. Confirm recipient approval and the verification code, and compare file contents. Repeat with two native apps over LAN TCP.

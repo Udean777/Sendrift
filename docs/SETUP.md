@@ -70,7 +70,14 @@ To connect the desktop app to a deployed Web signaling relay, use `make desktop 
 
 On macOS, `make desktop` and `make dev` open the `Sendrift.app` bundle so macOS can attribute permission prompts to Sendrift. Use the bundle when checking the Local Network prompt. A direct JVM launch from Gradle or an IDE can appear under the Java process.
 
-On macOS, closing the Sendrift window keeps discovery and transfers running. Use the Dock icon or **Open Sendrift** in the menu bar to reopen it. **Quit Sendrift** or **⌘Q** stops discovery and transfers.
+On macOS, closing the window hides it when Dock reopen or menu bar integration is available. Use the Dock icon or **Open Sendrift** in the menu bar to reopen it. **Quit Sendrift** or **⌘Q** stops discovery and transfers. Closing the window quits on platforms without reopen integration. While a visible window is shutting down, it shows **Closing Sendrift** and a progress indicator. If startup fails, use **Close app** and relaunch.
+
+## UI smoke checks
+
+- **Android:** Check Nearby pause/resume, empty History and filter reset, and Back dismissal of **Clear transfer history?** with disposable test records. Test active-transfer cancellation with a second peer. Check compact and wide layouts, Android 12L and Android 13+ clipboard feedback, large text, TalkBack, and animator duration scale zero.
+- **iOS:** Check peer insertion and removal, history filter selection, and transfer progress with Reduce Motion enabled and disabled.
+- **Desktop:** Test the platform's window close and quit paths separately. On macOS use the app bundle for the Local Network prompt and verify Dock or menu bar reopen.
+- **Web:** Check the homepage demo with keyboard and reduced motion, then run the [404 and workspace checks](WEB_DEPLOYMENT.md#4-discovery-and-transfer-verification).
 
 ## 4. iOS
 
