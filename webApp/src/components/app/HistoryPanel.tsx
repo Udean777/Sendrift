@@ -65,19 +65,21 @@ export function HistoryPanel({ records, loading = false, onDeleteRecord, onClear
           {records.length > 0 && (
             <div className="sr-inline sr-history-actions">
               <label htmlFor="sr-history-direction" className="sr-only">Filter by direction</label>
-              <select
-                id="sr-history-direction"
-                className="sr-history-select"
-                value={direction}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setDirection(value === 'SENT' || value === 'RECEIVED' ? value : 'ALL');
-                }}
-              >
-                <option value="ALL">All directions</option>
-                <option value="SENT">Sent</option>
-                <option value="RECEIVED">Received</option>
-              </select>
+              <span className="sr-direction-field">
+                <select
+                  id="sr-history-direction"
+                  className="sr-history-select"
+                  value={direction}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setDirection(value === 'SENT' || value === 'RECEIVED' ? value : 'ALL');
+                  }}
+                >
+                  <option value="ALL">All directions</option>
+                  <option value="SENT">Sent</option>
+                  <option value="RECEIVED">Received</option>
+                </select>
+              </span>
               <button type="button" className="sr-pill-action sr-pill-danger" onClick={() => setConfirmClearOpen(true)}>
                 Clear all
               </button>
@@ -108,7 +110,7 @@ export function HistoryPanel({ records, loading = false, onDeleteRecord, onClear
             const isLink = summary.startsWith('link (') || /^https?:\/\//.test(summary);
             const isImage = /\.(png|jpe?g|gif|webp|avif|heic|bmp)(?:\s|$)/i.test(summary);
             const icon = record.status === 'FAILED' ? 'error' : isLink ? 'link' : isImage ? 'image' : incoming ? 'download' : 'upload';
-            const tone = record.status === 'FAILED' ? 'sr-danger' : incoming && record.status === 'COMPLETED' ? 'sr-accent-fill' : 'sr-badge-neutral';
+            const tone = record.status === 'FAILED' ? 'sr-danger' : icon === 'image' ? 'sr-good' : icon === 'download' && record.status === 'COMPLETED' ? 'sr-accent-fill' : 'sr-badge-neutral';
             return (
               <li key={record.id} className="sr-card sr-history-record">
                 <div className="sr-history-heading">
