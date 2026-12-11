@@ -3,7 +3,6 @@ package id.sendrift.com.ui.components
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import id.sendrift.com.features.update.UpdateChecker
 import id.sendrift.com.features.update.UpdateGuide
 import id.sendrift.com.features.update.UpdatePlatform
@@ -443,7 +443,7 @@ private fun openExternalUrl(
     onShowMessage: (SendriftMessage) -> Unit,
 ) {
     runCatching {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val intent = Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
     }.onFailure { error ->
         onShowMessage(SendriftMessage(error.message ?: "Unable to open link"))
