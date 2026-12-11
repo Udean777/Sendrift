@@ -7,6 +7,7 @@ import androidx.core.content.ContextCompat
 import id.sendrift.com.core.di.SendriftAndroidContainer
 import id.sendrift.com.features.transfer.presentation.SendriftAction
 import id.sendrift.com.features.transfer.presentation.SendriftTransferStore
+import id.sendrift.com.features.update.UpdateChecker
 import id.sendrift.com.notifications.TransferForegroundService
 import id.sendrift.com.notifications.TransferNotifications
 import id.sendrift.com.notifications.matches
@@ -22,16 +23,20 @@ internal class SendriftApplication : Application() {
         private set
     lateinit var transferNotifications: TransferNotifications
         private set
+    lateinit var updateChecker: UpdateChecker
+        private set
 
     override fun onCreate() {
         super.onCreate()
         SendriftAndroidContainer.start(this)
         store = SendriftAndroidContainer.getTransferStore()
+        updateChecker = SendriftAndroidContainer.getUpdateChecker()
         transferNotifications = TransferNotifications(this, store, applicationScope).also { it.start() }
     }
 
     override fun onTerminate() {
         transferNotifications.close()
+        updateChecker.close()
         applicationScope.cancel()
         super.onTerminate()
     }

@@ -19,6 +19,7 @@ import com.adamglin.phosphoricons.regular.CheckCircle
 import com.adamglin.phosphoricons.regular.Clock
 import com.adamglin.phosphoricons.regular.ClockCounterClockwise
 import com.adamglin.phosphoricons.regular.CloudCheck
+import com.adamglin.phosphoricons.regular.Copy
 import com.adamglin.phosphoricons.regular.Desktop
 import com.adamglin.phosphoricons.regular.DeviceMobile
 import com.adamglin.phosphoricons.regular.DownloadSimple
@@ -59,6 +60,7 @@ internal object DesktopIcons {
     val Clock: ImageVector get() = PhosphorIcons.Regular.Clock
     val Close: ImageVector get() = PhosphorIcons.Regular.X
     val CloudCheck: ImageVector get() = PhosphorIcons.Regular.CloudCheck
+    val Copy: ImageVector get() = PhosphorIcons.Regular.Copy
     val DarkMode: ImageVector get() = PhosphorIcons.Regular.Moon
     val Desktop: ImageVector get() = PhosphorIcons.Regular.Desktop
     val Download: ImageVector get() = PhosphorIcons.Regular.DownloadSimple

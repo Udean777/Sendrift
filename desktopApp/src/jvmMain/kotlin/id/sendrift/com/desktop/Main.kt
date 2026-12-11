@@ -53,6 +53,7 @@ fun main() {
         val scope = rememberCoroutineScope()
         var closing by remember { mutableStateOf(false) }
         var windowVisible by remember { mutableStateOf(true) }
+        var updateDialogOpen by remember { mutableStateOf(false) }
         val systemDark = isSystemInDarkTheme()
         var darkTheme by remember { mutableStateOf(systemDark) }
         val windowIcon =
@@ -114,6 +115,14 @@ fun main() {
                 onAction = { if (!closing) windowVisible = true },
                 menu = {
                     Item("Open Sendrift", enabled = !closing, onClick = { windowVisible = true })
+                    Item(
+                        "Check for updates",
+                        enabled = !closing,
+                        onClick = {
+                            windowVisible = true
+                            updateDialogOpen = true
+                        },
+                    )
                     Item("Quit Sendrift", enabled = !closing, onClick = { quit() })
                 },
             )
@@ -141,8 +150,12 @@ fun main() {
                     } else {
                         DesktopWindow(
                             store = desktop.store,
+                            updateChecker = desktop.updateChecker,
                             localDeviceName = localDeviceName,
                             darkTheme = darkTheme,
+                            updateDialogOpen = updateDialogOpen,
+                            onOpenUpdateDialog = { updateDialogOpen = true },
+                            onDismissUpdateDialog = { updateDialogOpen = false },
                             onToggleTheme = { darkTheme = !darkTheme },
                             chooseFiles = { photosOnly ->
                                 val title = if (photosOnly) "Choose photos or videos" else "Choose files to send"

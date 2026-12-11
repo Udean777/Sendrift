@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import id.sendrift.com.desktop.BuildVersion
 import id.sendrift.com.desktop.ui.shell.CompactWorkspaceShell
 import id.sendrift.com.desktop.ui.shell.WideWorkspaceShell
 import id.sendrift.com.desktop.ui.transfer.ApprovalDialog
@@ -47,6 +48,7 @@ import id.sendrift.com.features.transfer.presentation.SendriftTransferStore
 import id.sendrift.com.features.transfer.presentation.SendriftUiEvent
 import id.sendrift.com.features.transfer.presentation.SendriftUiState
 import id.sendrift.com.features.transfer.presentation.isActiveTransferSession
+import id.sendrift.com.features.update.UpdateChecker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -75,8 +77,12 @@ internal enum class DesktopPage(
 @Composable
 internal fun DesktopWindow(
     store: SendriftTransferStore,
+    updateChecker: UpdateChecker,
     localDeviceName: String,
     darkTheme: Boolean,
+    updateDialogOpen: Boolean,
+    onOpenUpdateDialog: () -> Unit,
+    onDismissUpdateDialog: () -> Unit,
     onToggleTheme: () -> Unit,
     chooseFiles: (photosOnly: Boolean) -> List<File>,
 ) {
@@ -134,6 +140,7 @@ internal fun DesktopWindow(
                 choosing = choosing,
                 onToggleSidebar = { sidebarOpen = it },
                 onToggleTheme = onToggleTheme,
+                onCheckUpdates = onOpenUpdateDialog,
                 navigate = { page = it },
                 dispatch = store::dispatch,
                 chooseFor = { peer, photosOnly ->
@@ -160,6 +167,15 @@ internal fun DesktopWindow(
                 },
             )
 
+            UpdateDialog(
+                visible = updateDialogOpen,
+                installedVersion = BuildVersion.current,
+                platform = remember { detectDesktopUpdatePlatform() },
+                updateChecker = updateChecker,
+                onDismiss = onDismissUpdateDialog,
+                onShowToast = toastController::show,
+            )
+
             DesktopToastOverlay(
                 controller = toastController,
                 modifier =
@@ -182,6 +198,7 @@ internal fun DesktopContent(
     choosing: Boolean,
     onToggleSidebar: (Boolean) -> Unit,
     onToggleTheme: () -> Unit,
+    onCheckUpdates: () -> Unit,
     navigate: (DesktopPage) -> Unit,
     dispatch: (SendriftAction) -> Unit,
     chooseFor: (PeerDevice, Boolean) -> Unit,
@@ -201,6 +218,7 @@ internal fun DesktopContent(
             isTransferActive = isTransferActive,
             recentCompleted = recentCompleted,
             onToggleTheme = onToggleTheme,
+            onCheckUpdates = onCheckUpdates,
             navigate = navigate,
             dispatch = dispatch,
             chooseFor = chooseFor,
@@ -220,6 +238,7 @@ internal fun DesktopContent(
             recentCompleted = recentCompleted,
             onToggleSidebar = onToggleSidebar,
             onToggleTheme = onToggleTheme,
+            onCheckUpdates = onCheckUpdates,
             navigate = navigate,
             dispatch = dispatch,
             chooseFor = chooseFor,

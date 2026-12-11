@@ -50,6 +50,7 @@ struct ContentView: View {
     @State private var sidebarOpen: Bool = true
     @State private var themeOverride: ColorScheme? = nil
     @State private var lastConfirmationItem: ConfirmationSheetItem? = nil
+    @State private var updateSheetPresented: Bool = false
 
     private var effectiveDark: Bool {
         (themeOverride ?? systemColorScheme) == .dark
@@ -114,7 +115,8 @@ struct ContentView: View {
                         selectedTab: $selectedTab,
                         themeOverride: $themeOverride,
                         dockTabNamespace: dockTabNamespace,
-                        dispatch: dispatch
+                        dispatch: dispatch,
+                        onCheckUpdates: { updateSheetPresented = true }
                     )
                 } else {
                     WideShellView(
@@ -129,7 +131,8 @@ struct ContentView: View {
                         selectedTab: $selectedTab,
                         sidebarOpen: $sidebarOpen,
                         themeOverride: $themeOverride,
-                        dispatch: dispatch
+                        dispatch: dispatch,
+                        onCheckUpdates: { updateSheetPresented = true }
                     )
                 }
             }
@@ -218,6 +221,9 @@ struct ContentView: View {
             }
         }
         .tint(SendriftColors.terracotta)
+        .sheet(isPresented: $updateSheetPresented) {
+            UpdateSheetView()
+        }
         .task {
             await observableStore.observeLifecycle()
         }

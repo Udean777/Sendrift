@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.tooling.preview.Preview
@@ -45,8 +46,11 @@ import id.sendrift.com.features.transfer.presentation.SendriftTransferStore
 import id.sendrift.com.features.transfer.presentation.SendriftUiEvent
 import id.sendrift.com.features.transfer.presentation.SendriftUiState
 import id.sendrift.com.features.transfer.presentation.isActiveTransferSession
+import id.sendrift.com.features.update.UpdateChecker
 import id.sendrift.com.ui.components.ConfirmSendSheet
 import id.sendrift.com.ui.components.IncomingApprovalSheet
+import id.sendrift.com.ui.components.UpdateSheet
+import id.sendrift.com.ui.components.readInstalledVersionName
 import id.sendrift.com.ui.shell.CompactMobileShell
 import id.sendrift.com.ui.shell.WideResponsiveShell
 import kotlinx.coroutines.channels.Channel
@@ -73,13 +77,17 @@ internal enum class SendriftTab(
 @Composable
 fun SendriftApp(
     store: SendriftTransferStore,
+    updateChecker: UpdateChecker = remember { UpdateChecker() },
     onAction: (SendriftAction) -> Unit = store::dispatch,
 ) {
     val uiState by store.uiState.collectAsStateWithLifecycle()
     var currentTab by rememberSaveable { mutableStateOf(SendriftTab.NEARBY) }
     var sidebarOpen by rememberSaveable { mutableStateOf(true) }
+    var updateSheetOpen by rememberSaveable { mutableStateOf(false) }
     val systemDark = isSystemInDarkTheme()
     var darkTheme by rememberSaveable { mutableStateOf(systemDark) }
+    val context = LocalContext.current
+    val installedVersion = remember(context) { readInstalledVersionName(context) }
     val snackbarHostState = remember { SnackbarHostState() }
     val messages = remember(store) { Channel<SendriftMessage>(Channel.CONFLATED) }
     val windowInfo = LocalWindowInfo.current
@@ -132,6 +140,11 @@ fun SendriftApp(
         onSelectTab = { currentTab = it },
         onToggleSidebar = { sidebarOpen = it },
         onToggleTheme = { darkTheme = !darkTheme },
+        onCheckUpdates = { updateSheetOpen = true },
+        updateSheetOpen = updateSheetOpen,
+        installedVersion = installedVersion,
+        updateChecker = updateChecker,
+        onDismissUpdateSheet = { updateSheetOpen = false },
         onAction = onAction,
         onShowMessage = showMessage,
     )
@@ -151,6 +164,11 @@ internal fun SendriftAppContent(
     onAction: (SendriftAction) -> Unit,
     onShowMessage: (SendriftMessage) -> Unit,
     modifier: Modifier = Modifier,
+    onCheckUpdates: () -> Unit = {},
+    updateSheetOpen: Boolean = false,
+    installedVersion: String = "unknown",
+    updateChecker: UpdateChecker? = null,
+    onDismissUpdateSheet: () -> Unit = {},
 ) {
     SendriftTheme(darkTheme = darkTheme) {
         SystemBarsAppearanceEffect(darkTheme = darkTheme)
@@ -200,6 +218,7 @@ internal fun SendriftAppContent(
                         recentCompleted = recentCompleted,
                         onSelectTab = onSelectTab,
                         onToggleTheme = onToggleTheme,
+                        onCheckUpdates = onCheckUpdates,
                         onAction = onAction,
                         onShowMessage = onShowMessage,
                     )
@@ -217,6 +236,7 @@ internal fun SendriftAppContent(
                         onSelectTab = onSelectTab,
                         onToggleSidebar = onToggleSidebar,
                         onToggleTheme = onToggleTheme,
+                        onCheckUpdates = onCheckUpdates,
                         onAction = onAction,
                         onShowMessage = onShowMessage,
                     )
@@ -292,6 +312,16 @@ internal fun SendriftAppContent(
 
                 else -> Unit
             }
+        }
+
+        if (updateChecker != null) {
+            UpdateSheet(
+                visible = updateSheetOpen,
+                installedVersion = installedVersion,
+                updateChecker = updateChecker,
+                onDismiss = onDismissUpdateSheet,
+                onShowMessage = onShowMessage,
+            )
         }
     }
 }

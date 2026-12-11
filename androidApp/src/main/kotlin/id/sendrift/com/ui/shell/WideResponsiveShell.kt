@@ -92,6 +92,7 @@ internal fun WideResponsiveShell(
     onToggleTheme: () -> Unit,
     onAction: (SendriftAction) -> Unit,
     onShowMessage: (SendriftMessage) -> Unit,
+    onCheckUpdates: () -> Unit = {},
 ) {
     val palette = SendriftThemeExtras.palette
     val isLandscapePhone = viewport == AndroidViewport.LANDSCAPE_PHONE
@@ -363,6 +364,12 @@ internal fun WideResponsiveShell(
                         text = "Local Wi-Fi · Direct P2P",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    CircleIconButton(
+                        icon = SendriftIcons.Downloading,
+                        contentDescription = "Check for updates",
+                        size = 44.dp,
+                        onClick = onCheckUpdates,
                     )
                     CircleIconButton(
                         icon = if (darkTheme) SendriftIcons.LightMode else SendriftIcons.DarkMode,

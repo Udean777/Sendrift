@@ -12,6 +12,7 @@ struct CompactShellView: View {
     @Binding var themeOverride: ColorScheme?
     let dockTabNamespace: Namespace.ID
     let dispatch: (SendriftAction) -> Void
+    var onCheckUpdates: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 0) {
@@ -101,6 +102,14 @@ struct CompactShellView: View {
                         ) {
                             dispatch(SendriftActionRefreshDiscovery.shared)
                         }
+                    }
+
+                    CircleIconButtonView(
+                        systemImage: "arrow.down.circle",
+                        accessibilityLabel: "Check for updates",
+                        size: 44
+                    ) {
+                        onCheckUpdates()
                     }
 
                     CircleIconButtonView(

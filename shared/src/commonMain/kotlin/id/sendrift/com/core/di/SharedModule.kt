@@ -27,6 +27,7 @@ import id.sendrift.com.features.transfer.domain.LocalDiscoveryDriver
 import id.sendrift.com.features.transfer.domain.PeerSessionTransport
 import id.sendrift.com.features.transfer.presentation.SendriftTransferStore
 import id.sendrift.com.features.transfer.presentation.TransferStateMachine
+import id.sendrift.com.features.update.UpdateChecker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -130,6 +131,7 @@ fun sendriftSharedModule(
                 parentScope = get(),
             )
         }
+        single { UpdateChecker() }
     }
 
 fun initKoin(
@@ -180,4 +182,6 @@ object SendriftSharedContainer : KoinComponent {
     fun getHistoryRepository(): TransferHistoryRepository = get()
 
     fun getOfflineSyncEngine(): OfflineSyncEngine? = getKoin().getOrNull()
+
+    fun getUpdateChecker(): UpdateChecker = get()
 }
