@@ -6,6 +6,7 @@ import id.sendrift.com.features.transfer.data.LocalDiscoveryDriverFactory
 import id.sendrift.com.features.transfer.data.TransferHistoryRepository
 import id.sendrift.com.features.transfer.presentation.SendriftTransferStore
 import id.sendrift.com.features.transfer.presentation.TransferStateMachine
+import id.sendrift.com.features.update.UpdateChecker
 import org.koin.core.KoinApplication
 import platform.Foundation.NSBundle
 
@@ -48,6 +49,8 @@ object SendriftIosContainer {
     fun getHistoryRepository(): TransferHistoryRepository = SendriftSharedContainer.getHistoryRepository()
 
     fun getOfflineSyncEngine(): OfflineSyncEngine? = SendriftSharedContainer.getOfflineSyncEngine()
+
+    fun getUpdateChecker(): UpdateChecker = SendriftSharedContainer.getUpdateChecker()
 }
 
 private fun readBundleSignalingUrl(): String? =

@@ -65,6 +65,7 @@ internal fun CompactMobileShell(
     onToggleTheme: () -> Unit,
     onAction: (SendriftAction) -> Unit,
     onShowMessage: (SendriftMessage) -> Unit,
+    onCheckUpdates: () -> Unit = {},
 ) {
     val palette = SendriftThemeExtras.palette
 
@@ -112,6 +113,12 @@ internal fun CompactMobileShell(
                             onClick = { onAction(SendriftAction.RefreshDiscovery) },
                         )
                     }
+                    CircleIconButton(
+                        icon = SendriftIcons.Downloading,
+                        contentDescription = "Check for updates",
+                        size = 44.dp,
+                        onClick = onCheckUpdates,
+                    )
                     CircleIconButton(
                         icon = if (darkTheme) SendriftIcons.LightMode else SendriftIcons.DarkMode,
                         contentDescription = if (darkTheme) "Switch to light theme" else "Switch to dark theme",

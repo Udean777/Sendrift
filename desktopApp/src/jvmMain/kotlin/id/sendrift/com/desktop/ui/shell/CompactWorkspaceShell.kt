@@ -66,6 +66,7 @@ internal fun CompactWorkspaceShell(
     isTransferActive: Boolean,
     recentCompleted: TransferHistoryRecord?,
     onToggleTheme: () -> Unit,
+    onCheckUpdates: () -> Unit,
     navigate: (DesktopPage) -> Unit,
     dispatch: (SendriftAction) -> Unit,
     chooseFor: (PeerDevice, Boolean) -> Unit,
@@ -113,6 +114,14 @@ internal fun CompactWorkspaceShell(
                                 contentDescription = "Refresh nearby devices",
                                 size = 40.dp,
                                 onClick = { dispatch(SendriftAction.RefreshDiscovery) },
+                            )
+                        }
+                        DesktopTooltip("Check for updates") {
+                            CircleIconButton(
+                                icon = DesktopIcons.Downloading,
+                                contentDescription = "Check for updates",
+                                size = 40.dp,
+                                onClick = onCheckUpdates,
                             )
                         }
                         CircleIconButton(

@@ -14,6 +14,7 @@ struct WideShellView: View {
     @Binding var sidebarOpen: Bool
     @Binding var themeOverride: ColorScheme?
     let dispatch: (SendriftAction) -> Void
+    var onCheckUpdates: () -> Void = {}
 
     var body: some View {
         let sidebarWidth: CGFloat = {
@@ -62,6 +63,13 @@ struct WideShellView: View {
                         Text("Local Wi-Fi · Direct P2P")
                             .font(.caption.weight(.medium))
                             .foregroundStyle(SendriftColors.inkSecondary)
+                        CircleIconButtonView(
+                            systemImage: "arrow.down.circle",
+                            accessibilityLabel: "Check for updates",
+                            size: 44
+                        ) {
+                            onCheckUpdates()
+                        }
                         CircleIconButtonView(
                             systemImage: effectiveDark ? "sun.max" : "moon",
                             accessibilityLabel: effectiveDark ? "Switch to light theme" : "Switch to dark theme",

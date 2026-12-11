@@ -84,6 +84,7 @@ internal fun WideWorkspaceShell(
     recentCompleted: TransferHistoryRecord?,
     onToggleSidebar: (Boolean) -> Unit,
     onToggleTheme: () -> Unit,
+    onCheckUpdates: () -> Unit,
     navigate: (DesktopPage) -> Unit,
     dispatch: (SendriftAction) -> Unit,
     chooseFor: (PeerDevice, Boolean) -> Unit,
@@ -130,6 +131,7 @@ internal fun WideWorkspaceShell(
                 darkTheme = darkTheme,
                 onShowSidebar = { onToggleSidebar(true) },
                 onToggleTheme = onToggleTheme,
+                onCheckUpdates = onCheckUpdates,
             )
 
             val horizontalPadding = if (viewport == DesktopViewport.EXPANDED) 24.dp else 20.dp
@@ -525,6 +527,7 @@ internal fun WorkspaceTopBar(
     darkTheme: Boolean,
     onShowSidebar: () -> Unit,
     onToggleTheme: () -> Unit,
+    onCheckUpdates: () -> Unit,
 ) {
     val horizontalPadding = if (viewport == DesktopViewport.EXPANDED) 24.dp else 20.dp
 
@@ -567,6 +570,13 @@ internal fun WorkspaceTopBar(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            DesktopTooltip("Check for updates") {
+                CircleIconButton(
+                    icon = DesktopIcons.Downloading,
+                    contentDescription = "Check for updates",
+                    onClick = onCheckUpdates,
+                )
+            }
             DesktopTooltip(if (darkTheme) "Switch to light theme" else "Switch to dark theme") {
                 CircleIconButton(
                     icon = if (darkTheme) DesktopIcons.LightMode else DesktopIcons.DarkMode,

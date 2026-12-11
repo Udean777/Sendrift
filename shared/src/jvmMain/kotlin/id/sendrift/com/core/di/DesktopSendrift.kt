@@ -7,6 +7,7 @@ import id.sendrift.com.features.transfer.data.WebRelayBridge
 import id.sendrift.com.features.transfer.domain.LocalDiscoveryDriver
 import id.sendrift.com.features.transfer.domain.PeerSessionTransport
 import id.sendrift.com.features.transfer.presentation.SendriftTransferStore
+import id.sendrift.com.features.update.UpdateChecker
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +41,7 @@ class DesktopSendrift(
 
     private val database = app.koin.get<SqlDriver>()
     val store: SendriftTransferStore = app.koin.get()
+    val updateChecker: UpdateChecker = app.koin.get()
 
     suspend fun close() {
         store.clear()
@@ -54,6 +56,7 @@ class DesktopSendrift(
             try {
                 app.koin.get<PeerSessionTransport>().stopServer()
             } finally {
+                updateChecker.close()
                 app.koin.getOrNull<HttpClient>()?.close()
                 database.close()
                 app.close()

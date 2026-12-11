@@ -42,7 +42,11 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContent {
-            SendriftApp(store = sendrift.store, onAction = sendrift::dispatch)
+            SendriftApp(
+                store = sendrift.store,
+                updateChecker = sendrift.updateChecker,
+                onAction = sendrift::dispatch,
+            )
         }
     }
 

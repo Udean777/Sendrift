@@ -9,6 +9,7 @@ import id.sendrift.com.features.transfer.data.LocalDiscoveryDriverFactory
 import id.sendrift.com.features.transfer.data.TransferHistoryRepository
 import id.sendrift.com.features.transfer.presentation.SendriftTransferStore
 import id.sendrift.com.features.transfer.presentation.TransferStateMachine
+import id.sendrift.com.features.update.UpdateChecker
 import org.koin.core.Koin
 
 private const val META_DATA_SIGNALING_URL = "id.sendrift.com.SIGNALING_URL"
@@ -51,6 +52,8 @@ object SendriftAndroidContainer {
     fun getHistoryRepository(): TransferHistoryRepository = SendriftSharedContainer.getHistoryRepository()
 
     fun getOfflineSyncEngine(): OfflineSyncEngine? = SendriftSharedContainer.getOfflineSyncEngine()
+
+    fun getUpdateChecker(): UpdateChecker = SendriftSharedContainer.getUpdateChecker()
 }
 
 private fun readManifestSignalingUrl(context: Context): String? =
