@@ -44,7 +44,7 @@ export function ApprovalModal({
   const dialogSubtitle = isIncoming
     ? `${peer.name} wants to share ${items.length} ${items.length === 1 ? 'item' : 'items'}`
     : waiting
-      ? `Waiting for ${peer.name} to accept your offer`
+      ? `Waiting for ${peer.name} to accept your request`
       : `Review items before sending to ${peer.name}`;
 
   return (
@@ -72,7 +72,7 @@ export function ApprovalModal({
         </div>
         <div className="sr-inline sr-confirmation-header-actions">
           <span className="sr-badge sr-warning">
-            {seconds === null ? 'Review items' : waiting ? 'Awaiting approval' : 'Awaiting code'}
+            {seconds === null ? 'Review items' : waiting ? 'Waiting for the recipient' : 'Check the code'}
           </span>
           <button
             type="button"
@@ -113,8 +113,8 @@ export function ApprovalModal({
             <div>
               <h3 id="code-heading" className="sr-title">4-digit verification code</h3>
               <p className="sr-small sr-muted">
-                {isIncoming ? `Verify that ${peer.name} shows this exact code before accepting.`
-                  : `Ask ${peer.name} to verify this code before accepting.`}
+                {isIncoming ? `Make sure the code matches the one on ${peer.name} before you accept.`
+                  : `Ask the person using ${peer.name} to check this code before accepting.`}
               </p>
             </div>
             <div className="sr-code-digits" aria-label={`Verification code ${[...code].join(' ')}`}>
@@ -122,7 +122,7 @@ export function ApprovalModal({
             </div>
             <div className="sr-inline sr-code-status">
               <span className="sr-badge sr-good"><Icon name="lock" size={14} />
-                {peer.transport === 'relay' ? 'Relay bridge' : 'WebRTC · Direct P2P'}
+                {peer.transport === 'relay' ? 'Via relay' : 'Direct connection'}
               </span>
               {now > 0 && seconds !== null && <span className="sr-label sr-muted sr-numbers">{seconds}s left</span>}
             </div>
@@ -165,12 +165,12 @@ export function ApprovalModal({
         </span>
         <div className="sr-confirmation-footer-actions">
           <button type="button" className={`sr-button ${isIncoming ? 'sr-danger' : ''}`} onClick={cancel}>
-            {isIncoming ? 'Decline' : waiting ? 'Cancel offer' : 'Cancel'}
+            {isIncoming ? 'Decline' : waiting ? 'Cancel request' : 'Cancel'}
           </button>
           {!waiting && (
             <button type="button" className="sr-button sr-primary" disabled={seconds === 0}
               onClick={isIncoming ? onAcceptIncoming : onConfirmSend}>
-              {isIncoming ? 'Accept transfer' : 'Send offer'}
+              {isIncoming ? 'Accept transfer' : 'Send request'}
             </button>
           )}
         </div>

@@ -15,7 +15,7 @@
 		<string>_sendrift._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Sendrift uses your local network to discover nearby devices for peer-to-peer file transfers.</string>
+	<string>Allow local network access so Sendrift can find devices on your Wi-Fi and send files to them.</string>
 	<key>SendriftSignalingURL</key>
 	<string>$(SENDRIFT_SIGNALING_URL)</string>
 	<key>UIFileSharingEnabled</key>

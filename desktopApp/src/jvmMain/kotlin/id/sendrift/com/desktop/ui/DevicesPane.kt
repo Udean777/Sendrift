@@ -75,7 +75,7 @@ internal fun DevicesPane(
 
     DesktopAlertModal(
         visible = showRoomDialog,
-        title = "Join with a room code",
+        title = "Join with an invitation",
         confirmLabel = "Join room",
         onDismiss = { showRoomDialog = false },
         onConfirm = {
@@ -85,8 +85,8 @@ internal fun DevicesPane(
     ) {
         OutlinedTextField(
             value = roomInput,
-            onValueChange = { roomInput = it.uppercase() },
-            label = { Text("6-character room code") },
+            onValueChange = { roomInput = it },
+            label = { Text("Invitation link or code") },
             singleLine = true,
             modifier =
                 Modifier
@@ -162,17 +162,32 @@ internal fun DevicesPane(
                 Text(status, style = MaterialTheme.typography.labelMedium)
                 state.relayRoomCode?.let { Text("Room $it", style = MaterialTheme.typography.labelMedium) }
                 if (state.isRelayRoomChangePending) {
-                    Text("Room will change after the current transfer.", style = MaterialTheme.typography.labelMedium)
+                    Text("Sendrift will switch rooms when this transfer ends.", style = MaterialTheme.typography.labelMedium)
                 }
                 TextButton(onClick = {
-                    roomInput = state.relayRoomCode.orEmpty()
+                    roomInput = state.relayRoomCode?.takeIf { it.length == 6 }.orEmpty()
                     showRoomDialog = true
                 }) {
-                    Text("Join with a room code")
+                    Text("Join with an invitation")
+                }
+                if (state.privateRelayEnabled) {
+                    TextButton(onClick = { dispatch(SendriftAction.CreateRelayInvite) }) {
+                        Text("Create private invitation")
+                    }
+                }
+                state.relayInvite?.let { invite ->
+                    OutlinedTextField(
+                        value = invite,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Copy invitation code") },
+                        maxLines = 3,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
                 if (state.relayRoomCode != null || state.isRelayRoomChangePending) {
                     TextButton(onClick = { dispatch(SendriftAction.SetRelayRoom(null)) }) {
-                        Text("Return to automatic discovery")
+                        Text("Find devices on this network")
                     }
                 }
             }
@@ -210,7 +225,7 @@ internal fun DevicesPane(
                                         if (state.isAutoDiscoveryPaused) {
                                             "Discovery paused"
                                         } else {
-                                            "Waiting for nearby devices"
+                                            "No devices found yet"
                                         },
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurface,
@@ -218,7 +233,7 @@ internal fun DevicesPane(
                                 Text(
                                     text =
                                         if (state.isAutoDiscoveryPaused) {
-                                            "Resume discovery to advertise this computer and find nearby devices."
+                                            "Resume discovery to make this computer visible and find nearby devices."
                                         } else {
                                             "Open Sendrift on another device on the same local network."
                                         },
@@ -322,7 +337,7 @@ internal fun DevicesPane(
                         SendActionTile(
                             icon = DesktopIcons.FolderOpen,
                             label = "Files",
-                            description = "Docs, archives",
+                            description = "Documents and archives",
                             containerColor = palette.terracottaContainer,
                             iconTint = palette.onTerracottaContainer,
                             labelColor = palette.onTerracottaContainer,
@@ -335,7 +350,7 @@ internal fun DevicesPane(
                         SendActionTile(
                             icon = DesktopIcons.Images,
                             label = if (viewport == DesktopViewport.EXPANDED) "Photos & media" else "Photos",
-                            description = "Camera & video",
+                            description = "Photos and videos",
                             containerColor = palette.inset,
                             iconTint = palette.sage,
                             labelColor = MaterialTheme.colorScheme.onSurface,
@@ -352,7 +367,7 @@ internal fun DevicesPane(
                         SendActionTile(
                             icon = DesktopIcons.Note,
                             label = "Quick note",
-                            description = "Short message",
+                            description = "Write a note",
                             containerColor = palette.inset,
                             iconTint = MaterialTheme.colorScheme.onSurface,
                             labelColor = MaterialTheme.colorScheme.onSurface,
@@ -401,9 +416,9 @@ internal fun DevicesPane(
                                 val target = selectedPeer
                                 val trimmed = quickText.trim()
                                 if (target == null || !canSend) {
-                                    quickError = "Pick an available nearby device first."
+                                    quickError = "Choose a device to send to."
                                 } else if (trimmed.isEmpty()) {
-                                    quickError = "Enter a note or link before sending."
+                                    quickError = "Write a note or paste a link."
                                 } else {
                                     quickError = null
                                     quickText = ""
@@ -423,9 +438,9 @@ internal fun DevicesPane(
                                     Text(
                                         text =
                                             if (selectedPeer != null) {
-                                                "Paste a URL or note for ${selectedPeer.name}"
+                                                "Write a note or paste a link for ${selectedPeer.name}"
                                             } else {
-                                                "Waiting for a nearby device"
+                                                "Choose a device first"
                                             },
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -478,7 +493,7 @@ internal fun DevicesPane(
                                             },
                                         ),
                             ) {
-                                Text("Review & send", style = MaterialTheme.typography.labelLarge)
+                                Text("Review transfer", style = MaterialTheme.typography.labelLarge)
                             }
                         }
                         if (quickError != null) {
@@ -529,11 +544,11 @@ internal fun DevicesPane(
             val target = selectedPeer ?: composerPeer ?: return@TextComposerDialog
             val trimmed = composerText.trim()
             if (trimmed.isEmpty()) {
-                composerError = "Enter a note or link before sending."
+                composerError = "Write a note or paste a link."
             } else if (lastComposer == ComposerKind.LINK &&
                 detectTextTransferKind(trimmed) != TransferItemKind.LINK
             ) {
-                composerError = "Enter a complete URL starting with https:// or http://."
+                composerError = "Paste a full link starting with https:// or http://."
             } else {
                 composerKind = null
                 sendTextFor(target, trimmed)

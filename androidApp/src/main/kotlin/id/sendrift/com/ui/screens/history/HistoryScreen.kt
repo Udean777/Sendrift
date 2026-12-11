@@ -241,7 +241,7 @@ internal fun HistoryContent(
     SendriftAlertModal(
         visible = showClearAllConfirm,
         title = "Clear transfer history?",
-        description = "This removes all locally stored transfer records on this device. This action cannot be undone.",
+        description = "This permanently clears the transfer list. Files you saved stay where they are.",
         confirmLabel = "Clear all",
         destructive = true,
         onDismiss = { showClearAllConfirm = false },
@@ -374,7 +374,7 @@ private fun EmptyHistoryCard(
                     if (isFiltered) {
                         "Try a different search or filter."
                     } else {
-                        "Transfer outcomes appear here automatically."
+                        "Send or receive something to start your history."
                     },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

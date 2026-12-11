@@ -13,50 +13,47 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
 ---
 
 <BaseLayout
-  title="Privacy Policy — Sendrift Peer-to-Peer File Transfer"
-  description="Sendrift keeps your transfers private: zero server-side file storage, zero ad trackers, and ephemeral WebRTC signaling."
+  title="Privacy policy | Sendrift"
+  description="See what Sendrift shares to connect your devices and what it stores on your device."
   jsonLd={breadcrumbSchema}
   activeNav="privacy"
 >
   <article class="mx-auto max-w-4xl px-4 py-9 sm:px-6 sm:py-14 lg:py-16">
     <header class="space-y-4 border-b border-[var(--sr-border)] pb-8">
-      <span class="inline-flex rounded-full bg-[var(--sr-secondary-container)] px-3 py-1 text-xs font-semibold text-[var(--sr-on-secondary-container)]">
-        Privacy-First Design
-      </span>
       <h1 class="text-[clamp(1.9rem,7vw,2.5rem)] font-bold leading-tight tracking-tight text-[var(--sr-ink)]">
-        Sendrift Privacy Commitment
+        Privacy policy
       </h1>
       <p class="text-base leading-relaxed text-[var(--sr-muted)]">
-        Sendrift keeps transfer history on your devices and uses direct connections or a WebSocket relay to deliver transfers.
+        Sendrift keeps transfer history on the device or browser you use. The information Sendrift shares depends on how your devices connect.
       </p>
     </header>
 
     <div class="mt-10 space-y-8 text-sm leading-relaxed text-[var(--sr-muted)]">
       <section class="space-y-2">
-        <h2 class="text-lg font-bold text-[var(--sr-ink)]">Zero server-side file storage</h2>
+        <h2 class="text-lg font-bold text-[var(--sr-ink)]">Files and messages</h2>
         <p>
-          Native apps can transfer directly over local Wi-Fi using TCP. Browsers use encrypted WebRTC DataChannels for browser-to-browser transfers. When a transfer uses the WebSocket relay, its files, notes, or links pass through the Sendrift Cloudflare Worker over encrypted WebSocket connections. The Worker forwards those contents to the recipient without saving a copy. The receiving device must approve the transfer.
+          Native apps can transfer directly over local Wi-Fi using TCP. Browsers can connect directly over encrypted WebRTC data channels. Private invitations authenticate peers and protect relayed transfer contents with end-to-end encryption. Cloudflare forwards encrypted data and sees routing information such as connection timing and traffic volume. During migration, older rooms use separate TLS connections to Cloudflare. The recipient must approve the transfer before an updated sender streams its contents.
         </p>
       </section>
 
       <section class="space-y-2">
-        <h2 class="text-lg font-bold text-[var(--sr-ink)]">Ephemeral WebRTC signaling</h2>
+        <h2 class="text-lg font-bold text-[var(--sr-ink)]">Device discovery and connection data</h2>
         <p>
-          When you open <a href="/app" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2 transition-colors hover:text-[var(--sr-ink)] focus-visible:outline">/app</a>, the discovery service shares your device name with other devices in the same discovery room and forwards temporary WebRTC connection data when browsers connect. Automatic discovery groups clients by a daily hash of their public IPv4 address or IPv6 /64 prefix. Sendrift stores aggregate connection counts by IP family and outcome. These counts contain no raw addresses, device names, or room codes. A shared room code lets devices on different networks discover each other.
+          When you open <a href="/app" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2 transition-colors hover:text-[var(--sr-ink)] focus-visible:outline">Sendrift Web</a>, the discovery service shares your device name with other devices in the same room. It also forwards temporary connection details when browsers connect over WebRTC. To find devices automatically, Sendrift groups them by a daily hash of their public IPv4 address or IPv6 /64 prefix. Devices on different networks can pair with an expiring, single-use invitation. Sendrift samples connection counts by IP family and outcome. The counts exclude raw IP addresses, device names, and room codes.
         </p>
       </section>
 
       <section class="space-y-2">
-        <h2 class="text-lg font-bold text-[var(--sr-ink)]">Local-only transfer history &amp; preferences</h2>
+        <h2 class="text-lg font-bold text-[var(--sr-ink)]">Transfer history and theme</h2>
         <p>
-          Native clients store your transfer history locally in SQLite. Sendrift Web stores your transfer records in browser IndexedDB and your Light/Dark theme preference in <code class="font-mono text-xs text-[var(--sr-ink)]">localStorage</code>. You can clear those records anytime inside the History panel or browser site settings.
+          The installed apps keep transfer history in SQLite on your device. Sendrift Web keeps history in your browser&apos;s IndexedDB, holds large received files temporarily in browser storage, and keeps your theme preference in <code class="font-mono text-xs text-[var(--sr-ink)]">localStorage</code>. Clear your transfer history in Sendrift&apos;s History tab. In the browser, clearing site data also removes your theme preference.
         </p>
       </section>
 
       <section class="space-y-2">
-        <h2 class="text-lg font-bold text-[var(--sr-ink)]">No ad trackers or behavioral analytics</h2>
+        <h2 class="text-lg font-bold text-[var(--sr-ink)]">Ads, tracking, and fonts</h2>
         <p>
-          Sendrift Web contains zero advertising SDKs, zero third-party tracking cookies, and zero external font CDN requests—fonts are self-hosted directly with the site bundle. You can audit the full source code on <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2 transition-colors hover:text-[var(--sr-ink)] focus-visible:outline">GitHub</a>.
+          Sendrift Web includes no advertising SDKs or third-party tracking cookies. It serves fonts from the same site. You can read the source code on <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2 transition-colors hover:text-[var(--sr-ink)] focus-visible:outline">GitHub</a>.
         </p>
       </section>
     </div>

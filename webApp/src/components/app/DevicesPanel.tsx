@@ -22,10 +22,10 @@ interface DevicesPanelProps {
 }
 
 const sendOptions = [
-  { id: 'files', icon: 'folder_open', label: 'Files', desktopLabel: 'Files', description: 'Docs, archives' },
-  { id: 'photos', icon: 'photo_library', label: 'Photos', desktopLabel: 'Photos & media', description: 'Camera & video' },
-  { id: 'note', icon: 'edit_note', label: 'Quick note', desktopLabel: 'Quick note', description: 'Short message' },
-  { id: 'link', icon: 'link', label: 'Share link', desktopLabel: 'Share link', description: 'Paste a URL' },
+  { id: 'files', icon: 'folder_open', label: 'Files', desktopLabel: 'Files', description: 'Documents and archives' },
+  { id: 'photos', icon: 'photo_library', label: 'Photos', desktopLabel: 'Photos & media', description: 'Photos and videos' },
+  { id: 'note', icon: 'edit_note', label: 'Quick note', desktopLabel: 'Quick note', description: 'Write a note' },
+  { id: 'link', icon: 'link', label: 'Share link', desktopLabel: 'Share link', description: 'Paste a link' },
 ] as const;
 
 export function DevicesPanel({
@@ -74,17 +74,17 @@ export function DevicesPanel({
 
   const submitText = () => {
     if (!composerPeer || !canSend) {
-      setError('This recipient is no longer available.');
+      setError('That device is no longer available. Choose another device.');
       return;
     }
     const trimmed = text.trim();
-    if (!trimmed) return setError('Enter a note or link before sending.');
+    if (!trimmed) return setError('Write a note or paste a link.');
     if (new TextEncoder().encode(trimmed).byteLength > MAX_INLINE_TEXT_BYTES) {
-      return setError('Text exceeds the 256 KB limit.');
+      return setError('Shorten your text to 256 KB or less.');
     }
     const item = createTextTransferItem(generateId(), trimmed);
     if (composer?.kind === 'link' && item.kind !== 'LINK') {
-      return setError('Enter a complete URL starting with https:// or http://.');
+      return setError('Paste a full link starting with https:// or http://.');
     }
     setComposer(null);
     onSendItems(composerPeer, [item]);
@@ -92,16 +92,16 @@ export function DevicesPanel({
 
   const submitQuickText = () => {
     if (!selectedPeer || !canSend) {
-      setQuickError('Pick an available nearby device first.');
+      setQuickError('Choose a device to send to.');
       return;
     }
     const trimmed = quickText.trim();
     if (!trimmed) {
-      setQuickError('Enter a note or link before sending.');
+      setQuickError('Write a note or paste a link.');
       return;
     }
     if (new TextEncoder().encode(trimmed).byteLength > MAX_INLINE_TEXT_BYTES) {
-      setQuickError('Text exceeds the 256 KB limit.');
+      setQuickError('Shorten your text to 256 KB or less.');
       return;
     }
     setQuickError('');
@@ -110,13 +110,13 @@ export function DevicesPanel({
   };
 
   const emptyHeading = paused ? 'Discovery paused'
-    : connectionStatus === 'connected' ? 'Waiting for nearby devices'
-    : connectionStatus === 'reconnecting' ? 'Reconnecting to discovery'
-    : connectionStatus === 'disconnected' ? 'Discovery disconnected' : 'Connecting to discovery';
-  const emptyDescription = paused ? 'Resume discovery to see available devices.'
-    : connectionStatus === 'reconnecting' ? 'Discovery could not connect. Retrying automatically.'
-    : connectionStatus === 'disconnected' ? 'Refresh discovery to reconnect.'
-    : connectionStatus === 'connecting' ? 'Looking for the discovery server.'
+    : connectionStatus === 'connected' ? 'No devices found yet'
+    : connectionStatus === 'reconnecting' ? 'Reconnecting'
+    : connectionStatus === 'disconnected' ? 'Connection lost' : 'Connecting';
+  const emptyDescription = paused ? 'Resume discovery to find other devices.'
+    : connectionStatus === 'reconnecting' ? 'Sendrift will try to reconnect automatically.'
+    : connectionStatus === 'disconnected' ? 'Select Refresh to reconnect.'
+    : connectionStatus === 'connecting' ? 'Sendrift is connecting so it can find other devices.'
     : roomCode ? `Open the invite link on another device to join room ${roomCode}.`
     : 'Open Sendrift on another device on the same network.';
 
@@ -139,7 +139,7 @@ export function DevicesPanel({
             </span>
             <p className="sr-heading-label">{emptyHeading}</p>
             <p className="sr-small sr-muted">{emptyDescription}</p>
-            {!paused && <button type="button" className="sr-text-button" onClick={onOpenSettings}>Connect with a room code</button>}
+            {!paused && <button type="button" className="sr-text-button" onClick={onOpenSettings}>Join with a room code</button>}
           </div>
         ) : (
           <div className="sr-peer-list" data-count={peers.length}>
@@ -204,7 +204,7 @@ export function DevicesPanel({
           <h2 id="tray-label" className="sr-title sr-truncate">
             2. Send to {!paused && selectedPeer ? selectedPeer.name : 'a nearby device'}
           </h2>
-          <span className="sr-label sr-muted sr-tray-hint">Or drop files anywhere here</span>
+          <span className="sr-label sr-muted sr-tray-hint">You can also drop files here</span>
           <span className="sr-accent sr-tray-arrow"><Icon name="arrow_outward" /></span>
         </div>
         <div className="sr-tray-grid">
@@ -226,9 +226,9 @@ export function DevicesPanel({
             <div className="sr-inline sr-gap-md">
               <span className="sr-avatar sr-accent-fill"><Icon name="upload" size={18} /></span>
               <div className="sr-column">
-                <span className="sr-heading-label">Drop files anywhere in this card</span>
+                <span className="sr-heading-label">Drop files here</span>
                 <span className="sr-label sr-muted">
-                  {selectedPeer ? `Ready to share directly with ${selectedPeer.name}` : 'Waiting for a nearby device'}
+                  {selectedPeer ? `Send to ${selectedPeer.name}` : 'Choose a device first'}
                 </span>
               </div>
             </div>
@@ -260,7 +260,7 @@ export function DevicesPanel({
                 className="sr-quick-compose-input"
                 value={quickText}
                 disabled={!selectedPeer || !canSend}
-                placeholder={selectedPeer ? `Paste a URL or note for ${selectedPeer.name}` : 'Waiting for a nearby device'}
+                placeholder={selectedPeer ? `Write a note or paste a link for ${selectedPeer.name}` : 'Choose a device first'}
                 aria-invalid={quickError ? true : undefined}
                 aria-describedby={quickError ? 'sr-quick-send-error' : undefined}
                 onChange={(event) => {
@@ -273,7 +273,7 @@ export function DevicesPanel({
                 className="sr-button sr-primary sr-quick-compose-submit"
                 disabled={!selectedPeer || !canSend || !quickText.trim()}
               >
-                Review &amp; send
+                Review transfer
               </button>
             </div>
             {quickError && (
@@ -301,7 +301,7 @@ export function DevicesPanel({
             </div>
             <p className="sr-small sr-muted">{composerPeer ? `To ${composerPeer.name}` : 'Recipient unavailable'}</p>
             <label htmlFor="sr-composer-input" className="sr-label">
-              {composer.kind === 'link' ? 'Link URL' : 'Note text'}
+              {composer.kind === 'link' ? 'Link' : 'Note'}
             </label>
             {composer.kind === 'link'
               ? <input id="sr-composer-input" autoFocus type="url" placeholder="https://" value={text} onChange={(event) => setText(event.target.value)} />

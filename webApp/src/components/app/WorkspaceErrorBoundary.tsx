@@ -16,8 +16,8 @@ export class WorkspaceErrorBoundary extends Component<{ children: ReactNode }, {
         <div className="sr-card sr-empty">
           <div role="alert">
             <span className="sr-avatar sr-danger"><Icon name="error" /></span>
-            <h2 id="workspace-error-heading" className="sr-title">Sendrift couldn’t continue</h2>
-            <p className="sr-muted">Reload the workspace to try again.</p>
+            <h2 id="workspace-error-heading" className="sr-title">Sendrift stopped unexpectedly</h2>
+            <p className="sr-muted">Reload this page to start Sendrift again.</p>
           </div>
           <div className="sr-workspace-error-actions">
             <button type="button" className="sr-button sr-primary" onClick={() => window.location.reload()}>

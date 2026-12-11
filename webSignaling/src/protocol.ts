@@ -28,7 +28,7 @@ export type ClientMessage =
   | { type: 'ping' };
 
 export type ServerMessage =
-  | { type: 'welcome'; peerId: string; roomId: string; roomMode: RoomMode }
+  | { type: 'welcome'; peerId: string; roomId: string; roomMode: RoomMode; privateRelayEnabled?: boolean }
   | { type: 'peers'; peers: PeerSummary[] }
   | { type: 'peer-joined'; peer: PeerSummary }
   | { type: 'peer-updated'; peer: PeerSummary }
@@ -121,18 +121,6 @@ export async function deriveLanRoomKey(
   return `lan:${hex}`;
 }
 
-function matchOriginPattern(origin: string, pattern: string): boolean {
-  if (pattern === '*') return true;
-  if (!pattern.includes('*')) {
-    return origin === pattern;
-  }
-  // Support single or multi-level subdomain wildcards like https://*.pages.dev
-  const escaped = pattern
-    .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
-    .replace(/\*/g, '[a-z0-9-]+(?:\\.[a-z0-9-]+)*');
-  return new RegExp(`^${escaped}$`, 'i').test(origin);
-}
-
 function isPrivateLanHostname(hostname: string): boolean {
   if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.local')) {
     return true;
@@ -147,7 +135,7 @@ function isPrivateLanHostname(hostname: string): boolean {
   return false;
 }
 
-export function isOriginAllowed(origin: string | null, allowedOriginsRaw: string): boolean {
+export function isOriginAllowed(origin: string | null, allowedOriginsRaw: string, localDevelopment = false): boolean {
   if (!origin) return false;
   let parsed: URL;
   try {
@@ -156,8 +144,9 @@ export function isOriginAllowed(origin: string | null, allowedOriginsRaw: string
     return false;
   }
 
+  if (parsed.origin !== origin || (parsed.protocol !== 'https:' && !localDevelopment)) return false;
   if (
-    (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+    localDevelopment && (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
     isPrivateLanHostname(parsed.hostname)
   ) {
     return true;
@@ -168,7 +157,7 @@ export function isOriginAllowed(origin: string | null, allowedOriginsRaw: string
     .map((item) => item.trim())
     .filter(Boolean);
 
-  return patterns.some((pattern) => matchOriginPattern(parsed.origin, pattern));
+  return patterns.includes(parsed.origin);
 }
 
 function isSignalPayload(value: unknown): value is SignalPayload {
@@ -186,7 +175,7 @@ function isSignalPayload(value: unknown): value is SignalPayload {
 export function parseClientMessage(
   raw: string,
 ): { ok: true; message: ClientMessage } | { ok: false; error: string } {
-  if (textEncoder.encode(raw).byteLength > MAX_SIGNAL_PAYLOAD_BYTES) {
+  if (raw.length > MAX_SIGNAL_PAYLOAD_BYTES || textEncoder.encode(raw).byteLength > MAX_SIGNAL_PAYLOAD_BYTES) {
     return { ok: false, error: 'Payload exceeds 32 KB limit' };
   }
 

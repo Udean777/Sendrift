@@ -93,7 +93,7 @@ export function HistoryPanel({ records, loading = false, onDeleteRecord, onClear
           {filtered.length} {filtered.length === 1 ? 'transfer' : 'transfers'}
           {filtered.length !== records.length ? ` of ${records.length}` : ''}
         </h2>
-        <span className="sr-label sr-muted">Stored locally in this browser</span>
+        <span className="sr-label sr-muted">History stays in this browser</span>
       </div>
 
       {loading && records.length === 0 ? (
@@ -144,7 +144,7 @@ export function HistoryPanel({ records, loading = false, onDeleteRecord, onClear
       ) : (
         <div className="sr-card sr-empty">
           <p className="sr-heading-label">{records.length ? 'No matching transfers' : 'No transfers yet'}</p>
-          <p className="sr-small sr-muted">{records.length ? 'Try a different search or filter.' : 'Transfer outcomes appear here automatically.'}</p>
+          <p className="sr-small sr-muted">{records.length ? 'Try a different search or filter.' : 'Send or receive something to start your history.'}</p>
           {records.length > 0 && (
             <button
               type="button"
@@ -164,7 +164,7 @@ export function HistoryPanel({ records, loading = false, onDeleteRecord, onClear
       <SendriftConfirmModal
         open={confirmClearOpen}
         title="Clear transfer history?"
-        description="This removes all locally stored transfer records from this browser. This action cannot be undone."
+        description="This permanently clears the transfer list in this browser. Files you saved stay where they are."
         confirmLabel="Clear all"
         destructive
         onCancel={() => setConfirmClearOpen(false)}

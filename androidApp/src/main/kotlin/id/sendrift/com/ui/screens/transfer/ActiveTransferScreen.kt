@@ -273,7 +273,7 @@ internal fun ActiveTransferContent(
     SendriftAlertModal(
         visible = cancelSessionId != null && cancelSessionId == activeSessionId,
         title = "Cancel this transfer?",
-        description = "The current transfer will stop.",
+        description = "You’ll need to start a new transfer for any items that haven’t arrived.",
         confirmLabel = "Cancel transfer",
         cancelLabel = "Keep transferring",
         destructive = true,

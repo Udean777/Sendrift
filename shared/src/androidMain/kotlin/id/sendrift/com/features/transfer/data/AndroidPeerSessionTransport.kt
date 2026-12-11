@@ -43,7 +43,6 @@ class AndroidPeerSessionTransport(
         PeerWireSessionRunner(
             identity = identity,
             storage = AndroidIncomingStorage(context.applicationContext),
-            acceptInlineText = true,
         )
 
     private var serverJob: Job? = null

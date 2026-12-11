@@ -20,10 +20,10 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 
 internal class WebRelayBridge(
     signalingUrl: String,
@@ -66,10 +66,13 @@ internal class WebRelayBridge(
         )
 
     override val connectionStatus: StateFlow<RelayConnectionStatus> = wsClient.connectionStatus
+    override val privateRelayEnabled: StateFlow<Boolean> = wsClient.privateRelayEnabled
 
     fun discoveryDriver(): LocalDiscoveryDriver = BridgeDiscoveryDriver()
 
     fun sessionTransport(): PeerSessionTransport = BridgePeerSessionTransport()
+
+    override suspend fun createPrivateInvite(): Pair<String, String> = wsClient.createPrivateInvite()
 
     override fun switchRoom(code: String?) {
         wsClient.switchRoom(code)
@@ -90,7 +93,7 @@ internal class WebRelayBridge(
     private suspend fun handleServerText(raw: String) {
         val msg = runCatching { json.decodeFromString<WsServerMessageDto>(raw) }.getOrNull() ?: return
         when (msg.type) {
-            "welcome" -> wsClient.markConnected()
+            "welcome" -> wsClient.markConnected(msg.privateRelayEnabled)
 
             "peers" -> {
                 peersFlow.value = msg.peers.map { it.toPeerDevice() }
@@ -129,7 +132,7 @@ internal class WebRelayBridge(
         fromPeerId: String,
         payload: JsonObject,
     ) {
-        val controlType = payload["type"]?.jsonPrimitive?.content ?: return
+        val controlType = (payload["type"] as? JsonPrimitive)?.content ?: return
         when (controlType) {
             "OFFER" -> {
                 val offer = runCatching { json.decodeFromJsonElement<WebWireOffer>(payload) }.getOrNull() ?: return
@@ -138,33 +141,33 @@ internal class WebRelayBridge(
 
             "RESPONSE" -> {
                 val resp = runCatching { json.decodeFromJsonElement<WebWireResponse>(payload) }.getOrNull() ?: return
-                outgoingSender.handleResponse(resp)
+                outgoingSender.handleResponse(fromPeerId, resp)
             }
 
             "FILE_START" -> {
                 val event = runCatching { json.decodeFromJsonElement<WebWireFileEvent>(payload) }.getOrNull() ?: return
-                incomingManager.handleFileStart(event)
+                incomingManager.handleFileStart(fromPeerId, event)
             }
 
             "FILE_END" -> {
                 val event = runCatching { json.decodeFromJsonElement<WebWireFileEvent>(payload) }.getOrNull() ?: return
-                incomingManager.handleFileEnd(event)
+                incomingManager.handleFileEnd(fromPeerId, event)
             }
 
             "PROGRESS_ACK" -> {
                 val ack = runCatching { json.decodeFromJsonElement<WebWireProgressAck>(payload) }.getOrNull() ?: return
-                outgoingSender.handleProgressAck(ack)
+                outgoingSender.handleProgressAck(fromPeerId, ack)
             }
 
             "SESSION_ACK" -> {
                 val ack = runCatching { json.decodeFromJsonElement<WebWireSessionAck>(payload) }.getOrNull() ?: return
-                outgoingSender.handleSessionAck(ack)
+                outgoingSender.handleSessionAck(fromPeerId, ack)
             }
 
             "CANCEL" -> {
                 val cancel = runCatching { json.decodeFromJsonElement<WebWireCancel>(payload) }.getOrNull() ?: return
-                if (!incomingManager.handleRemoteCancel(cancel.sessionId, cancel.reason)) {
-                    outgoingSender.handleRemoteCancel(cancel)
+                if (!incomingManager.handleRemoteCancel(fromPeerId, cancel.sessionId, cancel.reason)) {
+                    outgoingSender.handleRemoteCancel(fromPeerId, cancel)
                 }
             }
         }

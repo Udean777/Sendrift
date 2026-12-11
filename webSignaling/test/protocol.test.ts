@@ -78,16 +78,20 @@ describe('discovery networks', () => {
 });
 
 describe('isOriginAllowed', () => {
-  const allowed = 'https://*.pages.dev,http://localhost:4321,https://sendrift.id';
+  const allowed = 'https://sendrift.pages.dev,https://sendrift.id';
 
-  it('allows localhost, private LAN dev origins, wildcard pages.dev subdomains, and explicit origins', () => {
-    expect(isOriginAllowed('http://localhost:4321', allowed)).toBe(true);
-    expect(isOriginAllowed('http://127.0.0.1:8787', allowed)).toBe(true);
-    expect(isOriginAllowed('http://192.168.1.163:4321', allowed)).toBe(true);
-    expect(isOriginAllowed('http://10.0.0.5:4321', allowed)).toBe(true);
+  it('allows only configured production origins', () => {
     expect(isOriginAllowed('https://sendrift.pages.dev', allowed)).toBe(true);
-    expect(isOriginAllowed('https://abc123.sendrift.pages.dev', allowed)).toBe(true);
     expect(isOriginAllowed('https://sendrift.id', allowed)).toBe(true);
+    expect(isOriginAllowed('https://abc123.sendrift.pages.dev', allowed)).toBe(false);
+    expect(isOriginAllowed('https://unrelated.pages.dev', 'https://*.pages.dev')).toBe(false);
+    expect(isOriginAllowed('http://localhost:4321', allowed)).toBe(false);
+    expect(isOriginAllowed('http://192.168.1.163:4321', allowed)).toBe(false);
+  });
+
+  it('permits private network origins explicitly in local development', () => {
+    expect(isOriginAllowed('http://localhost:4321', allowed, true)).toBe(true);
+    expect(isOriginAllowed('http://192.168.1.163:4321', allowed, true)).toBe(true);
   });
 
   it('rejects missing or unauthorized origins', () => {

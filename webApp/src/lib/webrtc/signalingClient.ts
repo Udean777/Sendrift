@@ -1,4 +1,5 @@
 import type { WebPeerDevice } from '../transfer/models';
+import { isPrivateRelayPeer, parsePrivateInvite, privatePayload, PrivateRelayCipher } from './privateRelay';
 import {
   decodeRelayBinaryEnvelope,
   encodeRelayBinaryEnvelope,
@@ -13,7 +14,7 @@ export type SignalPayload =
   | { kind: 'ice'; candidate: RTCIceCandidateInit | null };
 
 type ServerMessage =
-  | { type: 'welcome'; peerId: string; roomId: string; roomMode: RoomMode }
+  | { type: 'welcome'; peerId: string; roomId: string; roomMode: RoomMode; resumeToken?: string; privateRelayEnabled?: boolean }
   | { type: 'peers'; peers: WebPeerDevice[] }
   | { type: 'peer-joined'; peer: WebPeerDevice }
   | { type: 'peer-updated'; peer: WebPeerDevice }
@@ -29,7 +30,7 @@ export interface SignalingClientOptions {
   deviceOs: string;
   roomCode?: string | null;
   onStatusChange: (status: SignalingConnectionStatus) => void;
-  onWelcome: (info: { peerId: string; roomId: string; roomMode: RoomMode }) => void;
+  onWelcome: (info: { peerId: string; roomId: string; roomMode: RoomMode; privateRelayEnabled: boolean }) => void;
   onPeersChange: (peers: WebPeerDevice[]) => void;
   onSignal: (fromPeerId: string, payload: SignalPayload) => void;
   onRelayControl?: (fromPeerId: string, payload: unknown) => void;
@@ -39,6 +40,13 @@ export interface SignalingClientOptions {
 
 export class SignalingClient {
   private ws: WebSocket | null = null;
+  private privateCipher: PrivateRelayCipher | null = null;
+  private resumeToken: string | null = null;
+  private sendQueue = Promise.resolve();
+  private receiveQueue = Promise.resolve();
+  private pendingSendBytes = 0;
+  private pendingReceiveBytes = 0;
+  private readonly verifiedPeers = new Set<string>();
   private peers: WebPeerDevice[] = [];
   private deviceName: string;
   private deviceOs: string;
@@ -71,7 +79,10 @@ export class SignalingClient {
   }
 
   switchRoom(roomCode: string | null): void {
-    this.roomCode = roomCode ? roomCode.trim().toUpperCase() : null;
+    const next = roomCode?.trim() || null;
+    if (this.roomCode === next && this.ws?.readyState === WebSocket.OPEN) return;
+    this.roomCode = next;
+    this.resumeToken = null;
     this.reconnectAttempt = 0;
     this.clearTimers();
     this.closeSocket('Switching room');
@@ -96,32 +107,52 @@ export class SignalingClient {
     const trimmed = name.trim();
     if (!trimmed) return;
     this.deviceName = trimmed;
-    this.sendRaw({ type: 'rename', name: trimmed });
+    if (!this.privateCipher) this.sendRaw({ type: 'rename', name: trimmed });
   }
 
   sendSignal(targetPeerId: string, payload: SignalPayload): void {
-    this.sendRaw({ type: 'signal', targetPeerId, payload });
+    if (Boolean(this.privateCipher) !== isPrivateRelayPeer(targetPeerId)) return;
+    if (this.privateCipher) {
+      this.sendPrivate(targetPeerId, privatePayload(3, new TextEncoder().encode(JSON.stringify(payload))));
+    } else {
+      this.sendRaw({ type: 'signal', targetPeerId, payload });
+    }
   }
 
   sendRelayControl(targetPeerId: string, payload: unknown): boolean {
-    if (this.ws?.readyState !== WebSocket.OPEN) return false;
+    if (this.ws?.readyState !== WebSocket.OPEN || Boolean(this.privateCipher) !== isPrivateRelayPeer(targetPeerId)) return false;
+    if (this.privateCipher) return this.sendPrivate(targetPeerId, privatePayload(1, new TextEncoder().encode(JSON.stringify(payload))));
     this.ws.send(JSON.stringify({ type: 'relay-control', targetPeerId, payload }));
     return true;
   }
 
   sendRelayBinary(targetPeerId: string, chunkFrame: Uint8Array): boolean {
-    if (this.ws?.readyState !== WebSocket.OPEN) return false;
+    if (this.ws?.readyState !== WebSocket.OPEN || Boolean(this.privateCipher) !== isPrivateRelayPeer(targetPeerId)) return false;
+    if (this.privateCipher) return this.sendPrivate(targetPeerId, privatePayload(2, chunkFrame));
     const envelope = encodeRelayBinaryEnvelope(targetPeerId, chunkFrame);
     this.ws.send(envelope);
     return true;
   }
 
   getRelayBufferedAmount(): number {
-    return this.ws?.bufferedAmount ?? 0;
+    return (this.ws?.bufferedAmount ?? 0) + this.pendingSendBytes;
   }
 
   private buildSocketUrl(): string {
     const base = new URL(this.options.signalingUrl, window.location.href);
+    const invite = parsePrivateInvite(this.roomCode ?? '');
+    if (invite && this.privateCipher) {
+      if (base.protocol !== 'wss:' && !['localhost', '127.0.0.1'].includes(base.hostname)) {
+        throw new Error('Private rooms require a secure signaling connection.');
+      }
+      base.pathname = '/v2/ws';
+      base.search = '';
+      base.hash = '';
+      base.searchParams.set('pair', invite.pairId);
+      base.searchParams.set('connection', this.privateCipher.localPeerId);
+      base.searchParams.set('transport', 'webrtc');
+      return base.toString();
+    }
     base.searchParams.set('name', this.deviceName);
     base.searchParams.set('os', this.deviceOs);
     if (this.roomCode) {
@@ -138,7 +169,16 @@ export class SignalingClient {
 
     let socket: WebSocket;
     try {
-      socket = new WebSocket(this.buildSocketUrl());
+      this.pendingSendBytes = 0;
+      this.pendingReceiveBytes = 0;
+      this.verifiedPeers.clear();
+      this.sendQueue = Promise.resolve();
+      this.receiveQueue = Promise.resolve();
+      const invite = parsePrivateInvite(this.roomCode ?? '');
+      this.privateCipher = invite ? new PrivateRelayCipher(invite) : null;
+      socket = invite
+        ? new WebSocket(this.buildSocketUrl(), ['sendrift.v2', this.resumeToken ?? invite.token])
+        : new WebSocket(this.buildSocketUrl());
     } catch {
       this.scheduleReconnect();
       return;
@@ -155,7 +195,8 @@ export class SignalingClient {
       if (event.data instanceof ArrayBuffer) {
         const envelope = decodeRelayBinaryEnvelope(event.data);
         if (envelope) {
-          this.options.onRelayBinary?.(envelope.peerId, envelope.payload);
+          if (this.privateCipher) this.receivePrivate(socket, envelope.peerId, envelope.payload);
+          else this.options.onRelayBinary?.(envelope.peerId, envelope.payload);
         }
         return;
       }
@@ -190,6 +231,13 @@ export class SignalingClient {
   private handleServerMessage(msg: ServerMessage): void {
     switch (msg.type) {
       case 'welcome': {
+        if (this.privateCipher) {
+          if (msg.peerId !== this.privateCipher.localPeerId || !/^[A-Za-z0-9_-]{43}$/.test(msg.resumeToken ?? '')) {
+            if (this.ws) this.retrySocket(this.ws);
+            return;
+          }
+          this.resumeToken = msg.resumeToken ?? null;
+        }
         const socket = this.ws;
         if (socket && this.connectionTimeout !== null) {
           window.clearTimeout(this.connectionTimeout);
@@ -205,35 +253,44 @@ export class SignalingClient {
           peerId: msg.peerId,
           roomId: msg.roomId,
           roomMode: msg.roomMode,
+          privateRelayEnabled: msg.privateRelayEnabled === true,
         });
         break;
       }
 
       case 'peers':
         this.peers = msg.peers;
-        this.options.onPeersChange([...this.peers]);
+        if (this.privateCipher) {
+          for (const peer of msg.peers) this.sendPrivate(peer.peerId, privatePayload(4, new Uint8Array()));
+        }
+        this.publishPeers();
         break;
 
       case 'peer-joined':
         this.peers = [...this.peers.filter((p) => p.peerId !== msg.peer.peerId), msg.peer];
-        this.options.onPeersChange([...this.peers]);
+        if (this.privateCipher) this.sendPrivate(msg.peer.peerId, privatePayload(4, new Uint8Array()));
+        this.publishPeers();
         break;
 
       case 'peer-updated':
+        if (this.privateCipher) return;
         this.peers = this.peers.map((p) => (p.peerId === msg.peer.peerId ? msg.peer : p));
-        this.options.onPeersChange([...this.peers]);
+        this.publishPeers();
         break;
 
       case 'peer-left':
         this.peers = this.peers.filter((p) => p.peerId !== msg.peerId);
-        this.options.onPeersChange([...this.peers]);
+        this.verifiedPeers.delete(msg.peerId);
+        this.publishPeers();
         break;
 
       case 'signal':
+        if (this.privateCipher) return;
         this.options.onSignal(msg.fromPeerId, msg.payload);
         break;
 
       case 'relay-control':
+        if (this.privateCipher) return;
         this.options.onRelayControl?.(msg.fromPeerId, msg.payload);
         break;
 
@@ -248,6 +305,74 @@ export class SignalingClient {
         }
         break;
     }
+  }
+
+  private publishPeers(): void {
+    this.options.onPeersChange(this.peers.filter((peer) => !this.privateCipher || this.verifiedPeers.has(peer.peerId)));
+  }
+
+  private sendPrivate(peerId: string, payload: Uint8Array<ArrayBuffer>): boolean {
+    const { ws, privateCipher } = this;
+    if (!ws || ws.readyState !== WebSocket.OPEN || !privateCipher || this.pendingSendBytes + payload.byteLength > 8 * 1024 ** 2) return false;
+    this.pendingSendBytes += payload.byteLength;
+    this.sendQueue = this.sendQueue.then(async () => {
+      if (this.ws !== ws) return;
+      const packet = await privateCipher.seal(peerId, payload);
+      if (this.ws === ws && ws.readyState === WebSocket.OPEN) ws.send(encodeRelayBinaryEnvelope(peerId, packet));
+    }).catch(() => {
+      if (this.ws !== ws) return;
+      this.options.onError('Couldn’t send encrypted data. The private connection was closed.');
+      this.retrySocket(ws);
+    }).finally(() => {
+      if (this.ws === ws) this.pendingSendBytes -= payload.byteLength;
+    });
+    return true;
+  }
+
+  private receivePrivate(socket: WebSocket, peerId: string, packet: ArrayBuffer): void {
+    const cipher = this.privateCipher;
+    if (!cipher || !this.peers.some((peer) => peer.peerId === peerId)) return;
+    if (this.pendingReceiveBytes + packet.byteLength > 8 * 1024 ** 2) {
+      this.retrySocket(socket);
+      return;
+    }
+    this.pendingReceiveBytes += packet.byteLength;
+    this.receiveQueue = this.receiveQueue.then(async () => {
+      if (this.ws !== socket) return;
+      const plaintext = await cipher.open(peerId, new Uint8Array(packet));
+      if (this.ws !== socket) return;
+      const payload = plaintext.slice(1);
+      if (plaintext[0] !== 4 && !this.verifiedPeers.has(peerId)) throw new Error('Private peer not verified.');
+      switch (plaintext[0]) {
+        case 1:
+          this.options.onRelayControl?.(peerId, JSON.parse(new TextDecoder().decode(payload)));
+          break;
+        case 2:
+          this.options.onRelayBinary?.(peerId, payload.buffer);
+          break;
+        case 3: {
+          const signal = JSON.parse(new TextDecoder().decode(payload)) as SignalPayload;
+          if ((signal?.kind === 'offer' || signal?.kind === 'answer') && typeof signal.sdp === 'string' ||
+              signal?.kind === 'ice' && (signal.candidate === null || typeof signal.candidate === 'object')) {
+            this.options.onSignal(peerId, signal);
+          }
+          break;
+        }
+        case 4:
+          if (payload.length !== 0) throw new Error('Invalid private peer verification.');
+          this.verifiedPeers.add(peerId);
+          this.publishPeers();
+          break;
+        default:
+          throw new Error('Invalid private relay payload.');
+      }
+    }).catch(() => {
+      if (this.ws !== socket) return;
+      this.options.onError('Private room verification failed. The connection was closed.');
+      this.retrySocket(socket);
+    }).finally(() => {
+      if (this.ws === socket) this.pendingReceiveBytes -= packet.byteLength;
+    });
   }
 
   private sendRaw(payload: unknown): void {

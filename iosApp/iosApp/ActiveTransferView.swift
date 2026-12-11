@@ -150,7 +150,7 @@ struct ActiveTransferView: View {
     private func waitingForApprovalCard(session: TransferSession, code: String, expiresAtMs: Int64) -> some View {
         VStack(spacing: 14) {
             StatusPillView(
-                label: "Awaiting approval",
+                label: "Waiting for approval",
                 background: SendriftColors.amberContainer,
                 foreground: SendriftColors.onAmberContainer
             )
@@ -164,7 +164,7 @@ struct ActiveTransferView: View {
             Button {
                 onAction(SendriftActionCancelTransfer(sessionId: session.sessionId))
             } label: {
-                Label("Cancel offer", systemImage: "xmark")
+                Label("Cancel request", systemImage: "xmark")
                     .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity)
                     .frame(height: 44)
@@ -249,7 +249,7 @@ struct ActiveTransferView: View {
 
             // Per-file status breakdown
             VStack(alignment: .leading, spacing: 8) {
-                Text("Files in this transfer")
+                Text("Items in this transfer")
                     .font(.caption.weight(.medium))
                     .foregroundStyle(SendriftColors.inkSecondary)
 
@@ -446,7 +446,7 @@ struct ActiveTransferView: View {
                 SendriftHaptics.impact(.light)
                 onAction(SendriftActionDismissCompletedOrError.shared)
             } label: {
-                Text(retryable ? "Back to ready" : "Dismiss")
+                Text(retryable ? "Dismiss" : "Dismiss")
                     .font(.subheadline.weight(.semibold))
                     .padding(.horizontal, 18)
                     .frame(minHeight: 44)

@@ -4,11 +4,11 @@
 
 # Sendrift
 
-**Direct peer-to-peer file, note, and link transfer across Android, iOS, macOS, Windows, Linux, and Web.**
+**Send files between your phone and computer.**
 
-No accounts. No cloud uploads. Local-first by design.
+Open Sendrift on both devices to send files, notes, and links without an account. Compare the 4-digit code on both screens before accepting a transfer.
 
-[Download Releases](https://github.com/Udean777/Sendrift/releases) · [Install Guide](docs/INSTALL.md) · [Architecture](docs/ARCHITECTURE.md) · [Project Setup](docs/SETUP.md)
+[Get Sendrift on GitHub](https://github.com/Udean777/Sendrift/releases) · [Install guide](docs/INSTALL.md) · [Architecture](docs/ARCHITECTURE.md) · [Project setup](docs/SETUP.md)
 
 </div>
 
@@ -18,17 +18,16 @@ No accounts. No cloud uploads. Local-first by design.
 
 | Feature | What it does |
 |---|---|
-| **Automatic Nearby Discovery** | Finds Sendrift devices on the same Wi-Fi/LAN automatically (`_sendrift._tcp` on native apps, auto-LAN rooms via signaling on Web and native), with manual **Pause / Resume** and **Refresh** controls. |
-| **Cross-Network Room Codes** | Pair devices and browsers across different networks using a temporary 6-character room code or shareable invite link (`/app?room=XXXXXX`). |
-| **Files, Media, Notes & Links** | Send single or multiple files, photos/videos, quick text notes, and URLs, with drag-and-drop and inline quick compose on Desktop and Web, plus Android Sharesheet support. |
-| **Two-Way 4-Digit Verification** | Both sender and receiver confirm every transfer with a matching 4-digit code and a 45-second timeout. Incoming offers automatically receive `BUSY` while another transfer is running. |
-| **Direct Peer-to-Peer & Relay Streaming** | Streams directly over local TCP (native), encrypted WebRTC DataChannels (Web), or flow-controlled WebSocket relay when bridging native ↔ Web or crossing networks—with live progress, per-file status, and throughput readouts. Files are never stored on a server. |
-| **Background Transfers & Notifications** | Keeps transfers alive with an Android Foreground Service and rich offer/progress notifications, iOS Live Activities (Dynamic Island) and notification actions, and macOS menu bar tray + Dock reopen support. |
-| **Local Transfer History** | Keeps transfer records strictly on your device (SQLite on native apps, IndexedDB on Web) with instant search, status and direction filtering, one-tap copy/open for text and links, individual deletion, and **Clear all**. |
-| **Adaptive UI, Motion & Accessibility** | Responsive layout across portrait/landscape phones, tablets, desktop windows, and Web with light/dark themes, cross-platform motion with reduced-motion support, and keyboard/screen-reader accessibility. |
-| **Transfer Feedback & Recovery** | Android shows contextual discovery and transfer states, branded snackbars, and confirmation for cancelling an active transfer or clearing history. Desktop shows shutdown progress and startup recovery. Web includes an interactive homepage demo, a 404 page, and workspace reload recovery. |
+| Find nearby devices | Open Sendrift on devices on the same network. You can pause discovery or refresh the device list. |
+| Connect across networks | Join the same room with a 6-character code or invite link. |
+| Send files, notes, and links | Drop files into Sendrift on desktop or web, or share from the Android share menu. You can send several files together. |
+| Check who you’re sending to | Compare the 4-digit code on both screens. The recipient has 45 seconds to approve the request. |
+| Follow the transfer | See the progress of each file and the current transfer speed. Sendrift uses a direct connection when possible. The relay forwards files without saving a copy. |
+| Check progress outside the app | Follow transfers through Android notifications or iOS Live Activities. On macOS, reopen Sendrift from the menu bar or Dock. |
+| Find past transfers | Search or filter the transfer history on your device. You can copy a note, reopen a link, or clear the list. |
+| Use the controls that work for you | Sendrift has light and dark themes, reduced-motion support, and accessible controls for keyboards and screen readers. |
 
-## Supported Platforms
+## Supported platforms
 
 - **Mobile:** Android (APK / AAB), iOS
 - **Desktop:** macOS (Apple Silicon DMG / Homebrew), Windows (x64 EXE), Linux (x64 DEB)

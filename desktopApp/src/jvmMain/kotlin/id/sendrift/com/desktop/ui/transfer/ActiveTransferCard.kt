@@ -24,6 +24,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,6 +51,7 @@ import id.sendrift.com.desktop.ui.SendriftCard
 import id.sendrift.com.desktop.ui.StatusPill
 import id.sendrift.com.desktop.ui.desktopInteractive
 import id.sendrift.com.features.transfer.domain.TransferItem
+import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.domain.TransferSession
 import id.sendrift.com.features.transfer.domain.TransferState
 import id.sendrift.com.features.transfer.presentation.SendriftAction
@@ -72,7 +74,7 @@ internal fun WaitingApprovalCard(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             StatusPill(
-                label = "Awaiting approval",
+                label = "Waiting for approval",
                 background = palette.amberContainer,
                 foreground = palette.onAmberContainer,
             )
@@ -85,7 +87,7 @@ internal fun WaitingApprovalCard(
             SegmentedVerificationCode(code = state.verificationCode)
             Countdown(state.expiresAtMs)
             PillButton(
-                label = "Cancel offer",
+                label = "Cancel request",
                 icon = DesktopIcons.Close,
                 background = palette.dangerContainer,
                 foreground = palette.onDangerContainer,
@@ -207,6 +209,7 @@ internal fun TransferProgressCard(
                             when {
                                 transferring != null -> formatThroughput(transferring.throughputBytesPerSecond)
                                 paused -> "Paused"
+                                completed && session.isIncoming && session.items.all { it.localUri == null } -> "History"
                                 session.isIncoming -> "Downloads/Sendrift"
                                 else -> "Delivered"
                             },
@@ -219,12 +222,15 @@ internal fun TransferProgressCard(
             HorizontalDivider(color = palette.border)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Files in this transfer",
+                    text = "Items in this transfer",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 session.items.forEach { item ->
                     TransferItemRow(item = item, sessionCompleted = completed)
+                    if (completed && session.isIncoming) {
+                        ReceivedTextField(item.kind, item.textContent)
+                    }
                 }
             }
 
@@ -285,6 +291,28 @@ internal fun TransferProgressCard(
             }
         }
     }
+}
+
+@Composable
+internal fun ReceivedTextField(
+    kind: TransferItemKind,
+    content: String?,
+) {
+    if (content == null) return
+    val label =
+        when (kind) {
+            TransferItemKind.TEXT -> "Received text"
+            TransferItemKind.LINK -> "Received link"
+            else -> return
+        }
+    OutlinedTextField(
+        value = content,
+        onValueChange = {},
+        modifier = Modifier.fillMaxWidth(),
+        readOnly = true,
+        label = { Text(label) },
+        maxLines = 4,
+    )
 }
 
 @Composable

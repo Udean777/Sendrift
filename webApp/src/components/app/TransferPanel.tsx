@@ -126,7 +126,7 @@ export function TransferPanel({
               </dl>
             </div>
             <div className="sr-section sr-transfer-items">
-              <h3 className="sr-label sr-muted">Files in this transfer</h3>
+              <h3 className="sr-label sr-muted">Items in this transfer</h3>
               <ul className="sr-section">
                 {session.items.map((item) => {
                   const progress = computeItemProgress(item);
@@ -186,14 +186,14 @@ export function TransferPanel({
                   Transfer interrupted
                 </p>
                 <p className="sr-small sr-muted">{state.message}</p>
-                <button type="button" className="sr-button" onClick={onReset}>Back to ready</button>
+                <button type="button" className="sr-button" onClick={onReset}>Dismiss</button>
               </div>
             ) : <>
               <p className="sr-heading-label">No active transfer</p>
               <p className="sr-small sr-muted">
                 {inline
-                  ? 'Pick a nearby device and drop files or choose an option from the send tray.'
-                  : 'Pick a nearby device to send files, notes or links.'}
+                  ? 'Choose a device, then drop files or pick what to send.'
+                  : 'Choose a device to send files, notes, or links.'}
               </p>
               {!inline && <button type="button" className="sr-button" onClick={onNavigateDevices}>Browse devices</button>}
             </>}
@@ -256,14 +256,14 @@ export function TransferPanel({
           ) : (
             <div className="sr-card sr-empty sr-empty-compact">
               <p className="sr-heading-label">No transfers yet</p>
-              <p className="sr-small sr-muted">Completed transfers stay stored locally in this browser.</p>
+              <p className="sr-small sr-muted">Send or receive something to see it here.</p>
             </div>
           )}
         </section>
       ) : (
         <section className="sr-section sr-recent-panel" aria-labelledby="recent-transfer-heading">
           <div className="sr-between">
-            <h2 id="recent-transfer-heading" className="sr-title">Recent activity</h2>
+            <h2 id="recent-transfer-heading" className="sr-title">Recent transfers</h2>
             {onNavigateHistory && recentRecords.length > 0 && (
               <button type="button" className="sr-text-button" onClick={onNavigateHistory}>
                 Open history ({recentRecords.length})
@@ -327,7 +327,7 @@ export function TransferPanel({
           ) : (
             <div className="sr-card sr-empty sr-empty-compact">
               <p className="sr-heading-label">No recent transfers</p>
-              <p className="sr-small sr-muted">Transfers completed on this device appear here immediately.</p>
+              <p className="sr-small sr-muted">Send or receive something to see it here.</p>
             </div>
           )}
         </section>

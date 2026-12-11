@@ -26,27 +26,27 @@ export const PLATFORMS: PlatformEntry[] = [
   {
     id: 'web',
     name: 'Web',
-    badge: 'No install · WebRTC P2P',
+    badge: 'Runs in your browser',
     summary:
-      'Transfer files, notes, and links directly between browsers using encrypted WebRTC DataChannels with zero server-side file storage.',
-    requirements: 'Modern Chromium, Firefox, or Safari browser',
+      'Send files, notes, and links from your browser without installing an app.',
+    requirements: 'Chromium, Firefox, or Safari',
     primaryAction: {
-      label: 'Open Web App',
+      label: 'Open Sendrift Web',
       href: '/app',
       external: false,
     },
     commands: [],
     notes: [
-      'Auto-discovers peers on the same network or pairs across networks with a 6-character room code.',
-      'Stores transfer history locally in IndexedDB.',
+      'Find devices on the same network or use a 6-character room code across networks.',
+      'Your transfer history stays in this browser.',
     ],
   },
   {
     id: 'android',
     name: 'Android',
-    badge: 'APK · Direct LAN TCP',
+    badge: 'APK installer',
     summary:
-      'Native Jetpack Compose app using NsdManager discovery and high-speed chunked TCP streaming on your local Wi-Fi network.',
+      'Send from the Android share menu or open Sendrift to find devices on your Wi-Fi.',
     requirements: 'Android 7.0 (API 24) or newer',
     primaryAction: {
       label: 'Download Sendrift-latest.apk',
@@ -55,9 +55,9 @@ export const PLATFORMS: PlatformEntry[] = [
     },
     commands: [],
     notes: [
-      'Allow Install unknown apps when installing the APK manually.',
-      'Grant Nearby devices / Wi-Fi permissions so Sendrift can discover peers on your LAN.',
-      'Signed .aab bundles are also published on GitHub Releases.',
+      'If Android asks, allow your browser or file manager to install the APK.',
+      'Allow Nearby devices or Wi-Fi access when Sendrift asks so it can find other devices.',
+      'GitHub Releases also has signed Android App Bundles (.aab).',
     ],
   },
   {
@@ -65,47 +65,47 @@ export const PLATFORMS: PlatformEntry[] = [
     name: 'macOS',
     badge: 'Apple Silicon arm64 · .dmg / Homebrew',
     summary:
-      'Desktop app with Bonjour (_sendrift._tcp) local discovery, live throughput readout, and native macOS file pickers.',
+      'Drag files into Sendrift to share them with a device on your network.',
     requirements: 'Apple Silicon (arm64) · macOS 13 Ventura or newer',
     primaryAction: {
-      label: 'Download macOS .dmg',
+      label: 'Find the macOS DMG on GitHub',
       href: 'https://github.com/Udean777/Sendrift/releases',
       external: true,
     },
     commands: [
       {
-        label: 'One-Line CLI Installer (verifies SHA-256 & clears quarantine)',
+        label: 'Install from Terminal (checks SHA-256 and clears quarantine)',
         command: 'curl -fsSL https://raw.githubusercontent.com/Udean777/Sendrift/main/scripts/install-macos.sh | bash',
       },
       {
-        label: 'Homebrew Cask',
+        label: 'Install with Homebrew',
         command: 'brew tap Udean777/sendrift https://github.com/Udean777/Sendrift.git && brew install --cask Udean777/sendrift/sendrift-app',
       },
       {
-        label: 'If Gatekeeper warns on manual .dmg install',
+        label: 'If macOS blocks the app after a manual install',
         command: 'xattr -cr /Applications/Sendrift.app',
       },
     ],
     notes: [
-      'Allow Local Network access on first launch so nearby Sendrift devices can be discovered.',
+      'Allow Local Network access when macOS asks so Sendrift can find nearby devices.',
     ],
   },
   {
     id: 'windows',
     name: 'Windows',
-    badge: 'x64 · .exe Installer',
+    badge: 'x64 · EXE installer',
     summary:
-      'Native desktop installer supporting in-place upgrades and fast local network transfers with two-way verification.',
+      'Use the same installer for a first install or an update.',
     requirements: 'Windows 10 / 11 (x64)',
     primaryAction: {
-      label: 'Download Windows .exe',
+      label: 'Find the Windows EXE on GitHub',
       href: 'https://github.com/Udean777/Sendrift/releases',
       external: true,
     },
     commands: [],
     notes: [
-      'If Windows Defender SmartScreen appears, choose More info -> Run anyway.',
-      'Click Allow on the Windows Firewall prompt for Private networks on first launch.',
+      'If Windows Defender SmartScreen appears, choose More info, then Run anyway.',
+      'When Windows Firewall asks, allow access on private networks.',
     ],
   },
   {
@@ -113,36 +113,36 @@ export const PLATFORMS: PlatformEntry[] = [
     name: 'Linux',
     badge: 'Debian / Ubuntu x64 · .deb',
     summary:
-      'Desktop package with automatic dependency resolution, jMDNS discovery, and local SQLite transfer history.',
+      'Install the Debian package with apt to pull in any dependencies.',
     requirements: 'Debian / Ubuntu x86_64',
     primaryAction: {
-      label: 'Download Linux .deb',
+      label: 'Find the Linux DEB on GitHub',
       href: 'https://github.com/Udean777/Sendrift/releases',
       external: true,
     },
     commands: [
       {
-        label: 'One-Line CLI Installer (verifies SHA-256 & installs via apt-get)',
+        label: 'Install from Terminal (checks SHA-256 and runs apt-get)',
         command: 'curl -fsSL https://raw.githubusercontent.com/Udean777/Sendrift/main/scripts/install-linux.sh | bash',
       },
       {
-        label: 'Manual .deb install',
+        label: 'Install a downloaded DEB',
         command: 'sudo apt install ./Sendrift-v<version>-Linux-x64.deb',
       },
     ],
     notes: [
-      'Ensure mDNS (UDP port 5353) and TCP port 53317 are allowed on your local network profile.',
+      'On your local network, allow mDNS on UDP port 5353 and transfers on TCP port 53317.',
     ],
   },
   {
     id: 'ios',
     name: 'iOS & iPadOS',
-    badge: 'SwiftUI · Build from Source',
+    badge: 'Build from source',
     summary:
-      'Native SwiftUI client powered by Network.framework (NWBrowser, NWListener, NWConnection) and the shared KMP core.',
+      'Build Sendrift in Xcode to run it on your iPhone or iPad.',
     requirements: 'macOS with Xcode 16+ · iOS 16+',
     primaryAction: {
-      label: 'View iOS Source on GitHub',
+      label: 'View iOS source on GitHub',
       href: 'https://github.com/Udean777/Sendrift',
       external: true,
     },
@@ -153,8 +153,8 @@ export const PLATFORMS: PlatformEntry[] = [
       },
     ],
     notes: [
-      'Prebuilt .ipa binaries are not published yet; build and sign with your Personal Team in Xcode.',
-      'Received files are saved directly to Documents/Sendrift in the iOS Files app.',
+      'Use your Personal Team in Xcode to sign the app. Installation requires a build from source.',
+      'Find received files in Documents/Sendrift in the Files app.',
     ],
   },
 ];
@@ -176,23 +176,23 @@ export const SHA256_COMMANDS: PlatformCommand[] = [
 
 export const LANDING_FAQS: FaqEntry[] = [
   {
-    question: 'Does Sendrift upload my files to any cloud server?',
+    question: 'Does Sendrift store my files in the cloud?',
     answer:
-      'No. Native apps transfer files directly over your local Wi-Fi TCP connection, and Sendrift Web transfers files directly browser-to-browser via encrypted WebRTC DataChannels. Servers never receive or store your file bytes.',
+      'Sendrift connects devices directly when it can. Some transfers go through a relay that forwards the files to the recipient without keeping a copy.',
   },
   {
-    question: 'How does the two-way 4-digit verification code work?',
+    question: 'What is the 4-digit code for?',
     answer:
-      'Before any bytes are sent, the sender confirms the transfer and receives a 4-digit verification code. The receiver sees the same 4-digit code along with the sender details and file summary, and must accept within 45 seconds before streaming begins.',
+      'Compare the code on both screens to make sure you have the right device. The recipient can review the sender and items, then has 45 seconds to accept.',
   },
   {
-    question: 'What is the difference between Sendrift Web and the native apps?',
+    question: 'Can I send files without installing the app?',
     answer:
-      'Sendrift Web runs in any modern browser with zero installation using WebRTC DataChannels (auto-discovering peers on the same network or pairing via a 6-character room code). Native Android, iOS, macOS, Windows, and Linux apps use mDNS (_sendrift._tcp) and raw TCP sockets on port 53317 for direct LAN transfers.',
+      'Yes. Open Sendrift Web in your browser. If the other device is on a different network, join the same room on both devices with a 6-character room code.',
   },
   {
-    question: 'Is there a file size limit or account requirement?',
+    question: 'Do I need an account?',
     answer:
-      'No account or sign-in is required. Native apps stream chunked files directly over local TCP, while Sendrift Web streams 16 KB–64 KB chunks over WebRTC with backpressure control so large files stay memory-safe.',
+      'You can send and receive files without signing up. Open Sendrift on both devices to start.',
   },
 ];

@@ -1,7 +1,7 @@
 export const SITE_NAME = 'Sendrift';
 export const DEFAULT_SITE_URL = 'https://sendrift.pages.dev';
 export const DEFAULT_DESCRIPTION =
-  'Fast, private peer-to-peer file and text transfer across Android, iOS, macOS, Windows, Linux, and Web with two-way 4-digit verification.';
+  'Send files, notes, and links between Android, iOS, macOS, Windows, Linux, and browsers. Check a 4-digit code before each transfer.';
 export const GITHUB_REPO_URL = 'https://github.com/Udean777/Sendrift';
 export const GITHUB_RELEASES_URL = 'https://github.com/Udean777/Sendrift/releases';
 
@@ -50,10 +50,10 @@ export function buildSoftwareApplicationJsonLd(siteBase: string | URL = DEFAULT_
       priceCurrency: 'USD',
     },
     featureList: [
-      'Peer-to-peer encrypted file and text transfer',
-      'Two-way confirmation with 4-digit verification code',
-      'Zero server-side file storage',
-      'Offline-first local transfer history',
+      'File and text transfer over a direct connection or relay',
+      'Transfer approval with a matching 4-digit code',
+      'Transfers without server-side file storage',
+      'Transfer history on your device',
     ],
   };
 }

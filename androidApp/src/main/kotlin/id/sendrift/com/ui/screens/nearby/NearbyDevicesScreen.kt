@@ -192,7 +192,7 @@ private fun RelayRoomControls(
 ) {
     val status = state.relayStatusText ?: return
     var showRoomDialog by rememberSaveable { mutableStateOf(false) }
-    var roomInput by rememberSaveable { mutableStateOf("") }
+    var roomInput by remember { mutableStateOf("") }
 
     Column {
         Text(
@@ -202,24 +202,39 @@ private fun RelayRoomControls(
         )
         state.relayRoomCode?.let { Text("Room $it", style = MaterialTheme.typography.labelMedium) }
         if (state.isRelayRoomChangePending) {
-            Text("Room will change after the current transfer.", style = MaterialTheme.typography.labelMedium)
+            Text("Sendrift will switch rooms when this transfer ends.", style = MaterialTheme.typography.labelMedium)
         }
         TextButton(onClick = {
-            roomInput = state.relayRoomCode.orEmpty()
+            roomInput = state.relayRoomCode?.takeIf { it.length == 6 }.orEmpty()
             showRoomDialog = true
         }) {
-            Text("Join with a room code")
+            Text("Join with an invitation")
+        }
+        if (state.privateRelayEnabled) {
+            TextButton(onClick = { onAction(SendriftAction.CreateRelayInvite) }) {
+                Text("Create private invitation")
+            }
+        }
+        state.relayInvite?.let { invite ->
+            OutlinedTextField(
+                value = invite,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Copy invitation code") },
+                maxLines = 3,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
         if (state.relayRoomCode != null || state.isRelayRoomChangePending) {
             TextButton(onClick = { onAction(SendriftAction.SetRelayRoom(null)) }) {
-                Text("Return to automatic discovery")
+                Text("Find devices on this network")
             }
         }
     }
 
     SendriftAlertModal(
         visible = showRoomDialog,
-        title = "Join with a room code",
+        title = "Join with an invitation",
         confirmLabel = "Join room",
         onDismiss = { showRoomDialog = false },
         onConfirm = {
@@ -229,8 +244,8 @@ private fun RelayRoomControls(
     ) {
         OutlinedTextField(
             value = roomInput,
-            onValueChange = { roomInput = it.uppercase() },
-            label = { Text("6-character room code") },
+            onValueChange = { roomInput = it },
+            label = { Text("Invitation link or code") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -425,7 +440,7 @@ internal fun NearbyDevicesContent(
                         SendActionTile(
                             icon = SendriftIcons.File,
                             label = "Files",
-                            description = "Docs, archives",
+                            description = "Documents and archives",
                             containerColor = palette.terracottaContainer,
                             iconTint = palette.onTerracottaContainer,
                             contentColor = palette.onTerracottaContainer,
@@ -438,7 +453,7 @@ internal fun NearbyDevicesContent(
                         SendActionTile(
                             icon = SendriftIcons.Photo,
                             label = if (viewport == AndroidViewport.EXPANDED) "Photos & media" else "Photos",
-                            description = "Camera & video",
+                            description = "Photos and videos",
                             containerColor = palette.tonalSurface,
                             iconTint = palette.sage,
                             horizontal = isHorizontalTile,
@@ -454,7 +469,7 @@ internal fun NearbyDevicesContent(
                         SendActionTile(
                             icon = SendriftIcons.TextNote,
                             label = "Quick note",
-                            description = "Short message",
+                            description = "Write a note",
                             containerColor = palette.tonalSurface,
                             iconTint = MaterialTheme.colorScheme.onSurface,
                             horizontal = isHorizontalTile,

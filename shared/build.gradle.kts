@@ -71,6 +71,7 @@ kotlin {
             implementation(libs.sqldelight.native)
         }
         commonMain.dependencies {
+            implementation(libs.cryptography.optimal)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.ktor.client.core)

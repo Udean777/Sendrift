@@ -2,8 +2,15 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="sendrift_identity.xml" />
+        <!-- Transfer history holds peer names, file names, and statuses; keep it off cloud backups. -->
+        <exclude domain="database" path="sendrift.db" />
+        <exclude domain="database" path="sendrift.db-wal" />
+        <exclude domain="database" path="sendrift.db-shm" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="sendrift_identity.xml" />
+        <exclude domain="database" path="sendrift.db" />
+        <exclude domain="database" path="sendrift.db-wal" />
+        <exclude domain="database" path="sendrift.db-shm" />
     </device-transfer>
 </data-extraction-rules>

@@ -6,95 +6,92 @@ const siteBase = Astro.site ?? new URL(DEFAULT_SITE_URL);
 const breadcrumbSchema = buildBreadcrumbListJsonLd(
   [
     { name: 'Home', path: '/' },
-    { name: 'How It Works', path: '/how-it-works' },
+    { name: 'How it works', path: '/how-it-works' },
   ],
   siteBase.href,
 );
 ---
 
 <BaseLayout
-  title="How Sendrift Works — Local LAN TCP & Browser WebRTC P2P"
-  description="Learn how Sendrift discovers nearby devices, protects transfers with two-way 4-digit verification, and streams files directly peer-to-peer without cloud storage."
+  title="How Sendrift transfers files | Discovery, codes, and connections"
+  description="See how Sendrift finds devices, asks you to confirm a 4-digit code, and sends files over a direct connection or relay."
   jsonLd={breadcrumbSchema}
   activeNav="how-it-works"
 >
   <article class="mx-auto max-w-4xl px-4 py-9 sm:px-6 sm:py-14 lg:py-16">
     <header class="space-y-4 border-b border-[var(--sr-border)] pb-8">
-      <span class="inline-flex rounded-full bg-[var(--sr-primary-container)] px-3 py-1 text-xs font-semibold text-[var(--sr-on-primary-container)]">
-        Architecture &amp; Protocol
-      </span>
       <h1 class="text-[clamp(1.9rem,7vw,2.5rem)] font-bold leading-tight tracking-tight text-[var(--sr-ink)]">
-        How Sendrift transfers files peer-to-peer
+        How a Sendrift transfer works
       </h1>
       <p class="text-base leading-relaxed text-[var(--sr-muted)]">
-        Sendrift pairs two complementary transport layers—direct LAN TCP on native apps and encrypted WebRTC DataChannels on the Web—while enforcing the same two-way consent flow everywhere.
+        Open Sendrift on both devices. If you’re on different networks, use a room code to find each other.
       </p>
     </header>
 
     <nav aria-label="Transfer stages" class="mt-6 flex flex-wrap gap-2 text-sm font-semibold text-[var(--sr-primary)]">
-      <a class="inline-flex min-h-11 items-center rounded-lg px-3 hover:underline focus-visible:outline" href="#discovery">Discovery</a>
-      <a class="inline-flex min-h-11 items-center rounded-lg px-3 hover:underline focus-visible:outline" href="#confirmation">Confirmation</a>
-      <a class="inline-flex min-h-11 items-center rounded-lg px-3 hover:underline focus-visible:outline" href="#streaming">Streaming</a>
+      <a class="inline-flex min-h-11 items-center rounded-lg px-3 hover:underline focus-visible:outline" href="#discovery">Find devices</a>
+      <a class="inline-flex min-h-11 items-center rounded-lg px-3 hover:underline focus-visible:outline" href="#confirmation">Check the code</a>
+      <a class="inline-flex min-h-11 items-center rounded-lg px-3 hover:underline focus-visible:outline" href="#streaming">Send the files</a>
     </nav>
 
     <div class="mt-8 space-y-8 sm:mt-10 sm:space-y-10">
       <section id="discovery" tabindex="-1" class="space-y-3 rounded-lg transition-colors target:bg-[var(--sr-surface-variant)]">
-        <h2 class="text-lg font-bold leading-snug text-[var(--sr-ink)] sm:text-xl">1. Discovery: Native mDNS vs. Web Signaling</h2>
+        <h2 class="text-lg font-bold leading-snug text-[var(--sr-ink)] sm:text-xl">1. Find the other device</h2>
         <div class="grid gap-4 sm:grid-cols-2">
           <div class="min-w-0 rounded-[20px] border border-[var(--sr-border)] bg-[var(--sr-surface)] p-4 sm:p-5">
-            <h3 class="text-sm font-bold text-[var(--sr-ink)]">Native Apps (Android, iOS, Desktop)</h3>
+            <h3 class="text-sm font-bold text-[var(--sr-ink)]">Android, iOS, and desktop apps</h3>
             <p class="mt-2 text-sm leading-relaxed text-[var(--sr-muted)]">
-              Devices advertise <code class="font-mono text-xs text-[var(--sr-ink)]">_sendrift._tcp</code> over mDNS/Bonjour while in the foreground and discover peers directly on your local Wi-Fi or Ethernet subnet—no internet required.
+              While Sendrift is open, native apps announce themselves as <code class="font-mono text-xs text-[var(--sr-ink)]">_sendrift._tcp</code> over mDNS or Bonjour. They can find each other on the same Wi-Fi or Ethernet network without internet access.
             </p>
           </div>
           <div class="min-w-0 rounded-[20px] border border-[var(--sr-border)] bg-[var(--sr-surface)] p-4 sm:p-5">
-            <h3 class="text-sm font-bold text-[var(--sr-ink)]">Sendrift Web (Browsers)</h3>
+            <h3 class="text-sm font-bold text-[var(--sr-ink)]">Sendrift Web</h3>
             <p class="mt-2 text-sm leading-relaxed text-[var(--sr-muted)]">
-              Because browsers sandbox mDNS and raw TCP sockets, Sendrift Web uses an ephemeral WebSocket signaling room (matching same-network peers via a daily-salted IP hash, or pairing across networks via a 6-character room code).
+              Sendrift Web uses a discovery service to find devices. It can group devices on the same network using a daily hash of their public IP information. To connect across networks, enter the same 6-character room code on both devices.
             </p>
           </div>
         </div>
       </section>
 
       <section id="confirmation" tabindex="-1" class="space-y-3 rounded-lg transition-colors target:bg-[var(--sr-surface-variant)]">
-        <h2 class="text-lg font-bold leading-snug text-[var(--sr-ink)] sm:text-xl">2. Two-Way Confirmation &amp; 4-Digit Code</h2>
+        <h2 class="text-lg font-bold leading-snug text-[var(--sr-ink)] sm:text-xl">2. Compare the 4-digit code</h2>
         <ol class="list-decimal space-y-2.5 pl-5 text-sm leading-relaxed text-[var(--sr-muted)]">
           <li>
-            <strong class="text-[var(--sr-ink)]">Sender confirmation:</strong> You pick files, text, or a link and confirm the target device before an offer leaves your device.
+            Choose what to send and check the destination before you send the request.
           </li>
           <li>
-            <strong class="text-[var(--sr-ink)]">4-digit verification &amp; 45s timeout:</strong> Both sender and receiver display the same 4-digit code. The receiver sees the sender&apos;s name, platform, and file summary and has 45 seconds to accept or decline.
+            Both devices show the same code. The recipient can check who sent the request and what it contains. The request expires after 45 seconds.
           </li>
           <li>
-            <strong class="text-[var(--sr-ink)]">Automatic BUSY protection:</strong> If a device is already handling another session, incoming offers are declined cleanly with <code class="font-mono text-xs text-[var(--sr-ink)]">BUSY</code>.
+            If a transfer is already running, Sendrift declines new requests.
           </li>
         </ol>
       </section>
 
       <section id="streaming" tabindex="-1" class="space-y-3 rounded-lg transition-colors target:bg-[var(--sr-surface-variant)]">
-        <h2 class="text-lg font-bold leading-snug text-[var(--sr-ink)] sm:text-xl">3. Direct Encrypted Chunk Streaming</h2>
+        <h2 class="text-lg font-bold leading-snug text-[var(--sr-ink)] sm:text-xl">3. Follow the transfer</h2>
         <p class="text-sm leading-relaxed text-[var(--sr-muted)]">
-          Once accepted, Sendrift streams framed 16 KB–64 KB chunks directly between devices with live Mbps throughput calculation and cancellation support from either side. On the Web, all file bytes travel over DTLS-encrypted <code class="font-mono text-xs text-[var(--sr-ink)]">RTCDataChannel</code> streams with <code class="font-mono text-xs text-[var(--sr-ink)]">bufferedAmount</code> backpressure control—never touching an intermediary file server.
+          Once the recipient accepts, both devices can see the progress or cancel the transfer. Native apps can send directly over the local network using TCP. Two browsers can connect over an encrypted WebRTC data channel. Transfers between a browser and an installed app use a WebSocket relay. The relay forwards the contents without saving a copy.
         </p>
       </section>
 
       <section class="rounded-[20px] border border-[var(--sr-border)] bg-[var(--sr-surface)] p-4 sm:p-6">
-        <h2 class="text-lg font-bold text-[var(--sr-ink)]">Ready to try it right now?</h2>
+        <h2 class="text-lg font-bold text-[var(--sr-ink)]">Send a file</h2>
         <p class="mt-1 text-sm text-[var(--sr-muted)]">
-          Open the browser transfer workspace or grab the native installers for your devices.
+          Use your browser or install Sendrift on your device.
         </p>
         <div class="mt-4 flex flex-wrap gap-3">
           <a
             href="/app"
             class="inline-flex min-h-11 items-center rounded-full bg-[var(--sr-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--sr-on-primary)] no-underline transition hover:opacity-90 active:scale-[0.97]"
           >
-            Open Web App
+            Send from your browser
           </a>
           <a
             href="/download"
             class="inline-flex min-h-11 items-center rounded-xl border border-[var(--sr-control-border)] bg-[var(--sr-surface-variant)] px-4 py-2.5 text-sm font-semibold text-[var(--sr-ink)] no-underline transition hover:border-[var(--sr-primary)] active:scale-[0.97]"
           >
-            Download Apps
+            Get the app
           </a>
         </div>
       </section>

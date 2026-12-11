@@ -126,14 +126,14 @@ internal fun TextComposerSheet(
                 validationError = null
             },
             label = {
-                Text(if (mode == ComposerMode.LINK) "Link URL" else "Note text")
+                Text(if (mode == ComposerMode.LINK) "Link" else "Note")
             },
             placeholder = {
                 Text(
                     if (mode == ComposerMode.LINK) {
                         "https://"
                     } else {
-                        "Write a short note or paste a link"
+                        "Write a note or paste a link"
                     },
                 )
             },

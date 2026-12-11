@@ -228,6 +228,8 @@ sealed interface TransferIntent {
 
     data object RefreshDiscovery : TransferIntent
 
+    data object CreateRelayInvite : TransferIntent
+
     data class SetRelayRoom(
         val code: String?,
     ) : TransferIntent

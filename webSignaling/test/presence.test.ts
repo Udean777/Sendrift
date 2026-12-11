@@ -3,7 +3,7 @@ import { SignalingRoom } from '../src/SignalingRoom';
 
 vi.mock('cloudflare:workers', () => ({
   DurableObject: class {
-    constructor(protected ctx: DurableObjectState) {}
+    constructor(protected ctx: DurableObjectState, protected env: unknown) {}
   },
 }));
 
@@ -34,7 +34,7 @@ function roomWith(...sockets: ReturnType<typeof socket>[]) {
     storage: { getAlarm: vi.fn().mockResolvedValue(null), setAlarm },
   };
   return {
-    room: new SignalingRoom(ctx as unknown as DurableObjectState, {}),
+    room: new SignalingRoom(ctx as unknown as DurableObjectState, {} as import('../src/index').Env),
     setAlarm,
   };
 }

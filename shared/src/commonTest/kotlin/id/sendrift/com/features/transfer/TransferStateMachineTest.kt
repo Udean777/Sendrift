@@ -928,7 +928,7 @@ class TransferStateMachineTest {
             assertIs<TransferState.Transferring>(machine.state.value)
             assertEquals(0, loopbackPauseCount)
             assertEquals(0, loopbackSendCount)
-            assertEquals("Pause is not supported during live peer transfers", machine.messages.first())
+            assertEquals("You can’t pause this transfer.", machine.messages.first())
             holdStream.complete(Unit)
             scope.advanceUntilIdle()
         }

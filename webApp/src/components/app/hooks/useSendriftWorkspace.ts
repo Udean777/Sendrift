@@ -37,6 +37,7 @@ export function useSendriftWorkspace({
   const [editingName, setEditingName] = useState('Web Browser');
   const [connectionStatus, setConnectionStatus] =
     useState<SignalingConnectionStatus>('connecting');
+  const [privateRelayEnabled, setPrivateRelayEnabled] = useState(false);
   const [peers, setPeers] = useState<WebPeerDevice[]>([]);
   const [transferState, setTransferState] = useState<TransferState>({ kind: 'Idle' });
   const [historyRecords, setHistoryRecords] = useState<TransferHistoryRecord[]>([]);
@@ -128,12 +129,18 @@ export function useSendriftWorkspace({
       onStatusChange: setConnectionStatus,
       onWelcome: (info) => {
         onWelcomeRoomModeRef.current(info.roomMode);
+        setPrivateRelayEnabled(info.privateRelayEnabled);
       },
-      onPeersChange: setPeers,
+      onPeersChange: (nextPeers) => {
+        engine.handlePeerListChanged(nextPeers);
+        setPeers(nextPeers);
+      },
       onSignal: (fromPeerId, payload) => {
         void engine.handleSignal(fromPeerId, payload, (id) =>
           peersRef.current.find((p) => p.peerId === id),
-        );
+        ).catch(() => {
+          showToast('Couldn’t establish the connection to the other device.', 'error');
+        });
       },
       onRelayControl: (fromPeerId, payload) => {
         engine.handleRelayControl(fromPeerId, payload, (id) =>
@@ -235,6 +242,7 @@ export function useSendriftWorkspace({
     setEditingName,
     saveDeviceName,
     connectionStatus,
+    privateRelayEnabled,
     peers,
     transferState,
     historyRecords,

@@ -92,7 +92,6 @@ internal interface PlatformTransferStorage {
 internal class PeerWireSessionRunner(
     private val identity: LocalDeviceIdentity,
     private val storage: PlatformTransferStorage,
-    private val acceptInlineText: Boolean = true,
     private val ioTimeoutMs: Long = DEFAULT_IO_TIMEOUT_MS,
     private val progressEmitIntervalChunks: Int = DEFAULT_PROGRESS_EMIT_INTERVAL_CHUNKS,
     private val clockMs: () -> Long = ::currentTimeMillis,
@@ -237,17 +236,6 @@ internal class PeerWireSessionRunner(
                         .size == offer.items.size,
             ) {
                 "Invalid transfer items"
-            }
-
-            if (!acceptInlineText && offer.items.any { it.kind == TransferItemKind.TEXT || it.kind == TransferItemKind.LINK }) {
-                val declined =
-                    WireOfferResponse(
-                        sessionId = offer.sessionId,
-                        decision = PeerWireProtocol.DECISION_DECLINED,
-                        reason = "Desktop accepts files only",
-                    )
-                transport.sendFrame(controlFrame(PeerWireProtocol.TYPE_RESPONSE, declined))
-                return@coroutineScope
             }
 
             val session = offer.toIncomingSession(transport.remoteHost())

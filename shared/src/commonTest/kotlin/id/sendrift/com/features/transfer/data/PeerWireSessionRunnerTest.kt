@@ -184,7 +184,7 @@ class PeerWireSessionRunnerTest {
         }
 
     @Test
-    fun transfersInlineTextAndLinkAndRejectsWhenDisabled() =
+    fun transfersInlineTextAndLink() =
         runTest {
             val linkItem = createTextTransferItem("l1", "https://sendrift.id/docs")
             val noteItem = createTextTransferItem("t1", "Meeting notes for tomorrow")
@@ -196,7 +196,6 @@ class PeerWireSessionRunnerTest {
                 PeerWireSessionRunner(
                     receiverIdentity,
                     InMemoryTransferStorage(),
-                    acceptInlineText = true,
                     clockMs = { 1_000L },
                 )
             val decisions = mutableMapOf<String, CompletableDeferred<WireOfferResponse>>()
@@ -244,43 +243,6 @@ class PeerWireSessionRunnerTest {
             assertEquals("https://sendrift.id/docs", received.savedItems[0].textContent)
             assertEquals(TransferItemKind.TEXT, received.savedItems[1].kind)
             assertEquals("Meeting notes for tomorrow", received.savedItems[1].textContent)
-
-            val (s2, r2) = createPairedTransports()
-            val desktopReceiver =
-                PeerWireSessionRunner(
-                    receiverIdentity,
-                    InMemoryTransferStorage(),
-                    acceptInlineText = false,
-                    clockMs = { 1_000L },
-                )
-            val r2Job =
-                launch(start = CoroutineStart.UNDISPATCHED) {
-                    desktopReceiver.handleIncoming(
-                        transport = r2,
-                        approvalTimeoutMs = 5_000L,
-                        isBusyOrStopping = { false },
-                        onRegisterSession = { _, _ -> true },
-                        onUnregisterSession = {},
-                        emitEvent = {},
-                    )
-                }
-            val rejected =
-                senderRunner
-                    .runOutgoing(
-                        session = session.copy(sessionId = "tx-inline-rejected"),
-                        verificationCode = "8888",
-                        approvalTimeoutMs = 5_000L,
-                        chunkSizeBytes = 1024,
-                        listeningPortProvider = { 53317 },
-                        openTransport = { s2 },
-                        onRegister = { _, _ -> },
-                        onUnregister = { _, _ -> },
-                    ).toList()
-            r2Job.join()
-            assertEquals(
-                OutgoingTransferEvent.Terminated(PeerOfferOutcome.Declined("Desktop accepts files only")),
-                rejected.last(),
-            )
         }
 
     @Test

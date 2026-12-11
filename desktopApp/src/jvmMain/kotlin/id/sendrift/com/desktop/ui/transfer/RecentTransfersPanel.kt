@@ -81,7 +81,7 @@ internal fun RecentTransfersPanel(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "Completed transfers are stored locally on this device.",
+                        text = "Send or receive something to see it here.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,

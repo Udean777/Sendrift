@@ -12,6 +12,9 @@ enum class RelayConnectionStatus {
 
 interface RelayDiscovery {
     val connectionStatus: StateFlow<RelayConnectionStatus>
+    val privateRelayEnabled: StateFlow<Boolean>? get() = null
 
     fun switchRoom(code: String?)
+
+    suspend fun createPrivateInvite(): Pair<String, String>? = null
 }

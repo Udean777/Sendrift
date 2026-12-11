@@ -3,6 +3,7 @@ package id.sendrift.com.features.transfer.data.relay
 import id.sendrift.com.core.network.createPlatformHttpClientEngine
 import id.sendrift.com.features.transfer.data.WebRelayProtocol
 import id.sendrift.com.features.transfer.data.WsRelayControlOutgoingDto
+import id.sendrift.com.features.transfer.data.WsServerMessageDto
 import id.sendrift.com.features.transfer.domain.LocalDeviceIdentity
 import id.sendrift.com.features.transfer.domain.RelayConnectionStatus
 import io.ktor.client.HttpClient
@@ -10,7 +11,12 @@ import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.URLBuilder
+import io.ktor.http.URLProtocol
+import io.ktor.http.encodedPath
+import io.ktor.http.isSuccess
 import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
@@ -32,8 +38,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlin.concurrent.Volatile
 import kotlin.math.min
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -68,18 +77,58 @@ internal class RelayWebSocketClient(
 
     private class RoomSelection(
         val code: String?,
+    ) {
+        val invite = code?.let(PrivateRelayInvitation::parse)
+        var resumeToken: String? = null
+    }
+
+    @Serializable
+    private data class PrivateRoomTokens(
+        val pair: String,
+        val hostToken: String,
+        val guestToken: String,
     )
+
+    suspend fun createPrivateInvite(): Pair<String, String> {
+        val endpoint =
+            privateUrl("/v2/pairs", null, null).apply {
+                protocol = if (protocol == URLProtocol.WSS) URLProtocol.HTTPS else URLProtocol.HTTP
+            }
+        val response =
+            httpClient.value.post(endpoint.buildString()) {
+                header("X-Sendrift-Client", "native")
+            }
+        check(response.status.isSuccess()) { "Couldn’t create a private room." }
+        val tokens = json.decodeFromString<PrivateRoomTokens>(response.bodyAsText())
+        val key = privateRelayRandomKey()
+        val host = PrivateRelayInvitation(tokens.pair, tokens.hostToken, key, true).format()
+        val guest = PrivateRelayInvitation(tokens.pair, tokens.guestToken, key, false).format()
+        require(PrivateRelayInvitation.parse(host) != null && PrivateRelayInvitation.parse(guest) != null)
+        return host to guest
+    }
 
     private val roomSelection = MutableStateFlow(RoomSelection(null))
     private val status = MutableStateFlow(RelayConnectionStatus.DISCONNECTED)
     val connectionStatus: StateFlow<RelayConnectionStatus> = status.asStateFlow()
+    private val privateAvailable = MutableStateFlow(false)
+    val privateRelayEnabled: StateFlow<Boolean> = privateAvailable.asStateFlow()
 
     private val connectionMutex = Mutex()
     private var closed = false
     private var connectionJob: Job? = null
-    private var activeSocket: DefaultClientWebSocketSession? = null
 
-    fun markConnected() {
+    private class ActiveConnection(
+        val room: RoomSelection,
+        val socket: DefaultClientWebSocketSession,
+        val privateSession: PrivateRelaySession?,
+    )
+
+    @Volatile
+    private var activeConnection: ActiveConnection? = null
+    private val sendMutex = Mutex()
+
+    fun markConnected(privateEnabled: Boolean) {
+        privateAvailable.value = privateEnabled
         status.value = RelayConnectionStatus.CONNECTED
     }
 
@@ -118,21 +167,45 @@ internal class RelayWebSocketClient(
         targetPeerId: String,
         payload: JsonObject,
     ) {
-        val socket = activeSocket ?: throw IllegalStateException("Web signaling connection unavailable")
-        val envelope = WsRelayControlOutgoingDto(targetPeerId = targetPeerId, payload = payload)
-        socket.send(Frame.Text(json.encodeToString(envelope)))
+        sendMutex.withLock {
+            val connection = connectionFor(targetPeerId)
+            val socket = connection.socket
+            val cipher = connection.privateSession
+            if (cipher == null) {
+                val envelope = WsRelayControlOutgoingDto(targetPeerId = targetPeerId, payload = payload)
+                socket.send(Frame.Text(json.encodeToString(envelope)))
+            } else {
+                val ciphertext = cipher.seal(targetPeerId, byteArrayOf(1) + json.encodeToString(payload).encodeToByteArray())
+                check(activeConnection === connection) { "Private relay session changed" }
+                socket.send(Frame.Binary(fin = true, data = WebRelayProtocol.encodeRelayEnvelope(targetPeerId, ciphertext)))
+            }
+        }
     }
 
     override suspend fun sendBinary(
         targetPeerId: String,
         chunkFrame: ByteArray,
     ) {
-        val socket = activeSocket ?: throw IllegalStateException("Web signaling connection unavailable")
-        socket.send(Frame.Binary(fin = true, data = WebRelayProtocol.encodeRelayEnvelope(targetPeerId, chunkFrame)))
+        sendMutex.withLock {
+            val connection = connectionFor(targetPeerId)
+            val socket = connection.socket
+            val payload = connection.privateSession?.seal(targetPeerId, byteArrayOf(2) + chunkFrame) ?: chunkFrame
+            check(activeConnection === connection) { "Relay session changed" }
+            socket.send(Frame.Binary(fin = true, data = WebRelayProtocol.encodeRelayEnvelope(targetPeerId, payload)))
+        }
+    }
+
+    private fun connectionFor(targetPeerId: String): ActiveConnection {
+        val connection = activeConnection ?: error("Web signaling connection unavailable")
+        check(connection.room === roomSelection.value) { "Relay room changed" }
+        check((connection.privateSession != null) == PrivateRelaySession.isPrivatePeer(targetPeerId)) {
+            "Recipient is not in the active relay room"
+        }
+        return connection
     }
 
     private suspend fun disconnect() {
-        val socket = activeSocket
+        val socket = activeConnection?.socket
         if (socket != null) {
             try {
                 withTimeoutOrNull(CLOSE_TIMEOUT_MS.milliseconds) {
@@ -146,7 +219,7 @@ internal class RelayWebSocketClient(
         }
         connectionJob?.cancelAndJoin()
         connectionJob = null
-        activeSocket = null
+        activeConnection = null
         onRoomSwitched()
         status.value = RelayConnectionStatus.DISCONNECTED
     }
@@ -156,14 +229,23 @@ internal class RelayWebSocketClient(
         status.value = RelayConnectionStatus.CONNECTING
         while (isActiveConnection(room)) {
             try {
-                val targetUrl = buildTargetUrl(room.code)
+                val invite = room.invite
+                val cipher = invite?.let { PrivateRelaySession(it) }
+                val targetUrl =
+                    if (invite == null || cipher == null) {
+                        buildTargetUrl(room.code)
+                    } else {
+                        privateUrl("/v2/ws", invite.pairId, cipher.localPeerId).buildString()
+                    }
                 httpClient.value.webSocket(
                     urlString = targetUrl,
                     request = {
                         header("X-Sendrift-Client", "native")
+                        if (invite != null) header("Sec-WebSocket-Protocol", "sendrift.v2, ${room.resumeToken ?: invite.token}")
                     },
                 ) {
-                    activeSocket = this
+                    val connection = ActiveConnection(room, this, cipher)
+                    activeConnection = connection
                     attempt = 0
                     val heartbeatJob =
                         launch {
@@ -180,16 +262,20 @@ internal class RelayWebSocketClient(
                                 } ?: break
                             if (roomSelection.value !== room) break
                             when (frame) {
-                                is Frame.Text -> onTextMessage(frame.readText())
-                                is Frame.Binary -> onBinaryMessage(frame.readBytes())
+                                is Frame.Text -> {
+                                    val raw = frame.readText()
+                                    if (cipher == null) onTextMessage(raw) else handlePrivateText(raw, room, cipher)
+                                }
+                                is Frame.Binary -> {
+                                    val raw = frame.readBytes()
+                                    if (cipher == null) onBinaryMessage(raw) else handlePrivatePacket(raw, cipher)
+                                }
                                 else -> Unit
                             }
                         }
                     } finally {
                         heartbeatJob.cancel()
-                        if (activeSocket === this) {
-                            activeSocket = null
-                        }
+                        if (activeConnection === connection) activeConnection = null
                         withContext(NonCancellable) { onDisconnected() }
                     }
                 }
@@ -205,6 +291,103 @@ internal class RelayWebSocketClient(
             delay(backoffMs.milliseconds)
         }
     }
+
+    private suspend fun handlePrivateText(
+        raw: String,
+        room: RoomSelection,
+        cipher: PrivateRelaySession,
+    ) {
+        val message = json.decodeFromString<WsServerMessageDto>(raw)
+        when (message.type) {
+            "welcome" -> {
+                val token = message.resumeToken
+                require(message.peerId == cipher.localPeerId && token != null && token.matches(Regex("[A-Za-z0-9_-]{43}")))
+                room.resumeToken = token
+                onTextMessage(raw)
+            }
+
+            "peers", "peer-joined" -> {
+                for (peer in message.peers + listOfNotNull(message.peer)) {
+                    if (cipher.announced.put(peer.peerId, peer) != null) continue
+                    sendPrivatePacket(cipher, peer.peerId, byteArrayOf(4))
+                }
+            }
+
+            "peer-left" -> {
+                cipher.announced.remove(message.peerId)
+                cipher.verified.remove(message.peerId)
+                onTextMessage(raw)
+            }
+
+            "pong" -> Unit
+            else -> error("Private rooms accept encrypted frames")
+        }
+    }
+
+    private suspend fun handlePrivatePacket(
+        raw: ByteArray,
+        cipher: PrivateRelaySession,
+    ) {
+        val (fromPeerId, ciphertext) = requireNotNull(WebRelayProtocol.decodeRelayEnvelope(raw))
+        val peer = cipher.announced[fromPeerId] ?: return
+        val plaintext = cipher.open(fromPeerId, ciphertext)
+        check(plaintext.first() == 4.toByte() || fromPeerId in cipher.verified)
+        val payload = plaintext.copyOfRange(1, plaintext.size)
+        when (plaintext.first()) {
+            1.toByte() -> {
+                val control = json.parseToJsonElement(payload.decodeToString()).jsonObject
+                val wrapped =
+                    WsServerMessageDto(
+                        type = "relay-control",
+                        fromPeerId = fromPeerId,
+                        payload = control,
+                    )
+                onTextMessage(json.encodeToString(wrapped))
+            }
+            2.toByte() -> onBinaryMessage(WebRelayProtocol.encodeRelayEnvelope(fromPeerId, payload))
+            4.toByte() -> {
+                require(payload.isEmpty())
+                cipher.verified.add(fromPeerId)
+                onTextMessage(json.encodeToString(WsServerMessageDto(type = "peer-joined", peer = peer)))
+            }
+
+            else -> error("Invalid private relay payload")
+        }
+    }
+
+    private suspend fun sendPrivatePacket(
+        cipher: PrivateRelaySession,
+        peerId: String,
+        payload: ByteArray,
+    ) {
+        sendMutex.withLock {
+            val connection = activeConnection ?: return
+            if (connection.privateSession !== cipher) return
+            val socket = connection.socket
+            val ciphertext = cipher.seal(peerId, payload)
+            if (activeConnection === connection) {
+                socket.send(Frame.Binary(fin = true, data = WebRelayProtocol.encodeRelayEnvelope(peerId, ciphertext)))
+            }
+        }
+    }
+
+    private fun privateUrl(
+        path: String,
+        pair: String?,
+        connection: String?,
+    ): URLBuilder =
+        URLBuilder(signalingUrl).apply {
+            require(
+                protocol == URLProtocol.WSS ||
+                    protocol == URLProtocol.WS &&
+                    (host == "localhost" || host == "127.0.0.1"),
+            )
+            encodedPath = path
+            parameters.clear()
+            fragment = ""
+            if (pair != null) parameters.append("pair", pair)
+            if (connection != null) parameters.append("connection", connection)
+        }
 
     private fun isActiveConnection(room: RoomSelection): Boolean = parentScope.isActive && roomSelection.value === room
 
