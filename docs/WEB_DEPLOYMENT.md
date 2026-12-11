@@ -47,11 +47,12 @@ The workflow [`.github/workflows/web-deploy.yml`](../.github/workflows/web-deplo
 
 Create the `production-signaling` and `production-pages` GitHub environments with production branch restrictions and the required review protections. Pre-create the Pages project using an administrator account. The deployment workflow uses the locked Wrangler version from `webSignaling` for both jobs.
 
-| Environment | Secret | Scope |
-|---|---|---|
-| `production-signaling` | `CLOUDFLARE_WORKERS_API_TOKEN` | Worker deployment and Durable Object migration in the Sendrift account |
-| `production-pages` | `CLOUDFLARE_PAGES_API_TOKEN` | Pages deployment in the Sendrift account |
-| Both | `CLOUDFLARE_ACCOUNT_ID` | Sendrift account ID |
+| Secret | Scope |
+|---|---|
+| `CLOUDFLARE_API_TOKEN` | Worker deployment (Workers Scripts: Edit), Durable Object migration, and Pages deployment (Cloudflare Pages: Edit) |
+| `CLOUDFLARE_ACCOUNT_ID` | Sendrift account ID |
+
+Set both as repository secrets, or as environment secrets in **both** `production-signaling` and `production-pages`. The workflow reads the same token in each job, so a token scoped to only one of the two products will fail the other job.
 
 ### Optional GitHub Repository Variables
 Add these under **Settings -> Secrets and variables -> Actions -> Variables** (one signaling URL variable is required for official native releases):
