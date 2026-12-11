@@ -1,5 +1,5 @@
 [versions]
-agp = "9.1.1"
+agp = "9.5.3"
 android-compileSdk = "37"
 android-minSdk = "24"
 android-targetSdk = "37"
@@ -10,18 +10,18 @@ androidx-espresso = "3.7.0"
 androidx-lifecycle = "2.11.0"
 androidx-testExt = "1.3.0"
 androidx-testRunner = "1.7.0"
-composeMultiplatform = "1.12.2"
+composeMultiplatform = "1.13.0"
 junit = "4.13.2"
-kotlin = "2.4.21"
-material3 = "1.12.0-alpha03"
-coroutines = "1.9.0"
+kotlin = "2.5.0"
+material3 = "1.13.0"
+coroutines = "1.11.0"
 cryptography = "0.6.0"
-serialization = "1.7.3"
-ktor = "3.1.3"
-koin = "4.0.0"
-sqldelight = "2.0.2"
+serialization = "1.13.0"
+ktor = "3.6.2"
+koin = "4.2.2"
+sqldelight = "2.4.1"
 skie = "0.10.16"
-ktlint = "14.2.0"
+ktlint = "15.0.0"
 phosphorIcons = "1.0.0"
 
 [libraries]
@@ -57,7 +57,7 @@ sqldelight-android = { module = "app.cash.sqldelight:android-driver", version.re
 sqldelight-native = { module = "app.cash.sqldelight:native-driver", version.ref = "sqldelight" }
 sqldelight-sqlite = { module = "app.cash.sqldelight:sqlite-driver", version.ref = "sqldelight" }
 kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutines" }
-jmdns = { module = "org.jmdns:jmdns", version = "3.6.3" }
+jmdns = { module = "org.jmdns:jmdns", version = "3.6.5" }
 phosphor-icons = { module = "com.adamglin:phosphor-icon", version.ref = "phosphorIcons" }
 
 [plugins]
