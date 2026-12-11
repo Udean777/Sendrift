@@ -117,7 +117,7 @@ Web and signaling deployments run automatically on pushes to `main` touching `we
 Configure these in **Settings -> Secrets and variables -> Actions**:
 
 - **Android Secrets (required for Release):** `SIGNING_KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`
-- **Cloudflare Secrets (required for Web deploy):** `CLOUDFLARE_WORKERS_API_TOKEN`, `CLOUDFLARE_PAGES_API_TOKEN`, and `CLOUDFLARE_ACCOUNT_ID` in their deployment environments
+- **Cloudflare Secrets (required for Web deploy):** `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit + Cloudflare Pages: Edit) and `CLOUDFLARE_ACCOUNT_ID`, set as repository secrets or in both deployment environments
 - **macOS Signing Secrets (optional):** `SIGNING_CERT_P12`, `SIGNING_CERT_PASSWORD` (if unset, macOS falls back to ad-hoc signing; users can clear quarantine with `xattr -cr /Applications/Sendrift.app`)
 - **Repository Variables (optional):**
   - `PLAY_VERSION_CODE_BASE` (defaults to `0`, added to `github.run_number`)
