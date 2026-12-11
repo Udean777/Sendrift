@@ -40,6 +40,42 @@ class WebRelayProtocolTest {
     }
 
     @Test
+    fun `decodeRelayBinaryChunk round-trips 64 KB chunk in a single pass`() {
+        val payload = ByteArray(RELAY_CHUNK_SIZE_BYTES) { (it and 0xFF).toByte() }
+        val chunkFrame = WebRelayProtocol.encodeWebChunkFrame("item-64k", payload)
+        val envelope = WebRelayProtocol.encodeRelayEnvelope("peer-web-64k", chunkFrame)
+        val decoded = WebRelayProtocol.decodeRelayBinaryChunk(envelope)
+
+        assertNotNull(decoded)
+        assertEquals("peer-web-64k", decoded.first)
+        assertEquals("item-64k", decoded.second)
+        assertEquals(RELAY_CHUNK_SIZE_BYTES, decoded.third.size)
+        assertEquals(payload.first(), decoded.third.first())
+        assertEquals(payload.last(), decoded.third.last())
+        assertNull(WebRelayProtocol.decodeRelayBinaryChunk(byteArrayOf(0x02, 0x01, 0x41)))
+    }
+
+    @Test
+    fun `WebWireProgressAck and ackFlowControl serialize and deserialize cleanly`() {
+        val ack = WebWireProgressAck(sessionId = "s-1", itemId = "item-1", bytesReceived = RELAY_FLOW_ACK_INTERVAL_BYTES)
+        val encodedAck = WebRelayProtocol.json.encodeToString(WebWireProgressAck.serializer(), ack)
+        val decodedAck = WebRelayProtocol.json.decodeFromString(WebWireProgressAck.serializer(), encodedAck)
+        assertEquals(ack, decodedAck)
+
+        val response = WebWireResponse(sessionId = "s-1", decision = "ACCEPTED", ackFlowControl = true)
+        val encodedResp = WebRelayProtocol.json.encodeToString(WebWireResponse.serializer(), response)
+        val decodedResp = WebRelayProtocol.json.decodeFromString(WebWireResponse.serializer(), encodedResp)
+        assertTrue(decodedResp.ackFlowControl)
+
+        val legacyResp =
+            WebRelayProtocol.json.decodeFromString(
+                WebWireResponse.serializer(),
+                """{"type":"RESPONSE","sessionId":"s-1","decision":"ACCEPTED"}""",
+            )
+        assertEquals(false, legacyResp.ackFlowControl)
+    }
+
+    @Test
     fun `DeviceOS WEB formats cleanly`() {
         assertEquals("Web", DeviceOS.WEB.displayLabel())
         val webPeer = WsPeerSummaryDto(peerId = "abc", name = "Chrome Browser", os = "WEB").toPeerDevice()

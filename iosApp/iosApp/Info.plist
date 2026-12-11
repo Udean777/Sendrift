@@ -8,12 +8,16 @@
 	<string>Sendrift</string>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_sendrift._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Sendrift uses your local network to discover nearby devices for peer-to-peer file transfers.</string>
+	<key>SendriftSignalingURL</key>
+	<string>$(SENDRIFT_SIGNALING_URL)</string>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 </dict>

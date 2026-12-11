@@ -11,6 +11,7 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.util.Log
 import androidx.annotation.RequiresApi
 import id.sendrift.com.features.transfer.domain.DeviceOS
 import id.sendrift.com.features.transfer.domain.LocalDeviceIdentity
@@ -33,6 +34,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.milliseconds
+
+private const val TAG = "AndroidNsdDiscovery"
 
 class AndroidNsdDiscoveryDriver(
     private val context: Context,
@@ -230,8 +233,9 @@ private class NsdSessionController(
                     NsdManager.PROTOCOL_DNS_SD,
                     registrationListener,
                 )
-            } catch (_: Throwable) {
+            } catch (failure: RuntimeException) {
                 registrationActive.set(false)
+                Log.w(TAG, "Failed to register NSD service", failure)
             }
         }
 

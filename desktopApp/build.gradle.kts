@@ -44,6 +44,8 @@ val desktopSignalingUrl =
 compose.desktop {
     application {
         mainClass = "id.sendrift.com.desktop.MainKt"
+        // Limit how long mDNS caches a desktop peer that cannot send a goodbye.
+        jvmArgs += "-Dnet.dns.ttl=60"
         if (desktopSignalingUrl.isNotEmpty()) {
             jvmArgs += "-Dsendrift.signaling.url=$desktopSignalingUrl"
         }
@@ -65,6 +67,8 @@ compose.desktop {
                 infoPlist {
                     extraKeysRawXml =
                         """
+                        <key>CFBundleDisplayName</key>
+                        <string>Sendrift</string>
                         <key>NSLocalNetworkUsageDescription</key>
                         <string>Sendrift discovers nearby devices and transfers files on your local network.</string>
                         <key>NSBonjourServices</key>

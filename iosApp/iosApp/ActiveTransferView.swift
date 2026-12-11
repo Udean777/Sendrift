@@ -2,82 +2,6 @@ import SwiftUI
 import UIKit
 import Shared
 
-struct TransferStripView: View {
-    let state: TransferState
-    let onOpen: () -> Void
-
-    private var activeTransfer: (session: TransferSession, throughput: Int64, done: Int64, total: Int64, progress: Double)? {
-        if case .transferring(let t) = onEnum(of: state) {
-            let total = t.session.items.reduce(Int64(0)) { $0 + $1.sizeBytes }
-            let done = t.session.items.reduce(Int64(0)) { $0 + $1.bytesTransferred }
-            let pct = total > 0 ? min(1.0, max(0.0, Double(done) / Double(total))) : 0.0
-            return (t.session, t.throughputBytesPerSecond, done, total, pct)
-        }
-        return nil
-    }
-
-    var body: some View {
-        Button(action: onOpen) {
-            VStack(spacing: 10) {
-                HStack(spacing: 10) {
-                    Image(systemName: activeTransfer?.session.isIncoming == true ? "arrow.down.circle" : "arrow.up.circle")
-                        .font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(SendriftColors.inverseAccent)
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        if let active = activeTransfer {
-                            let prefix = active.session.isIncoming ? "Receiving from" : "Sending to"
-                            Text("\(prefix) \(active.session.peer.name)")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(SendriftColors.onInverseSurface)
-                                .lineLimit(1)
-                            Text("\(formatBytes(active.done)) / \(formatBytes(active.total)) · \(formatBytes(active.throughput))/s")
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(SendriftColors.onInverseSurface.opacity(0.8))
-                                .lineLimit(1)
-                        } else {
-                            Text("No active transfer")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(SendriftColors.onInverseSurface)
-                            Text("View transfers")
-                                .font(.caption)
-                                .foregroundStyle(SendriftColors.onInverseSurface.opacity(0.8))
-                        }
-                    }
-
-                    Spacer(minLength: 8)
-
-                    if let active = activeTransfer {
-                        Text("\(Int(active.progress * 100))%")
-                            .font(.title3.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(SendriftColors.onInverseSurface)
-                    } else {
-                        Image(systemName: "arrow.up.right")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(SendriftColors.inverseAccent)
-                    }
-                }
-
-                if let active = activeTransfer {
-                    TransferProgressBarView(
-                        progress: active.progress,
-                        color: SendriftColors.terracotta,
-                        trackColor: Color(red: 87 / 255, green: 93 / 255, blue: 89 / 255),
-                        height: 6
-                    )
-                }
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(SendriftColors.inverseSurface)
-            )
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 struct ActiveTransferView: View {
     let transferState: TransferState
     let recent: TransferHistoryRecord?
@@ -88,6 +12,8 @@ struct ActiveTransferView: View {
     let onAction: (SendriftAction) -> Void
     let onNavigateToNearby: () -> Void
     let onNavigateToHistory: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var hasActiveSession: Bool {
         switch onEnum(of: transferState) {
@@ -121,6 +47,8 @@ struct ActiveTransferView: View {
                 Text(isCompletedState ? "Transfer complete" : (inline ? "Active transfers" : "Active transfer"))
                     .font(inline ? .title3.weight(.semibold) : .headline)
                     .foregroundStyle(SendriftColors.inkPrimary)
+                    .contentTransition(.opacity)
+                    .animation(SendriftMotion.smoothEase(reduceMotion: reduceMotion), value: isCompletedState)
                 Spacer()
                 if hasActiveSession {
                     StatusPillView(
@@ -128,8 +56,10 @@ struct ActiveTransferView: View {
                         background: SendriftColors.sageContainer,
                         foreground: SendriftColors.onSageContainer
                     )
+                    .transition(.opacity)
                 }
             }
+            .animation(SendriftMotion.smoothEase(reduceMotion: reduceMotion), value: hasActiveSession)
 
             switch onEnum(of: transferState) {
             case .idle, .discovering, .confirmingSend, .awaitingApproval:
@@ -332,66 +262,71 @@ struct ActiveTransferView: View {
             HStack(spacing: 8) {
                 if completed {
                     Button {
+                        SendriftHaptics.notify(.success)
                         onAction(SendriftActionDismissCompletedOrError.shared)
                     } label: {
                         Label("Done", systemImage: "checkmark.circle")
                             .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity)
-                            .frame(height: 44)
+                            .frame(minHeight: 44)
                             .foregroundStyle(SendriftColors.onTerracotta)
                             .background(Capsule().fill(SendriftColors.terracotta))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.97))
                 } else if paused {
                     Button {
+                        SendriftHaptics.impact(.light)
                         onAction(SendriftActionResumeTransfer(sessionId: session.sessionId))
                     } label: {
                         Label("Resume", systemImage: "play.fill")
                             .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity)
-                            .frame(height: 44)
+                            .frame(minHeight: 44)
                             .foregroundStyle(SendriftColors.onTerracotta)
                             .background(Capsule().fill(SendriftColors.terracotta))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.97))
 
                     Button {
+                        SendriftHaptics.impact(.medium)
                         onAction(SendriftActionCancelTransfer(sessionId: session.sessionId))
                     } label: {
                         Label("Cancel", systemImage: "xmark")
                             .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity)
-                            .frame(height: 44)
+                            .frame(minHeight: 44)
                             .foregroundStyle(SendriftColors.onDangerContainer)
                             .background(Capsule().fill(SendriftColors.dangerContainer))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.97))
                 } else {
                     Button {
+                        SendriftHaptics.impact(.light)
                         onAction(SendriftActionPauseTransfer(sessionId: session.sessionId))
                     } label: {
                         Label("Pause", systemImage: "pause.fill")
                             .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity)
-                            .frame(height: 44)
+                            .frame(minHeight: 44)
                             .foregroundStyle(SendriftColors.inkPrimary)
                             .background(Capsule().fill(SendriftColors.tonalSurface))
                             .opacity(canPause ? 1.0 : 0.5)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.97))
                     .disabled(!canPause)
 
                     Button {
+                        SendriftHaptics.impact(.medium)
                         onAction(SendriftActionCancelTransfer(sessionId: session.sessionId))
                     } label: {
                         Label("Cancel", systemImage: "xmark")
                             .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity)
-                            .frame(height: 44)
+                            .frame(minHeight: 44)
                             .foregroundStyle(SendriftColors.onDangerContainer)
                             .background(Capsule().fill(SendriftColors.dangerContainer))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.97))
                 }
             }
         }
@@ -496,6 +431,10 @@ struct ActiveTransferView: View {
 
     private func errorCard(message: String, retryable: Bool) -> some View {
         VStack(spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(SendriftColors.onDangerContainer)
+                .accessibilityHidden(true)
             Text("Transfer interrupted")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(SendriftColors.onDangerContainer)
@@ -504,16 +443,17 @@ struct ActiveTransferView: View {
                 .foregroundStyle(SendriftColors.onDangerContainer)
                 .multilineTextAlignment(.center)
             Button {
+                SendriftHaptics.impact(.light)
                 onAction(SendriftActionDismissCompletedOrError.shared)
             } label: {
                 Text(retryable ? "Back to ready" : "Dismiss")
                     .font(.subheadline.weight(.semibold))
                     .padding(.horizontal, 18)
-                    .frame(height: 44)
+                    .frame(minHeight: 44)
                     .foregroundStyle(SendriftColors.inkPrimary)
                     .background(Capsule().fill(SendriftColors.surface))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.97))
             .padding(.top, 4)
         }
         .frame(maxWidth: .infinity)
@@ -586,57 +526,5 @@ struct ActiveTransferView: View {
                 .sendriftCard(cornerRadius: 20)
             }
         }
-    }
-}
-
-struct InlineTextContentCardView: View {
-    let text: String
-    let isLink: Bool
-
-    @Environment(\.openURL) private var openURL
-    @State private var copiedRecently = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(text)
-                .font(isLink ? .caption.monospaced() : .subheadline)
-                .foregroundStyle(isLink ? SendriftColors.terracotta : SendriftColors.inkPrimary)
-                .textSelection(.enabled)
-
-            HStack(spacing: 8) {
-                Button {
-                    UIPasteboard.general.string = text
-                    copiedRecently = true
-                    Task {
-                        try? await Task.sleep(for: .seconds(1.8))
-                        copiedRecently = false
-                    }
-                } label: {
-                    Label(copiedRecently ? "Copied" : "Copy", systemImage: copiedRecently ? "checkmark" : "doc.on.doc")
-                        .font(.caption.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 38)
-                        .foregroundStyle(SendriftColors.inkPrimary)
-                        .background(Capsule().stroke(SendriftColors.border, lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-
-                if isLink, let url = URL(string: text) {
-                    Button {
-                        openURL(url)
-                    } label: {
-                        Label("Open link", systemImage: "arrow.up.right")
-                            .font(.caption.weight(.semibold))
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 38)
-                            .foregroundStyle(SendriftColors.onTerracotta)
-                            .background(Capsule().fill(SendriftColors.terracotta))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-        .padding(12)
-        .sendriftCard(background: SendriftColors.surface, cornerRadius: 16)
     }
 }

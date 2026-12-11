@@ -1,9 +1,11 @@
 package id.sendrift.com.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -152,11 +155,22 @@ fun StatusPill(
     modifier: Modifier = Modifier,
     leading: (@Composable () -> Unit)? = null,
 ) {
+    val reducedMotion = rememberReducedMotion()
+    val animatedContainer by animateColorAsState(
+        targetValue = containerColor,
+        animationSpec = SendriftMotion.colorSpec(reducedMotion),
+        label = "statusPillBg",
+    )
+    val animatedContent by animateColorAsState(
+        targetValue = contentColor,
+        animationSpec = SendriftMotion.colorSpec(reducedMotion),
+        label = "statusPillFg",
+    )
     Row(
         modifier =
             modifier
                 .clip(CircleShape)
-                .background(containerColor)
+                .background(animatedContainer)
                 .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -165,7 +179,7 @@ fun StatusPill(
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = contentColor,
+            color = animatedContent,
             maxLines = 1,
         )
     }
@@ -183,16 +197,30 @@ fun CircleIconButton(
     iconSize: Dp = 18.dp,
     enabled: Boolean = true,
 ) {
-    val palette = SendriftThemeExtras.palette
+    val reducedMotion = rememberReducedMotion()
+    val interactionSource = remember { MutableInteractionSource() }
+    val animatedContainer by animateColorAsState(
+        targetValue = containerColor,
+        animationSpec = SendriftMotion.colorSpec(reducedMotion),
+        label = "circleBtnBg",
+    )
     Surface(
         modifier =
             modifier
                 .size(size)
+                .tactilePress(interactionSource = interactionSource, enabled = enabled, pressedScale = 0.94f)
+                .focusRing(interactionSource = interactionSource, shape = CircleShape)
                 .clip(CircleShape)
-                .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = androidx.compose.material3.ripple(),
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = onClick,
+                ),
         shape = CircleShape,
-        color = containerColor,
-        border = BorderStroke(1.dp, palette.border),
+        color = animatedContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
@@ -215,15 +243,29 @@ fun PillActionButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
 ) {
+    val reducedMotion = rememberReducedMotion()
+    val interactionSource = remember { MutableInteractionSource() }
     val alpha = if (enabled) 1f else 0.5f
+    val animatedBg by animateColorAsState(
+        targetValue = background.copy(alpha = alpha),
+        animationSpec = SendriftMotion.colorSpec(reducedMotion),
+        label = "pillBtnBg",
+    )
     Row(
         modifier =
             modifier
-                .heightIn(min = 44.dp)
+                .heightIn(min = 48.dp)
+                .tactilePress(interactionSource = interactionSource, enabled = enabled, pressedScale = 0.97f)
+                .focusRing(interactionSource = interactionSource, shape = CircleShape)
                 .clip(CircleShape)
-                .background(background.copy(alpha = alpha))
-                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .background(animatedBg)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = androidx.compose.material3.ripple(),
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = onClick,
+                ).padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -296,7 +338,6 @@ fun InlineTextContentCard(
     textStyle: TextStyle = MaterialTheme.typography.bodyMedium,
 ) {
     val palette = SendriftThemeExtras.palette
-    val copiedState = rememberTransientState(resetValue = false, duration = 1_800.milliseconds, key1 = text)
 
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -313,7 +354,7 @@ fun InlineTextContentCard(
                     text = text,
                     style =
                         if (isLink) {
-                            SendriftThemeExtras.monoDigitStyle.copy(color = palette.terracotta)
+                            SendriftThemeExtras.monoDigitStyle.copy(color = palette.onTerracottaContainer)
                         } else {
                             textStyle
                         },
@@ -326,24 +367,22 @@ fun InlineTextContentCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 OutlinedButton(
-                    onClick = {
-                        copiedState.value = true
-                        onCopy()
-                    },
+                    onClick = onCopy,
                     shape = CircleShape,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier =
                         Modifier
                             .weight(1f)
-                            .height(40.dp),
+                            .heightIn(min = 48.dp),
                 ) {
                     Icon(
-                        imageVector = if (copiedState.value) SendriftIcons.Check else SendriftIcons.Copy,
+                        imageVector = SendriftIcons.Copy,
                         contentDescription = null,
                         modifier = Modifier.size(15.dp),
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text(if (copiedState.value) "Copied" else "Copy")
+                    Text("Copy")
                 }
 
                 if (isLink) {
@@ -355,11 +394,11 @@ fun InlineTextContentCard(
                                 containerColor = palette.terracotta,
                                 contentColor = palette.onTerracotta,
                             ),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         modifier =
                             Modifier
                                 .weight(1f)
-                                .height(40.dp),
+                                .heightIn(min = 48.dp),
                     ) {
                         Icon(
                             imageVector = SendriftIcons.ExternalLink,

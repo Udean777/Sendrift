@@ -10,8 +10,8 @@ pluginManagement {
             }
         }
         gradlePluginPortal()
-        mavenCentral()
         maven("https://maven-central.storage-download.googleapis.com/maven2/")
+        mavenCentral()
     }
 }
 
@@ -24,8 +24,8 @@ dependencyResolutionManagement {
                 includeGroupAndSubgroups("com.google")
             }
         }
-        mavenCentral()
         maven("https://maven-central.storage-download.googleapis.com/maven2/")
+        mavenCentral()
     }
 }
 

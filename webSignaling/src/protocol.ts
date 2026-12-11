@@ -1,5 +1,5 @@
 export const MAX_SIGNAL_PAYLOAD_BYTES = 32 * 1024;
-export const MAX_BINARY_RELAY_BYTES = 128 * 1024;
+export const MAX_BINARY_RELAY_BYTES = 256 * 1024;
 export const MAX_DISPLAY_NAME_LENGTH = 48;
 export const MAX_OS_LABEL_LENGTH = 24;
 export const ROOM_CODE_REGEX = /^[A-Z0-9]{6}$/;

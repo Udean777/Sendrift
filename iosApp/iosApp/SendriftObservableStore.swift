@@ -38,8 +38,4 @@ final class SendriftObservableStore {
             }
         }
     }
-
-    func dispatch(_ action: SendriftAction) {
-        store.dispatch(action: action)
-    }
 }

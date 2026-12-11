@@ -30,6 +30,10 @@
   --sr-on-amber-container: #78350F;
   --sr-inset-hover: #E5DDD0;
   --sr-inset-high: #DED5C6;
+  --sr-dur-fast: 100ms;
+  --sr-dur-med: 200ms;
+  --sr-dur-dialog: 220ms;
+  --sr-ease-out: cubic-bezier(0.2, 0, 0, 1);
 }
 
 :root.dark {

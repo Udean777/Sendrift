@@ -1,6 +1,7 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import {
   ArrowCircleDownIcon,
+  ArrowDownIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
   ArrowsClockwiseIcon,
@@ -41,9 +42,11 @@ import {
   type IconWeight,
 } from '@phosphor-icons/react';
 import type { TransferItem, WebPeerDevice } from '../../lib/transfer/models';
+import { SendriftModal } from './SendriftOverlays';
 
 const iconMap = {
   arrow_back: { component: ArrowLeftIcon },
+  arrow_downward: { component: ArrowDownIcon },
   arrow_forward: { component: ArrowRightIcon },
   arrow_outward: { component: ArrowUpRightIcon },
   audio_file: { component: FileAudioIcon },
@@ -155,32 +158,32 @@ export function itemAppearance(item: TransferItem): { icon: IconName; label: str
 }
 
 export function WorkspaceDialog({
-  titleId, className = '', onClose, children,
+  open = true,
+  titleId,
+  className = '',
+  variant = 'dialog',
+  closeOnBackdrop = false,
+  onClose,
+  children,
 }: {
+  open?: boolean;
   titleId: string;
   className?: string;
+  variant?: 'dialog' | 'sheet' | 'fullscreen-mobile';
+  closeOnBackdrop?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const element = dialog.current;
-    element?.showModal();
-    return () => element?.close();
-  }, []);
-
   return (
-    <dialog
-      ref={dialog}
-      className={`sr-dialog ${className}`}
-      aria-labelledby={titleId}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
+    <SendriftModal
+      open={open}
+      titleId={titleId}
+      className={className}
+      variant={variant}
+      closeOnBackdrop={closeOnBackdrop}
+      onClose={onClose}
     >
       {children}
-    </dialog>
+    </SendriftModal>
   );
 }

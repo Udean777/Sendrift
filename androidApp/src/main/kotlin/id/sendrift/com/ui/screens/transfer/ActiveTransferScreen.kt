@@ -1,5 +1,11 @@
 package id.sendrift.com.ui.screens.transfer
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +17,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -25,11 +35,16 @@ import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.TransferSession
 import id.sendrift.com.features.transfer.domain.TransferState
 import id.sendrift.com.features.transfer.presentation.SendriftAction
+import id.sendrift.com.ui.SendriftAlertModal
+import id.sendrift.com.ui.SendriftMessage
+import id.sendrift.com.ui.SendriftMessageTone
+import id.sendrift.com.ui.SendriftMotion
 import id.sendrift.com.ui.SendriftTheme
 import id.sendrift.com.ui.SendriftThemeExtras
 import id.sendrift.com.ui.StatusPill
-import id.sendrift.com.ui.copyTextToClipboard
+import id.sendrift.com.ui.copyTextWithFeedback
 import id.sendrift.com.ui.openUriExternal
+import id.sendrift.com.ui.rememberReducedMotion
 
 @Composable
 fun ActiveTransferScreen(
@@ -43,7 +58,7 @@ fun ActiveTransferScreen(
     scrollable: Boolean = true,
     horizontalPadding: Dp = 20.dp,
     bottomPadding: Dp = 20.dp,
-    onShowMessage: (String) -> Unit = {},
+    onShowMessage: (SendriftMessage) -> Unit = {},
 ) {
     val context = LocalContext.current
 
@@ -58,12 +73,11 @@ fun ActiveTransferScreen(
         onNavigateToNearby = onNavigateToNearby,
         onNavigateToHistory = onNavigateToHistory,
         onCopyText = { text ->
-            copyTextToClipboard(context, text)
-            onShowMessage("Copied to clipboard")
+            copyTextWithFeedback(context, text, onShowMessage)
         },
         onOpenUri = { rawUri, mimeType, missingAppMessage ->
             if (!openUriExternal(context, rawUri, mimeType)) {
-                onShowMessage(missingAppMessage)
+                onShowMessage(SendriftMessage(missingAppMessage, SendriftMessageTone.WARNING))
             }
         },
         modifier = modifier,
@@ -85,6 +99,13 @@ internal fun ActiveTransferContent(
     onOpenUri: (String, String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val activeSessionId =
+        when (transferState) {
+            is TransferState.Transferring -> transferState.session.sessionId
+            is TransferState.Paused -> transferState.session.sessionId
+            else -> null
+        }
+    var cancelSessionId by remember(activeSessionId) { mutableStateOf<String?>(null) }
     val palette = SendriftThemeExtras.palette
     val hasActive =
         transferState is TransferState.Transferring ||
@@ -131,79 +152,112 @@ internal fun ActiveTransferContent(
             }
         }
 
-        when (transferState) {
-            TransferState.Idle,
-            is TransferState.Discovering,
-            is TransferState.ConfirmingSend,
-            is TransferState.AwaitingApproval,
-            -> IdleQueueCard(inline = inline, onFindDevices = onNavigateToNearby)
+        val reducedMotion = rememberReducedMotion()
+        AnimatedContent(
+            targetState = transferState,
+            contentKey = { state ->
+                when (state) {
+                    TransferState.Idle,
+                    is TransferState.Discovering,
+                    is TransferState.ConfirmingSend,
+                    is TransferState.AwaitingApproval,
+                    -> "idle"
 
-            is TransferState.WaitingForPeerApproval -> {
-                WaitingForApprovalCard(
-                    session = transferState.session,
-                    verificationCode = transferState.verificationCode,
-                    expiresAtMs = transferState.expiresAtMs,
-                    onCancel = { onAction(SendriftAction.CancelTransfer(transferState.session.sessionId)) },
-                )
-            }
+                    is TransferState.WaitingForPeerApproval -> "waiting-${state.session.sessionId}"
+                    is TransferState.Transferring -> "active-${state.session.sessionId}"
+                    is TransferState.Paused -> "paused-${state.session.sessionId}"
+                    is TransferState.Completed -> "completed-${state.session.sessionId}"
+                    is TransferState.Error -> "error"
+                }
+            },
+            transitionSpec = {
+                if (reducedMotion) {
+                    fadeIn(tween(1)) togetherWith fadeOut(tween(1))
+                } else {
+                    fadeIn(tween(SendriftMotion.SCREEN_MS, easing = FastOutSlowInEasing)) togetherWith
+                        fadeOut(tween(140))
+                }
+            },
+            label = "transferStateCard",
+        ) { state ->
+            when (state) {
+                TransferState.Idle,
+                is TransferState.Discovering,
+                is TransferState.ConfirmingSend,
+                is TransferState.AwaitingApproval,
+                -> IdleQueueCard(inline = inline, onFindDevices = onNavigateToNearby)
 
-            is TransferState.Transferring -> {
-                ActiveSessionCard(
-                    session = transferState.session,
-                    completed = false,
-                    paused = false,
-                    canPause = transferState.canPause,
-                    throughputBytesPerSecond = transferState.throughputBytesPerSecond,
-                    durationMs = 0L,
-                    onPause = { onAction(SendriftAction.PauseTransfer(transferState.session.sessionId)) },
-                    onResume = {},
-                    onCancel = { onAction(SendriftAction.CancelTransfer(transferState.session.sessionId)) },
-                    onDone = {},
-                    onCopyText = onCopyText,
-                    onOpenUri = onOpenUri,
-                )
-            }
+                is TransferState.WaitingForPeerApproval -> {
+                    WaitingForApprovalCard(
+                        session = state.session,
+                        verificationCode = state.verificationCode,
+                        expiresAtMs = state.expiresAtMs,
+                        onCancel = { onAction(SendriftAction.CancelTransfer(state.session.sessionId)) },
+                    )
+                }
 
-            is TransferState.Paused -> {
-                ActiveSessionCard(
-                    session = transferState.session,
-                    completed = false,
-                    paused = true,
-                    canPause = false,
-                    throughputBytesPerSecond = 0L,
-                    durationMs = 0L,
-                    onPause = {},
-                    onResume = { onAction(SendriftAction.ResumeTransfer(transferState.session.sessionId)) },
-                    onCancel = { onAction(SendriftAction.CancelTransfer(transferState.session.sessionId)) },
-                    onDone = {},
-                    onCopyText = onCopyText,
-                    onOpenUri = onOpenUri,
-                )
-            }
+                is TransferState.Transferring -> {
+                    ActiveSessionCard(
+                        session = state.session,
+                        completed = false,
+                        paused = false,
+                        canPause = state.canPause,
+                        throughputBytesPerSecond = state.throughputBytesPerSecond,
+                        durationMs = 0L,
+                        onPause = { onAction(SendriftAction.PauseTransfer(state.session.sessionId)) },
+                        onResume = {},
+                        onCancel = {
+                            if (state.session.sessionId == activeSessionId) cancelSessionId = activeSessionId
+                        },
+                        onDone = {},
+                        onCopyText = onCopyText,
+                        onOpenUri = onOpenUri,
+                    )
+                }
 
-            is TransferState.Completed -> {
-                ActiveSessionCard(
-                    session = transferState.session,
-                    completed = true,
-                    paused = false,
-                    canPause = false,
-                    throughputBytesPerSecond = 0L,
-                    durationMs = transferState.durationMs,
-                    onPause = {},
-                    onResume = {},
-                    onCancel = {},
-                    onDone = { onAction(SendriftAction.DismissCompletedOrError) },
-                    onCopyText = onCopyText,
-                    onOpenUri = onOpenUri,
-                )
-            }
+                is TransferState.Paused -> {
+                    ActiveSessionCard(
+                        session = state.session,
+                        completed = false,
+                        paused = true,
+                        canPause = false,
+                        throughputBytesPerSecond = 0L,
+                        durationMs = 0L,
+                        onPause = {},
+                        onResume = { onAction(SendriftAction.ResumeTransfer(state.session.sessionId)) },
+                        onCancel = {
+                            if (state.session.sessionId == activeSessionId) cancelSessionId = activeSessionId
+                        },
+                        onDone = {},
+                        onCopyText = onCopyText,
+                        onOpenUri = onOpenUri,
+                    )
+                }
 
-            is TransferState.Error -> {
-                TransferErrorCard(
-                    message = transferState.message,
-                    retryable = transferState.retryable,
-                    onDismiss = { onAction(SendriftAction.DismissCompletedOrError) },
-                )
+                is TransferState.Completed -> {
+                    ActiveSessionCard(
+                        session = state.session,
+                        completed = true,
+                        paused = false,
+                        canPause = false,
+                        throughputBytesPerSecond = 0L,
+                        durationMs = state.durationMs,
+                        onPause = {},
+                        onResume = {},
+                        onCancel = {},
+                        onDone = { onAction(SendriftAction.DismissCompletedOrError) },
+                        onCopyText = onCopyText,
+                        onOpenUri = onOpenUri,
+                    )
+                }
+
+                is TransferState.Error -> {
+                    TransferErrorCard(
+                        message = state.message,
+                        retryable = state.retryable,
+                        onDismiss = { onAction(SendriftAction.DismissCompletedOrError) },
+                    )
+                }
             }
         }
 
@@ -215,6 +269,23 @@ internal fun ActiveTransferContent(
             )
         }
     }
+
+    SendriftAlertModal(
+        visible = cancelSessionId != null && cancelSessionId == activeSessionId,
+        title = "Cancel this transfer?",
+        description = "The current transfer will stop.",
+        confirmLabel = "Cancel transfer",
+        cancelLabel = "Keep transferring",
+        destructive = true,
+        onDismiss = { cancelSessionId = null },
+        onConfirm = {
+            val requestedSessionId = cancelSessionId
+            cancelSessionId = null
+            if (requestedSessionId != null && requestedSessionId == activeSessionId) {
+                onAction(SendriftAction.CancelTransfer(requestedSessionId))
+            }
+        },
+    )
 }
 
 @Preview(showBackground = true)

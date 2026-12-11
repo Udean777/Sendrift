@@ -13,12 +13,19 @@ import id.sendrift.com.features.transfer.domain.TransferSession
 import id.sendrift.com.features.transfer.domain.TransferState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.yield
 import kotlin.time.Duration.Companion.milliseconds
 
 internal interface TransferSessionHost {
@@ -32,6 +39,8 @@ internal interface TransferSessionHost {
     fun updateActiveSession(session: TransferSession?)
 
     fun isSessionBusy(): Boolean
+
+    fun onTransportSettled()
 
     fun emitMessage(message: String)
 
@@ -55,6 +64,15 @@ internal class PeerSessionCoordinator(
 ) {
     private var incomingEventsJob: Job? = null
     private var approvalTimeoutJob: Job? = null
+    private var serverStopJob: Job? = null
+    private val pendingTransportWork = MutableStateFlow(0)
+
+    val hasPendingTransportWork: Boolean get() = pendingTransportWork.value != 0
+
+    suspend fun awaitTransferCleanup() {
+        pendingTransportWork.first { it == 0 }
+    }
+
     private val liveIncomingSessions = mutableSetOf<String>()
     private val liveOutgoingSessions = mutableSetOf<String>()
 
@@ -67,6 +85,7 @@ internal class PeerSessionCoordinator(
 
         incomingEventsJob =
             scope.launch {
+                serverStopJob?.join()
                 launch {
                     server.observeIncomingEvents().collect { event ->
                         handleIncomingServerEvent(event)
@@ -82,12 +101,44 @@ internal class PeerSessionCoordinator(
             }
     }
 
-    fun stopServerIfIdle(isBusy: Boolean) {
-        if (isBusy) return
-        incomingEventsJob?.cancel()
+    fun stopServer() {
+        val incomingJob = incomingEventsJob
         incomingEventsJob = null
+        incomingJob?.cancel()
+        val previousStop = serverStopJob
+        serverStopJob =
+            scope.launch {
+                previousStop?.join()
+                incomingJob?.join()
+                peerSessionTransport?.stopServer()
+            }
+    }
+
+    suspend fun awaitServerStop() {
+        serverStopJob?.join()
+    }
+
+    private fun sendTerminalResponse(send: suspend () -> Unit) {
+        pendingTransportWork.value++
         scope.launch {
-            peerSessionTransport?.stopServer()
+            try {
+                withTimeoutOrNull(2_000L.milliseconds) { send() }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                host.emitMessage(error.message ?: "Could not notify the other device")
+            } finally {
+                transportWorkFinished()
+            }
+        }
+    }
+
+    private suspend fun transportWorkFinished() {
+        withContext(NonCancellable) {
+            host.stateMutex.withLock {
+                pendingTransportWork.value--
+                host.onTransportSettled()
+            }
         }
     }
 
@@ -106,11 +157,15 @@ internal class PeerSessionCoordinator(
         }
     }
 
-    fun scheduleIncomingTimeout(session: TransferSession) {
+    fun scheduleIncomingTimeout(
+        session: TransferSession,
+        expiresAtMs: Long,
+    ) {
         approvalTimeoutJob?.cancel()
         approvalTimeoutJob =
             scope.launch {
-                delay(approvalTimeoutMs.milliseconds)
+                val remaining = if (expiresAtMs > 0L) expiresAtMs - clockMs() else approvalTimeoutMs
+                delay(remaining.coerceIn(0L, approvalTimeoutMs).milliseconds)
                 val timedOutDuration =
                     host.stateMutex.withLock {
                         val awaiting = host.currentState as? TransferState.AwaitingApproval
@@ -119,6 +174,13 @@ internal class PeerSessionCoordinator(
                             val durationMs = host.computeDurationMs(host.sessionStartMs)
                             host.updateActiveSession(null)
                             host.sessionStartMs = null
+                            sendTerminalResponse {
+                                peerSessionTransport?.respondToOffer(
+                                    sessionId = session.sessionId,
+                                    accept = false,
+                                    reason = "Timed out waiting for recipient",
+                                )
+                            }
                             host.setState(TransferState.Idle)
                             host.emitMessage("Incoming request from ${session.peer.name} timed out")
                             durationMs
@@ -127,11 +189,6 @@ internal class PeerSessionCoordinator(
                         }
                     }
                 if (timedOutDuration != null) {
-                    peerSessionTransport?.respondToOffer(
-                        sessionId = session.sessionId,
-                        accept = false,
-                        reason = "Timed out waiting for recipient",
-                    )
                     historyRecorder.persistSessionRecords(
                         session,
                         TransferRecordStatus.CANCELLED,
@@ -149,7 +206,15 @@ internal class PeerSessionCoordinator(
         val transport = peerSessionTransport ?: return
         host.setState(TransferState.Transferring(session, throughputBytesPerSecond = 0L, canPause = false))
         scope.launch {
-            transport.respondToOffer(sessionId = session.sessionId, accept = true)
+            try {
+                transport.respondToOffer(sessionId = session.sessionId, accept = true)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                handleIncomingServerEvent(
+                    IncomingServerEvent.ReceiveFailed(session.sessionId, error.message ?: "Could not accept transfer"),
+                )
+            }
         }
     }
 
@@ -160,12 +225,10 @@ internal class PeerSessionCoordinator(
     ) {
         val transport = peerSessionTransport ?: return
         liveIncomingSessions.remove(sessionId)
+        sendTerminalResponse {
+            transport.respondToOffer(sessionId = sessionId, accept = false, reason = "Declined by recipient")
+        }
         scope.launch {
-            transport.respondToOffer(
-                sessionId = sessionId,
-                accept = false,
-                reason = "Declined by recipient",
-            )
             if (session != null) {
                 historyRecorder.persistSessionRecords(
                     session,
@@ -179,11 +242,13 @@ internal class PeerSessionCoordinator(
     fun removeAndCancelIfLive(
         sessionId: String,
         reason: String,
+        sending: Job?,
     ): Boolean {
         val wasLive = liveIncomingSessions.remove(sessionId) || liveOutgoingSessions.remove(sessionId)
         if (!wasLive || peerSessionTransport == null) return false
-        scope.launch {
+        sendTerminalResponse {
             peerSessionTransport.cancelSession(sessionId, reason)
+            sending?.join()
         }
         return true
     }
@@ -208,33 +273,51 @@ internal class PeerSessionCoordinator(
             ),
         )
 
-        return scope.launch {
-            peerTransport
-                .sendOfferAndStream(
-                    session = session,
-                    verificationCode = verificationCode,
-                    approvalTimeoutMs = approvalTimeoutMs,
-                ).catch { e ->
-                    val failure =
-                        host.stateMutex.withLock {
-                            liveOutgoingSessions.remove(session.sessionId)
-                            val currentSession =
-                                host.activeSession?.takeIf { it.sessionId == session.sessionId } ?: session
-                            val durationMs = host.computeDurationMs(host.sessionStartMs)
+        pendingTransportWork.value++
+        return scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                yield()
+                runOutgoing(peerTransport, session, verificationCode, expiresAtMs, now)
+            } finally {
+                transportWorkFinished()
+            }
+        }
+    }
+
+    private suspend fun runOutgoing(
+        peerTransport: PeerSessionTransport,
+        session: TransferSession,
+        verificationCode: String,
+        expiresAtMs: Long,
+        startedAtMs: Long,
+    ) {
+        peerTransport
+            .sendOfferAndStream(
+                session = session,
+                verificationCode = verificationCode,
+                approvalTimeoutMs = approvalTimeoutMs,
+            ).catch { e ->
+                val failure =
+                    host.stateMutex.withLock {
+                        if (!liveOutgoingSessions.remove(session.sessionId)) return@catch
+                        val active = host.activeSession?.takeIf { it.sessionId == session.sessionId }
+                        val currentSession = active ?: session
+                        val durationMs = host.computeDurationMs(startedAtMs)
+                        if (active != null) {
                             host.updateActiveSession(null)
                             host.sessionStartMs = null
                             host.setState(TransferState.Error(e.message ?: "Transfer failed", retryable = true))
-                            currentSession to durationMs
                         }
-                    historyRecorder.persistSessionRecords(
-                        failure.first,
-                        TransferRecordStatus.FAILED,
-                        failure.second,
-                    )
-                }.collect { event ->
-                    handleOutgoingEvent(session, verificationCode, expiresAtMs, event)
-                }
-        }
+                        currentSession to durationMs
+                    }
+                historyRecorder.persistSessionRecords(
+                    failure.first,
+                    TransferRecordStatus.FAILED,
+                    failure.second,
+                )
+            }.collect { event ->
+                handleOutgoingEvent(session, verificationCode, expiresAtMs, event, startedAtMs)
+            }
     }
 
     private suspend fun handleOutgoingEvent(
@@ -242,10 +325,12 @@ internal class PeerSessionCoordinator(
         verificationCode: String,
         expiresAtMs: Long,
         event: OutgoingTransferEvent,
+        startedAtMs: Long,
     ) {
         when (event) {
             OutgoingTransferEvent.WaitingForApproval -> {
                 host.stateMutex.withLock {
+                    if (session.sessionId !in liveOutgoingSessions) return
                     val currentSession =
                         host.activeSession?.takeIf { it.sessionId == session.sessionId } ?: session
                     if (host.currentState !is TransferState.WaitingForPeerApproval) {
@@ -262,6 +347,7 @@ internal class PeerSessionCoordinator(
 
             OutgoingTransferEvent.PeerAccepted -> {
                 host.stateMutex.withLock {
+                    if (session.sessionId !in liveOutgoingSessions) return
                     val currentSession =
                         host.activeSession?.takeIf { it.sessionId == session.sessionId } ?: session
                     host.setState(
@@ -276,6 +362,7 @@ internal class PeerSessionCoordinator(
 
             is OutgoingTransferEvent.Progress -> {
                 host.stateMutex.withLock {
+                    if (session.sessionId !in liveOutgoingSessions) return
                     val baseSession =
                         host.activeSession?.takeIf { it.sessionId == session.sessionId } ?: session
                     val updatedSession = baseSession.copy(items = baseSession.items.withItemProgress(event.update))
@@ -293,14 +380,16 @@ internal class PeerSessionCoordinator(
             is OutgoingTransferEvent.Completed -> {
                 val completion =
                     host.stateMutex.withLock {
-                        liveOutgoingSessions.remove(session.sessionId)
+                        if (!liveOutgoingSessions.remove(session.sessionId)) return
                         val baseSession =
                             host.activeSession?.takeIf { it.sessionId == session.sessionId } ?: session
                         val finalSession = baseSession.copy(items = event.items)
-                        host.updateActiveSession(finalSession)
-                        val durationMs = host.computeDurationMs(host.sessionStartMs)
-                        host.sessionStartMs = null
-                        host.setState(TransferState.Completed(finalSession, durationMs = durationMs))
+                        val durationMs =
+                            if (host.activeSession?.sessionId == session.sessionId) {
+                                completeActiveSession(finalSession)
+                            } else {
+                                host.computeDurationMs(startedAtMs)
+                            }
                         finalSession to durationMs
                     }
                 historyRecorder.persistSessionRecords(
@@ -313,11 +402,13 @@ internal class PeerSessionCoordinator(
             is OutgoingTransferEvent.Terminated -> {
                 val termination =
                     host.stateMutex.withLock {
-                        liveOutgoingSessions.remove(session.sessionId)
+                        if (!liveOutgoingSessions.remove(session.sessionId)) return
                         val currentSession =
                             host.activeSession?.takeIf { it.sessionId == session.sessionId } ?: session
-                        val durationMs = host.computeDurationMs(host.sessionStartMs)
-                        applyOutgoingTerminationState(currentSession, event.outcome)
+                        val durationMs = host.computeDurationMs(startedAtMs)
+                        if (host.activeSession?.sessionId == session.sessionId) {
+                            applyOutgoingTerminationState(currentSession, event.outcome)
+                        }
                         Triple(currentSession, event.outcome, durationMs)
                     }
                 historyRecorder.persistOutgoingTermination(
@@ -327,6 +418,14 @@ internal class PeerSessionCoordinator(
                 )
             }
         }
+    }
+
+    private fun completeActiveSession(session: TransferSession): Long {
+        val durationMs = host.computeDurationMs(host.sessionStartMs)
+        host.updateActiveSession(session)
+        host.sessionStartMs = null
+        host.setState(TransferState.Completed(session, durationMs = durationMs))
+        return durationMs
     }
 
     private fun applyOutgoingTerminationState(
@@ -370,6 +469,19 @@ internal class PeerSessionCoordinator(
     }
 
     private suspend fun handleIncomingServerEvent(event: IncomingServerEvent) {
+        val terminal =
+            event is IncomingServerEvent.ReceiveCompleted ||
+                event is IncomingServerEvent.ReceiveFailed ||
+                event is IncomingServerEvent.RemoteCancelled
+        if (terminal) host.stateMutex.withLock { pendingTransportWork.value++ }
+        try {
+            processIncomingServerEvent(event)
+        } finally {
+            if (terminal) transportWorkFinished()
+        }
+    }
+
+    private suspend fun processIncomingServerEvent(event: IncomingServerEvent) {
         when (event) {
             is IncomingServerEvent.OfferReceived -> {
                 val shouldRejectBusy =
@@ -427,11 +539,7 @@ internal class PeerSessionCoordinator(
                         approvalTimeoutJob?.cancel()
                         liveIncomingSessions.remove(event.sessionId)
                         val finalSession = session.copy(items = event.savedItems)
-                        val durationMs = host.computeDurationMs(host.sessionStartMs)
-                        host.updateActiveSession(finalSession)
-                        host.sessionStartMs = null
-                        host.setState(TransferState.Completed(finalSession, durationMs = durationMs))
-                        finalSession to durationMs
+                        finalSession to completeActiveSession(finalSession)
                     }
                 historyRecorder.persistSessionRecords(
                     completion.first,

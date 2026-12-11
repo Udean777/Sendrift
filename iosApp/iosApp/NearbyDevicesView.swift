@@ -4,25 +4,9 @@ import UIKit
 import UniformTypeIdentifiers
 import Shared
 
-private enum IosComposerMode: String, Identifiable {
-    case note
-    case link
-    var id: String { rawValue }
-}
-
-private struct IosComposerTarget: Identifiable {
-    let id: String
-    let peer: PeerDevice
-    let mode: IosComposerMode
-}
-
 struct NearbyDevicesView: View {
-    let peers: [PeerDevice]
-    let discoveryStatus: DiscoveryStatus
-    let isDiscovering: Bool
-    let isAutoDiscoveryPaused: Bool
+    let state: SendriftUiState
     let isTransferActive: Bool
-    let transferState: TransferState
     let viewport: SendriftViewport
     let sidebarOpen: Bool
     var showDockedStrip: Bool = true
@@ -32,14 +16,23 @@ struct NearbyDevicesView: View {
     let onOpenTransfers: () -> Void
     let onAction: (SendriftAction) -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectedPeerId: String? = nil
     @State private var pickerTargetPeer: PeerDevice?
     @State private var composerTarget: IosComposerTarget?
+    @State private var lastComposerTarget: IosComposerTarget?
     @State private var showFileImporter = false
     @State private var showPhotosPicker = false
     @State private var selectedPhotoItems: [PhotosPickerItem] = []
     @State private var isPreparingMedia = false
     @State private var localNoticeMessage: String?
+    @State private var showRoomDialog = false
+    @State private var roomInput = ""
+
+    private var peers: [PeerDevice] { state.discoveredPeers }
+    private var discoveryStatus: DiscoveryStatus { state.discoveryStatus }
+    private var isAutoDiscoveryPaused: Bool { state.isAutoDiscoveryPaused }
+    private var transferState: TransferState { state.transferState }
 
     private var selectedPeer: PeerDevice? {
         peers.first { $0.id == selectedPeerId } ?? peers.first
@@ -67,24 +60,6 @@ struct NearbyDevicesView: View {
             } else {
                 contentStack
             }
-        }
-        .sheet(item: $composerTarget) { target in
-            TextComposerSheetView(
-                peer: target.peer,
-                mode: target.mode,
-                onCancel: { composerTarget = nil },
-                onSend: { rawText in
-                    composerTarget = nil
-                    let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
-                    let item = TransferModelsKt.createTextTransferItem(
-                        id: "text-\(nowMs)",
-                        rawText: rawText
-                    )
-                    onAction(SendriftActionPrepareSendFiles(peer: target.peer, items: [item]))
-                }
-            )
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
         }
         .photosPicker(
             isPresented: $showPhotosPicker,
@@ -115,18 +90,86 @@ struct NearbyDevicesView: View {
                 onAction(SendriftActionPrepareSendFiles(peer: targetPeer, items: items))
             }
         }
-        .alert(
-            "Sendrift",
-            isPresented: Binding(
-                get: { localNoticeMessage != nil },
-                set: { if !$0 { localNoticeMessage = nil } }
-            )
-        ) {
-            Button("OK", role: .cancel) {
+        .onChange(of: composerTarget?.id) { _, _ in
+            if let composerTarget {
+                lastComposerTarget = composerTarget
+            }
+        }
+        .overlay {
+            let currentComposer = composerTarget ?? lastComposerTarget
+            SendriftModalOverlay(
+                isPresented: composerTarget != nil,
+                presentation: .adaptive,
+                dismissible: true,
+                onDismiss: { composerTarget = nil }
+            ) {
+                if let target = currentComposer {
+                    TextComposerSheetView(
+                        peer: target.peer,
+                        mode: target.mode,
+                        onCancel: { composerTarget = nil },
+                        onSend: { rawText in
+                            composerTarget = nil
+                            let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+                            let item = TransferModelsKt.createTextTransferItem(
+                                id: "text-\(nowMs)",
+                                rawText: rawText
+                            )
+                            onAction(SendriftActionPrepareSendFiles(peer: target.peer, items: [item]))
+                        }
+                    )
+                }
+            }
+        }
+        .overlay {
+            SendriftAlertModal(
+                isPresented: showRoomDialog,
+                title: "Join with a room code",
+                description: "Enter the 6-character code shown on the other device.",
+                confirmLabel: "Join room",
+                onDismiss: { showRoomDialog = false },
+                onConfirm: {
+                    showRoomDialog = false
+                    onAction(SendriftActionSetRelayRoom(code: roomInput))
+                }
+            ) {
+                TextField("6-character room code", text: $roomInput)
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                    .font(.body.monospaced())
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 44)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(SendriftColors.canvas)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(SendriftColors.outline, lineWidth: 1)
+                    )
+                    .accessibilityLabel("6-character room code")
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if let notice = localNoticeMessage {
+                SendriftInteractiveToastBanner(message: notice, tone: .info) {
+                    withAnimation(SendriftMotion.smoothEase(reduceMotion: reduceMotion, duration: 0.16)) {
+                        localNoticeMessage = nil
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, bottomPadding)
+                .transition(SendriftMotion.toastTransition(reduceMotion: reduceMotion))
+            }
+        }
+        .animation(SendriftMotion.smoothEase(reduceMotion: reduceMotion), value: localNoticeMessage != nil)
+        .task(id: localNoticeMessage) {
+            guard let current = localNoticeMessage else { return }
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled, localNoticeMessage == current else { return }
+            withAnimation(SendriftMotion.smoothEase(reduceMotion: reduceMotion, duration: 0.16)) {
                 localNoticeMessage = nil
             }
-        } message: {
-            Text(localNoticeMessage ?? "")
         }
     }
 
@@ -151,6 +194,27 @@ struct NearbyDevicesView: View {
                     }
                 }
 
+                if let status = state.relayStatusText {
+                    Text(status)
+                        .font(.caption)
+                        .foregroundStyle(SendriftColors.inkSecondary)
+                    if let room = state.relayRoomCode {
+                        Text("Room \(room)").font(.caption)
+                    }
+                    if state.isRelayRoomChangePending {
+                        Text("Room will change after the current transfer.").font(.caption)
+                    }
+                    Button("Join with a room code") {
+                        roomInput = state.relayRoomCode ?? ""
+                        showRoomDialog = true
+                    }
+                    if state.relayRoomCode != nil || state.isRelayRoomChangePending {
+                        Button("Return to automatic discovery") {
+                            onAction(SendriftActionSetRelayRoom(code: nil))
+                        }
+                    }
+                }
+
                 if isPreparingMedia {
                     HStack(spacing: 10) {
                         ProgressView()
@@ -167,20 +231,24 @@ struct NearbyDevicesView: View {
                     emptyDiscoveryCard
                 } else if isCompact {
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 12) {
+                        LazyHStack(spacing: 12) {
                             ForEach(peers, id: \.id) { peer in
                                 peerTile(peer, compact: true)
                                     .frame(width: 144)
+                                    .transition(.opacity)
                             }
                         }
                         .padding(.bottom, 2)
+                        .animation(SendriftMotion.smoothEase(reduceMotion: reduceMotion), value: peers.map(\.id))
                     }
                 } else {
                     LazyVGrid(columns: peerColumns, spacing: 12) {
                         ForEach(peers, id: \.id) { peer in
                             peerTile(peer, compact: false)
+                                .transition(.opacity)
                         }
                     }
+                    .animation(SendriftMotion.smoothEase(reduceMotion: reduceMotion), value: peers.map(\.id))
                 }
             }
 
@@ -211,13 +279,25 @@ struct NearbyDevicesView: View {
             : displayOSName(peer.os)
 
         return Button {
-            selectedPeerId = peer.id
+            SendriftHaptics.selection()
+            withAnimation(SendriftMotion.smoothEase(reduceMotion: reduceMotion, duration: SendriftMotion.colorDuration)) {
+                selectedPeerId = peer.id
+            }
         } label: {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Image(systemName: deviceSymbolName(for: peer.os))
-                        .font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(selected ? SendriftColors.onTerracotta : SendriftColors.inkSecondary)
+                    HStack(spacing: 6) {
+                        Image(systemName: deviceSymbolName(for: peer.os))
+                            .font(.system(size: 20, weight: .medium))
+                            .foregroundStyle(selected ? SendriftColors.onTerracotta : SendriftColors.inkSecondary)
+                            .accessibilityHidden(true)
+                        if selected {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(SendriftColors.onTerracotta)
+                                .accessibilityHidden(true)
+                        }
+                    }
                     Spacer()
                     StatusPillView(
                         label: "LAN",
@@ -245,10 +325,11 @@ struct NearbyDevicesView: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(selected ? Color.clear : SendriftColors.border, lineWidth: 1)
+                    .stroke(selected ? Color.clear : SendriftColors.outline, lineWidth: 1)
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.98))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func sendTrayCard(isCompact: Bool) -> some View {
@@ -279,7 +360,9 @@ struct NearbyDevicesView: View {
                     label: "Files",
                     description: "Docs, archives",
                     background: SendriftColors.terracottaContainer,
-                    iconColor: SendriftColors.terracotta,
+                    iconColor: SendriftColors.onTerracottaContainer,
+                    labelColor: SendriftColors.onTerracottaContainer,
+                    descriptionColor: SendriftColors.onTerracottaContainer.opacity(0.88),
                     horizontal: horizontalTile
                 ) {
                     guard let peer = selectedPeer else { return }
@@ -335,19 +418,25 @@ struct NearbyDevicesView: View {
         description: String,
         background: Color,
         iconColor: Color,
+        labelColor: Color = SendriftColors.inkPrimary,
+        descriptionColor: Color = SendriftColors.inkSecondary,
         horizontal: Bool,
         action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
+        Button {
+            SendriftHaptics.impact(.light)
+            action()
+        } label: {
             Group {
                 if horizontal {
                     HStack(spacing: 12) {
                         Image(systemName: systemImage)
                             .font(.system(size: 19, weight: .medium))
                             .foregroundStyle(iconColor)
+                            .accessibilityHidden(true)
                         Text(label)
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(SendriftColors.inkPrimary)
+                            .foregroundStyle(labelColor)
                             .lineLimit(1)
                         Spacer(minLength: 0)
                     }
@@ -359,14 +448,15 @@ struct NearbyDevicesView: View {
                         Image(systemName: systemImage)
                             .font(.system(size: 20, weight: .medium))
                             .foregroundStyle(iconColor)
+                            .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(label)
                                 .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(SendriftColors.inkPrimary)
+                                .foregroundStyle(labelColor)
                                 .lineLimit(1)
                             Text(description)
                                 .font(.caption)
-                                .foregroundStyle(SendriftColors.inkSecondary)
+                                .foregroundStyle(descriptionColor)
                                 .lineLimit(1)
                         }
                     }
@@ -380,7 +470,7 @@ struct NearbyDevicesView: View {
             )
             .opacity(canSend ? 1.0 : 0.5)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.97))
         .disabled(!canSend)
     }
 
@@ -405,6 +495,15 @@ struct NearbyDevicesView: View {
         }
 
         return VStack(spacing: 8) {
+            if isErrorStatus {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(SendriftColors.onDangerContainer)
+                    .accessibilityHidden(true)
+            } else if !isAutoDiscoveryPaused && !reduceMotion {
+                ProgressView()
+                    .tint(SendriftColors.sage)
+            }
             Text(title)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(isErrorStatus ? SendriftColors.onDangerContainer : SendriftColors.inkPrimary)
@@ -415,16 +514,17 @@ struct NearbyDevicesView: View {
                 .multilineTextAlignment(.center)
             if isAutoDiscoveryPaused || isErrorStatus {
                 Button {
+                    SendriftHaptics.impact(.light)
                     onAction(SendriftActionStartDiscovery.shared)
                 } label: {
                     Text(isErrorStatus ? "Try again" : "Resume discovery")
                         .font(.caption.weight(.semibold))
                         .padding(.horizontal, 16)
-                        .frame(height: 38)
+                        .frame(minHeight: 44)
                         .foregroundStyle(SendriftColors.inkPrimary)
                         .background(Capsule().fill(SendriftColors.tonalSurface))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.96))
                 .padding(.top, 4)
             }
         }
@@ -503,184 +603,6 @@ struct NearbyDevicesView: View {
                 kind: .file,
                 textContent: nil
             )
-        }
-    }
-}
-
-private struct TextComposerSheetView: View {
-    let peer: PeerDevice
-    let mode: IosComposerMode
-    let onCancel: () -> Void
-    let onSend: (String) -> Void
-
-    @State private var draftText: String = ""
-    @State private var pasteFeedback: String?
-    @State private var validationError: String?
-
-    private var trimmed: String {
-        draftText.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private var isLink: Bool {
-        guard !trimmed.isEmpty else { return false }
-        return TransferModelsKt.detectTextTransferKind(rawText: trimmed) == .link
-    }
-
-    private var byteCount: Int64 {
-        Int64(trimmed.utf8.count)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(mode == .link ? "Share link" : "Quick note")
-                        .font(.title3.weight(.bold))
-                        .foregroundStyle(SendriftColors.inkPrimary)
-                    Text("To \(peer.name)")
-                        .font(.caption)
-                        .foregroundStyle(SendriftColors.inkSecondary)
-                }
-                Spacer(minLength: 8)
-                if !trimmed.isEmpty {
-                    StatusPillView(
-                        label: isLink ? "Web link" : "Note",
-                        background: isLink ? SendriftColors.terracottaContainer : SendriftColors.tonalSurface,
-                        foreground: isLink ? SendriftColors.onTerracottaContainer : SendriftColors.inkSecondary
-                    )
-                }
-            }
-
-            ZStack(alignment: .topLeading) {
-                TextEditor(text: $draftText)
-                    .scrollContentBackground(.hidden)
-                    .padding(10)
-                    .frame(minHeight: mode == .link ? 72 : 130, maxHeight: 220)
-                    .background(SendriftColors.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .stroke(SendriftColors.border, lineWidth: 1)
-                    )
-                    .onChange(of: draftText) { _, _ in
-                        validationError = nil
-                    }
-
-                if draftText.isEmpty {
-                    Text(mode == .link ? "https://" : "Write a short note or paste a link")
-                        .font(.subheadline)
-                        .foregroundStyle(SendriftColors.inkSecondary)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 18)
-                        .allowsHitTesting(false)
-                }
-            }
-
-            HStack(spacing: 8) {
-                PasteButton(supportedContentTypes: [.url, .utf8PlainText, .plainText, .text]) { providers in
-                    loadPastedText(from: providers)
-                }
-                .tint(SendriftColors.terracotta)
-                .buttonBorderShape(.capsule)
-
-                if !draftText.isEmpty {
-                    Button {
-                        draftText = ""
-                        validationError = nil
-                    } label: {
-                        Text("Clear")
-                            .font(.caption.weight(.semibold))
-                            .padding(.horizontal, 12)
-                            .frame(height: 34)
-                            .foregroundStyle(SendriftColors.inkPrimary)
-                            .background(Capsule().stroke(SendriftColors.border, lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                Spacer()
-
-                Text(trimmed.isEmpty ? "0 B" : "\(trimmed.count) chars · \(formatBytes(byteCount))")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(SendriftColors.inkSecondary)
-            }
-
-            if let validationError {
-                Text(validationError)
-                    .font(.caption)
-                    .foregroundStyle(SendriftColors.danger)
-            }
-
-            if let pasteFeedback {
-                Text(pasteFeedback)
-                    .font(.caption)
-                    .foregroundStyle(SendriftColors.sage)
-            }
-
-            Spacer(minLength: 8)
-
-            HStack(spacing: 12) {
-                Button(action: onCancel) {
-                    Text("Cancel")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 46)
-                        .foregroundStyle(SendriftColors.inkPrimary)
-                        .background(Capsule().fill(SendriftColors.tonalSurface))
-                }
-                .buttonStyle(.plain)
-
-                Button {
-                    if mode == .link && !isLink {
-                        validationError = "Enter a complete URL starting with https:// or http://."
-                    } else {
-                        onSend(trimmed)
-                    }
-                } label: {
-                    Text("Review transfer")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 46)
-                        .foregroundStyle(trimmed.isEmpty ? SendriftColors.inkSecondary : SendriftColors.onTerracotta)
-                        .background(
-                            Capsule().fill(trimmed.isEmpty ? SendriftColors.tonalSurface : SendriftColors.terracotta)
-                        )
-                }
-                .buttonStyle(.plain)
-                .disabled(trimmed.isEmpty)
-            }
-        }
-        .padding(20)
-        .background(SendriftColors.canvas.ignoresSafeArea())
-        .task(id: pasteFeedback) {
-            guard pasteFeedback != nil else { return }
-            try? await Task.sleep(for: .seconds(1.8))
-            pasteFeedback = nil
-        }
-    }
-
-    private func loadPastedText(from providers: [NSItemProvider]) {
-        for provider in providers {
-            if provider.canLoadObject(ofClass: String.self) {
-                _ = provider.loadObject(ofClass: String.self) { text, _ in
-                    guard let text, !text.isEmpty else { return }
-                    Task { @MainActor in
-                        draftText = text
-                        pasteFeedback = "Pasted from clipboard"
-                    }
-                }
-                return
-            }
-            if provider.canLoadObject(ofClass: URL.self) {
-                _ = provider.loadObject(ofClass: URL.self) { url, _ in
-                    guard let urlString = url?.absoluteString, !urlString.isEmpty else { return }
-                    Task { @MainActor in
-                        draftText = urlString
-                        pasteFeedback = "Pasted link from clipboard"
-                    }
-                }
-                return
-            }
         }
     }
 }

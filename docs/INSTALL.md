@@ -12,7 +12,8 @@ Sendrift Web runs directly in any modern Chromium, Firefox, or Safari browser us
 
 1. Open **`/app`** on your hosted Sendrift Web instance (for example, your Cloudflare Pages deployment).
 2. Devices on the same network are discovered automatically, or you can pair across networks with a **6-character room code** or shareable `/app?room=XXXXXX` link.
-3. Want to self-host or deploy your own instance? Follow [docs/WEB_DEPLOYMENT.md](WEB_DEPLOYMENT.md).
+3. If a link leads to **Page not found**, choose **Open Web App** to reach the transfer workspace. If the workspace reports an unexpected error, choose **Reload workspace**.
+4. Want to self-host or deploy your own instance? Follow [docs/WEB_DEPLOYMENT.md](WEB_DEPLOYMENT.md).
 
 ---
 
@@ -21,7 +22,8 @@ Sendrift Web runs directly in any modern Chromium, Firefox, or Safari browser us
 1. Download **`Sendrift-latest.apk`** (or **`Sendrift-v<version>-<code>.apk`**) from [GitHub Releases](https://github.com/Udean777/Sendrift/releases).
 2. Open the downloaded `.apk` file on your Android device.
 3. If prompted, allow your browser or file manager to **Install unknown apps**, then tap **Install**.
-4. Grant **Nearby devices / Wi-Fi** permissions when asked so Sendrift can discover devices on your local network.
+4. Open Sendrift and connect both devices to the same Wi-Fi for automatic discovery. If discovery is paused, tap **Resume discovery**. If discovery reports a network problem, check Wi-Fi and tap **Try again** when offered.
+5. Allow notifications if you want Android to show incoming offers and transfer progress outside the app.
 
 *(The signed `.aab` artifact is also published for Google Play Console distribution.)*
 
@@ -50,8 +52,7 @@ curl -fsSL https://raw.githubusercontent.com/Udean777/Sendrift/main/scripts/inst
 ### Option 2: Homebrew Cask
 
 ```bash
-brew tap Udean777/sendrift https://github.com/Udean777/Sendrift.git
-brew install --cask Udean777/sendrift/sendrift-app
+brew tap Udean777/sendrift https://github.com/Udean777/Sendrift.git && brew install --cask Udean777/sendrift/sendrift-app
 ```
 
 ### Option 3: Manual `.dmg`
@@ -64,7 +65,7 @@ brew install --cask Udean777/sendrift/sendrift-app
      ```bash
      xattr -cr /Applications/Sendrift.app
      ```
-4. On first launch, allow **Local Network** access when prompted so nearby devices can be discovered.
+4. Open **Sendrift** from Applications. If macOS asks for **Local Network** access, allow it so Sendrift can discover nearby devices.
 
 ---
 

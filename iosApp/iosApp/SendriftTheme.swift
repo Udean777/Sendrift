@@ -28,6 +28,7 @@ enum SendriftColors {
     static let tonalSurface = adaptive(light: 0xEAE3D5, dark: 0x2B2A24)
     static let insetHigh = adaptive(light: 0xDED5C6, dark: 0x3B3933)
     static let border = adaptive(light: 0xD8CFC0, dark: 0x59413C)
+    static let outline = adaptive(light: 0x8D716B, dark: 0xA88A84)
     static let inkPrimary = adaptive(light: 0x1F2421, dark: 0xE7E2D9)
     static let inkSecondary = adaptive(light: 0x575D59, dark: 0xE1BFB8)
 
@@ -110,6 +111,7 @@ struct StatusPillView: View {
     var systemImage: String? = nil
     var showDot: Bool = false
     var dotColor: Color? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 5) {
@@ -117,9 +119,11 @@ struct StatusPillView: View {
                 Circle()
                     .fill(dotColor ?? foreground)
                     .frame(width: 6, height: 6)
+                    .accessibilityHidden(true)
             } else if let systemImage {
                 Image(systemName: systemImage)
                     .font(.system(size: 11, weight: .semibold))
+                    .accessibilityHidden(true)
             }
             Text(label)
                 .font(.caption.weight(.medium))
@@ -129,6 +133,7 @@ struct StatusPillView: View {
         .padding(.vertical, 5)
         .background(Capsule().fill(background))
         .foregroundStyle(foreground)
+        .animation(SendriftMotion.smoothEase(reduceMotion: reduceMotion, duration: SendriftMotion.colorDuration), value: label)
     }
 }
 
@@ -137,7 +142,7 @@ struct CircleIconButtonView: View {
     let accessibilityLabel: String
     var background: Color = SendriftColors.surface
     var foreground: Color = SendriftColors.inkPrimary
-    var size: CGFloat = 38
+    var size: CGFloat = 44
     var disabled: Bool = false
     let action: () -> Void
 
@@ -148,9 +153,10 @@ struct CircleIconButtonView: View {
                 .foregroundStyle(disabled ? foreground.opacity(0.45) : foreground)
                 .frame(width: size, height: size)
                 .background(Circle().fill(background))
-                .overlay(Circle().stroke(SendriftColors.border, lineWidth: 1))
+                .overlay(Circle().stroke(SendriftColors.outline, lineWidth: 1))
+                .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.94))
         .disabled(disabled)
         .accessibilityLabel(accessibilityLabel)
     }
@@ -161,6 +167,7 @@ struct TransferProgressBarView: View {
     var color: Color = SendriftColors.terracotta
     var trackColor: Color = SendriftColors.tonalSurface
     var height: CGFloat = 10
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let clamped = max(0.0, min(1.0, progress))
@@ -171,9 +178,13 @@ struct TransferProgressBarView: View {
                 Capsule()
                     .fill(color)
                     .frame(width: proxy.size.width * clamped)
+                    .animation(SendriftMotion.progressAnimation(reduceMotion: reduceMotion), value: clamped)
             }
         }
         .frame(height: height)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Transfer progress")
+        .accessibilityValue("\(Int(clamped * 100)) percent")
     }
 }
 
@@ -285,6 +296,8 @@ struct SegmentedVerificationCodeView: View {
                 }
             }
             .frame(maxWidth: 280)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Verification code \(digits.joined(separator: " "))")
 
             HStack(spacing: 8) {
                 StatusPillView(
@@ -298,6 +311,7 @@ struct SegmentedVerificationCodeView: View {
                     Text(secondsRemaining > 0 ? "\(secondsRemaining)s left" : "Expired")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(SendriftColors.inkSecondary)
+                        .contentTransition(.numericText())
                 }
             }
         }
@@ -308,7 +322,7 @@ struct SegmentedVerificationCodeView: View {
                 let rem = max(0, Int((expiresAtMs - nowMs + 999) / 1000))
                 secondsRemaining = rem
                 if rem <= 0 { break }
-                try? await Task.sleep(for: .milliseconds(250))
+                try? await Task.sleep(for: .milliseconds(1000))
             }
         }
     }

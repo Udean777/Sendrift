@@ -5,6 +5,8 @@ import Shared
 struct HistoryView: View {
     let historyRecords: [TransferHistoryRecord]
     let searchQuery: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     let selectedStatusFilter: TransferRecordStatus?
     var horizontalPadding: CGFloat = 20
     var bottomPadding: CGFloat = 24
@@ -12,6 +14,7 @@ struct HistoryView: View {
 
     @Environment(\.openURL) private var openURL
     @State private var copiedRecordId: String?
+    @State private var showClearAllConfirm = false
 
     private static let dateFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -43,15 +46,18 @@ struct HistoryView: View {
                         } label: {
                             Image(systemName: "xmark.circle.fill")
                                 .foregroundStyle(SendriftColors.inkSecondary)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.92))
                         .accessibilityLabel("Clear search")
                     }
                 }
-                .padding(.horizontal, 14)
-                .frame(height: 44)
+                .padding(.leading, 14)
+                .padding(.trailing, searchQuery.isEmpty ? 14 : 2)
+                .frame(minHeight: 44)
                 .background(Capsule().fill(SendriftColors.surface))
-                .overlay(Capsule().stroke(SendriftColors.border, lineWidth: 1))
+                .overlay(Capsule().stroke(SendriftColors.outline, lineWidth: 1))
 
                 // Outcome Filter Chips
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -79,6 +85,22 @@ struct HistoryView: View {
                         .font(.caption)
                         .foregroundStyle(SendriftColors.inkSecondary)
                         .multilineTextAlignment(.center)
+                        if !searchQuery.isEmpty || selectedStatusFilter != nil {
+                            Button {
+                                SendriftHaptics.selection()
+                                onAction(SendriftActionUpdateSearchQuery(query: ""))
+                                onAction(SendriftActionSelectStatusFilter(status: nil))
+                            } label: {
+                                Text("Clear filters")
+                                    .font(.caption.weight(.semibold))
+                                    .padding(.horizontal, 16)
+                                    .frame(minHeight: 44)
+                                    .foregroundStyle(SendriftColors.inkPrimary)
+                                    .background(Capsule().fill(SendriftColors.tonalSurface))
+                            }
+                            .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.96))
+                            .padding(.top, 4)
+                        }
                     }
                     .frame(maxWidth: .infinity)
                     .padding(20)
@@ -95,22 +117,48 @@ struct HistoryView: View {
             .padding(.top, 4)
             .padding(.bottom, bottomPadding)
         }
+        .overlay {
+            SendriftAlertModal(
+                isPresented: showClearAllConfirm,
+                title: "Clear transfer history?",
+                description: "This removes all locally stored transfer records on this device. This action cannot be undone.",
+                confirmLabel: "Clear all",
+                destructive: true,
+                onDismiss: { showClearAllConfirm = false },
+                onConfirm: {
+                    showClearAllConfirm = false
+                    onAction(SendriftActionClearAllHistory.shared)
+                }
+            ) {
+                EmptyView()
+            }
+        }
     }
 
     private func filterChip(title: String, status: TransferRecordStatus?) -> some View {
         let selected = selectedStatusFilter == status
         return Button {
+            SendriftHaptics.selection()
             onAction(SendriftActionSelectStatusFilter(status: status))
         } label: {
-            Text(title)
-                .font(.caption.weight(.medium))
-                .padding(.horizontal, 14)
-                .frame(height: 36)
-                .foregroundStyle(selected ? SendriftColors.onTerracotta : SendriftColors.inkSecondary)
-                .background(Capsule().fill(selected ? SendriftColors.terracotta : SendriftColors.surface))
-                .overlay(Capsule().stroke(selected ? Color.clear : SendriftColors.border, lineWidth: 1))
+            HStack(spacing: 4) {
+                if selected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 11, weight: .bold))
+                        .accessibilityHidden(true)
+                }
+                Text(title)
+                    .font(.caption.weight(.medium))
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .foregroundStyle(selected ? SendriftColors.onTerracotta : SendriftColors.inkSecondary)
+            .background(Capsule().fill(selected ? SendriftColors.terracotta : SendriftColors.surface))
+            .overlay(Capsule().stroke(selected ? Color.clear : SendriftColors.outline, lineWidth: 1))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.96))
+        .animation(SendriftMotion.smoothEase(reduceMotion: reduceMotion, duration: SendriftMotion.colorDuration), value: selected)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private var localSummaryRow: some View {
@@ -119,9 +167,24 @@ struct HistoryView: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(SendriftColors.inkPrimary)
             Spacer(minLength: 8)
-            Text("Stored locally on this device")
+            Text("Stored locally")
                 .font(.caption)
                 .foregroundStyle(SendriftColors.inkSecondary)
+                .lineLimit(1)
+            if !historyRecords.isEmpty {
+                Button {
+                    SendriftHaptics.selection()
+                    showClearAllConfirm = true
+                } label: {
+                    Text("Clear all")
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 44)
+                        .foregroundStyle(SendriftColors.onDangerContainer)
+                        .background(Capsule().fill(SendriftColors.dangerContainer))
+                }
+                .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.96))
+            }
         }
         .padding(.horizontal, 4)
     }
@@ -134,6 +197,18 @@ struct HistoryView: View {
             avatarBg = SendriftColors.dangerContainer
             avatarFg = SendriftColors.onDangerContainer
             avatarIcon = "exclamationmark.circle"
+        } else if record.itemKind == .link {
+            avatarBg = SendriftColors.tonalSurface
+            avatarFg = SendriftColors.inkSecondary
+            avatarIcon = "link"
+        } else if record.mimeType.lowercased().hasPrefix("image/") {
+            avatarBg = SendriftColors.sageContainer
+            avatarFg = SendriftColors.onSageContainer
+            avatarIcon = "photo"
+        } else if record.itemKind == .file || record.itemKind == .media {
+            avatarBg = SendriftColors.tonalSurface
+            avatarFg = SendriftColors.inkSecondary
+            avatarIcon = "doc"
         } else if record.isIncoming && record.status == .completed {
             avatarBg = SendriftColors.terracottaContainer
             avatarFg = SendriftColors.onTerracottaContainer
@@ -195,12 +270,13 @@ struct HistoryView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(textContent)
                         .font(isLink ? .caption.monospaced() : .caption)
-                        .foregroundStyle(isLink ? SendriftColors.terracotta : SendriftColors.inkPrimary)
+                        .foregroundStyle(isLink ? SendriftColors.onTerracottaContainer : SendriftColors.inkPrimary)
                         .lineLimit(4)
                         .textSelection(.enabled)
 
                     HStack(spacing: 8) {
                         Button {
+                            SendriftHaptics.impact(.light)
                             UIPasteboard.general.string = textContent
                             copiedRecordId = record.id
                             Task {
@@ -211,11 +287,12 @@ struct HistoryView: View {
                             Label(isCopied ? "Copied" : "Copy", systemImage: isCopied ? "checkmark" : "doc.on.doc")
                                 .font(.caption.weight(.semibold))
                                 .frame(maxWidth: .infinity)
-                                .frame(height: 36)
+                                .frame(minHeight: 44)
                                 .foregroundStyle(SendriftColors.inkPrimary)
-                                .background(Capsule().stroke(SendriftColors.border, lineWidth: 1))
+                                .background(Capsule().stroke(SendriftColors.outline, lineWidth: 1))
+                                .contentTransition(.symbolEffect(.replace))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.97))
 
                         if isLink, let url = URL(string: textContent) {
                             Button {
@@ -224,11 +301,11 @@ struct HistoryView: View {
                                 Label("Open link", systemImage: "arrow.up.right")
                                     .font(.caption.weight(.semibold))
                                     .frame(maxWidth: .infinity)
-                                    .frame(height: 36)
+                                    .frame(minHeight: 44)
                                     .foregroundStyle(SendriftColors.onTerracotta)
                                     .background(Capsule().fill(SendriftColors.terracotta))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.97))
                         }
                     }
                 }
@@ -247,14 +324,16 @@ struct HistoryView: View {
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(SendriftColors.inkSecondary)
                 Button {
+                    SendriftHaptics.impact(.light)
                     onAction(SendriftActionDeleteHistoryRecord(recordId: record.id))
                 } label: {
                     Image(systemName: "trash")
-                        .font(.system(size: 13))
+                        .font(.system(size: 14))
                         .foregroundStyle(SendriftColors.inkSecondary)
-                        .frame(width: 30, height: 30)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.92))
                 .accessibilityLabel("Delete \(record.fileName)")
             }
         }

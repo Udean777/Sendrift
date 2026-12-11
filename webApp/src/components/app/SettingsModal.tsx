@@ -1,0 +1,128 @@
+import type { RoomMode } from '../../lib/webrtc/signalingClient';
+import { SendriftModal } from './SendriftOverlays';
+import { Icon } from './WorkspaceUI';
+
+export interface SettingsModalProps {
+  open: boolean;
+  editingName: string;
+  networkLabel: string;
+  roomMode: RoomMode;
+  roomCodeInput: string;
+  activeRoomCode: string | null;
+  inviteCopied: boolean;
+  darkTheme: boolean;
+  busy: boolean;
+  onClose: () => void;
+  onChangeEditingName: (value: string) => void;
+  onSaveDeviceName: () => void;
+  onSwitchToAutoLan: () => void;
+  onGenerateRoom: () => void;
+  onChangeRoomCodeInput: (value: string) => void;
+  onJoinRoom: (code: string) => void;
+  onCopyInviteLink: () => void;
+  onToggleTheme: () => void;
+}
+
+export function SettingsModal({
+  open,
+  editingName,
+  networkLabel,
+  roomMode,
+  roomCodeInput,
+  activeRoomCode,
+  inviteCopied,
+  darkTheme,
+  busy,
+  onClose,
+  onChangeEditingName,
+  onSaveDeviceName,
+  onSwitchToAutoLan,
+  onGenerateRoom,
+  onChangeRoomCodeInput,
+  onJoinRoom,
+  onCopyInviteLink,
+  onToggleTheme,
+}: SettingsModalProps) {
+  return (
+    <SendriftModal
+      open={open}
+      titleId="workspace-settings"
+      variant="sheet"
+      closeOnBackdrop
+      onClose={onClose}
+    >
+      <div className="sr-form">
+        <div className="sr-between">
+          <h2 id="workspace-settings" className="sr-headline">Device and connection</h2>
+          <button type="button" className="sr-icon-button" aria-label="Close settings" onClick={onClose}>
+            <Icon name="close" />
+          </button>
+        </div>
+        <form
+          className="sr-section"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSaveDeviceName();
+          }}
+        >
+          <label className="sr-text-label" htmlFor="workspace-device-name">Device name</label>
+          <div className="sr-settings-row">
+            <input
+              id="workspace-device-name"
+              value={editingName}
+              maxLength={48}
+              onChange={(event) => onChangeEditingName(event.target.value)}
+            />
+            <button className="sr-button" type="submit">Save name</button>
+          </div>
+        </form>
+        <div className="sr-section">
+          <h3 className="sr-text-label">Connection · {networkLabel}</h3>
+          <div className="sr-settings-row">
+            <button
+              type="button"
+              className={`sr-button ${roomMode === 'lan' ? 'sr-primary' : ''}`}
+              disabled={busy}
+              onClick={onSwitchToAutoLan}
+            >
+              Local network
+            </button>
+            <button type="button" className="sr-button" disabled={busy} onClick={onGenerateRoom}>
+              New room code
+            </button>
+          </div>
+          <form
+            className="sr-section"
+            onSubmit={(event) => {
+              event.preventDefault();
+              onJoinRoom(roomCodeInput);
+            }}
+          >
+            <label className="sr-text-label" htmlFor="workspace-room-code">Room code</label>
+            <div className="sr-settings-row">
+              <input
+                id="workspace-room-code"
+                value={roomCodeInput}
+                maxLength={6}
+                placeholder="6-character code"
+                onChange={(event) => onChangeRoomCodeInput(event.target.value.toUpperCase())}
+              />
+              <button className="sr-button" type="submit" disabled={busy}>Join</button>
+            </div>
+          </form>
+          {activeRoomCode && (
+            <button type="button" className="sr-button" onClick={onCopyInviteLink}>
+              <Icon name="link" />{inviteCopied ? 'Invite link copied' : 'Copy invite link'}
+            </button>
+          )}
+        </div>
+        <div className="sr-between">
+          <button type="button" className="sr-button" onClick={onToggleTheme}>
+            <Icon name={darkTheme ? 'light_mode' : 'dark_mode'} />{darkTheme ? 'Light theme' : 'Dark theme'}
+          </button>
+          <a href="/" className="sr-text-button">Sendrift website <Icon name="arrow_outward" /></a>
+        </div>
+      </div>
+    </SendriftModal>
+  );
+}

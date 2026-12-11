@@ -18,10 +18,10 @@ const mobileLinks: Array<{ href: string; label: string; key: NonNullable<Props['
 ---
 
 <header class="sticky top-0 z-40 border-b border-[var(--sr-border)] bg-[var(--sr-surface)]/95 backdrop-blur-md">
-  <div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+  <div class="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-6 sm:py-3">
     <a
       href="/"
-      class="inline-flex items-center gap-2.5 rounded-lg px-1 py-0.5 text-lg font-bold tracking-tight text-[var(--sr-ink)] no-underline"
+      class="inline-flex shrink-0 items-center gap-2 rounded-lg px-1 py-0.5 text-base font-bold tracking-tight text-[var(--sr-ink)] no-underline sm:gap-2.5 sm:text-lg"
     >
       <span class="inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg" aria-hidden="true">
         <svg class="h-8 w-8" viewBox="0 0 100 100" fill="none">
@@ -46,7 +46,7 @@ const mobileLinks: Array<{ href: string; label: string; key: NonNullable<Props['
                 href={item.href}
                 aria-current={isActive ? 'page' : undefined}
                 class:list={[
-                  'rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors no-underline',
+                  'inline-flex min-h-11 items-center rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors no-underline',
                   isActive
                     ? 'bg-[var(--sr-primary-container)] text-[var(--sr-on-primary-container)]'
                     : 'text-[var(--sr-muted)] hover:bg-[var(--sr-surface-variant)] hover:text-[var(--sr-ink)]',
@@ -63,7 +63,7 @@ const mobileLinks: Array<{ href: string; label: string; key: NonNullable<Props['
         type="button"
         id="sr-theme-toggle"
         aria-label="Toggle color theme"
-        class="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg border border-[var(--sr-border)] bg-[var(--sr-surface-variant)] text-[var(--sr-ink)] transition-colors hover:border-[var(--sr-primary)]"
+        class="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg border border-[var(--sr-control-border)] bg-[var(--sr-surface-variant)] text-[var(--sr-ink)] transition hover:border-[var(--sr-primary)] active:scale-95"
       >
         <svg class="h-4 w-4 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z" />
@@ -77,7 +77,7 @@ const mobileLinks: Array<{ href: string; label: string; key: NonNullable<Props['
       <a
         href="/app"
         aria-current={activeNav === 'app' ? 'page' : undefined}
-        class="inline-flex min-h-11 items-center rounded-full bg-[var(--sr-primary)] px-3 py-2 text-xs font-semibold text-[var(--sr-on-primary)] no-underline transition-opacity hover:opacity-90 sm:px-3.5 sm:text-sm"
+        class="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full bg-[var(--sr-primary)] px-3 py-2 text-xs font-semibold text-[var(--sr-on-primary)] no-underline transition hover:opacity-90 active:scale-[0.97] sm:px-3.5 sm:text-sm"
       >
         Open Web App
       </a>
@@ -85,10 +85,10 @@ const mobileLinks: Array<{ href: string; label: string; key: NonNullable<Props['
       <button
         type="button"
         id="sr-mobile-menu-toggle"
-        aria-label="Toggle navigation menu"
+        aria-label="Menu"
         aria-expanded="false"
         aria-controls="sr-mobile-nav"
-        class="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg border border-[var(--sr-border)] bg-[var(--sr-surface-variant)] text-[var(--sr-ink)] sm:hidden"
+        class="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg border border-[var(--sr-control-border)] bg-[var(--sr-surface-variant)] text-[var(--sr-ink)] transition active:scale-95 sm:hidden"
       >
         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M4 7h16M4 12h16M4 17h16" />
@@ -141,11 +141,19 @@ const mobileLinks: Array<{ href: string; label: string; key: NonNullable<Props['
     const menuBtn = document.getElementById('sr-mobile-menu-toggle');
     const mobileNav = document.getElementById('sr-mobile-nav');
     if (menuBtn && mobileNav) {
+      const setMenuOpen = (open) => {
+        menuBtn.setAttribute('aria-expanded', String(open));
+        mobileNav.hidden = !open;
+      };
       menuBtn.addEventListener('click', () => {
         const isExpanded = menuBtn.getAttribute('aria-expanded') === 'true';
-        const nextExpanded = !isExpanded;
-        menuBtn.setAttribute('aria-expanded', String(nextExpanded));
-        mobileNav.hidden = !nextExpanded;
+        setMenuOpen(!isExpanded);
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && menuBtn.getAttribute('aria-expanded') === 'true') {
+          setMenuOpen(false);
+          menuBtn.focus();
+        }
       });
     }
   })();

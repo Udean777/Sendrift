@@ -5,9 +5,11 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import androidx.core.net.toUri
+import id.sendrift.com.R
 import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.domain.createTextTransferItem
@@ -90,12 +92,23 @@ internal suspend fun resolveTransferItems(
         }
     }
 
-internal fun copyTextToClipboard(
+internal fun copyTextWithFeedback(
     context: Context,
     text: String,
+    onShowMessage: (SendriftMessage) -> Unit,
 ) {
-    val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-    manager.setPrimaryClip(ClipData.newPlainText("Sendrift", text))
+    val manager = context.getSystemService(ClipboardManager::class.java)
+    val copied =
+        if (manager != null) {
+            runCatching { manager.setPrimaryClip(ClipData.newPlainText("Sendrift", text)) }.isSuccess
+        } else {
+            false
+        }
+    if (!copied) {
+        onShowMessage(SendriftMessage(context.getString(R.string.clipboard_copy_failed), SendriftMessageTone.ERROR))
+    } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+        onShowMessage(SendriftMessage(context.getString(R.string.clipboard_copied), SendriftMessageTone.SUCCESS))
+    }
 }
 
 internal fun openUriExternal(

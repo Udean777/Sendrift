@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { type TransferHistoryRecord, type TransferRecordStatus, formatBytes } from '../../lib/transfer/models';
+import { SendriftConfirmModal } from './SendriftOverlays';
 import { Icon } from './WorkspaceUI';
 
 interface HistoryPanelProps {
   records: TransferHistoryRecord[];
+  loading?: boolean;
   onDeleteRecord: (id: string) => void;
   onClearAll: () => void;
 }
@@ -28,10 +30,11 @@ function recordDate(value: number) {
   }).format(date);
 }
 
-export function HistoryPanel({ records, onDeleteRecord, onClearAll }: HistoryPanelProps) {
+export function HistoryPanel({ records, loading = false, onDeleteRecord, onClearAll }: HistoryPanelProps) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<TransferRecordStatus | 'ALL'>('ALL');
   const [direction, setDirection] = useState<'ALL' | 'SENT' | 'RECEIVED'>('ALL');
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const search = query.trim().toLowerCase();
   const filtered = records.filter((record) =>
     (filter === 'ALL' || filter === record.status)
@@ -62,20 +65,22 @@ export function HistoryPanel({ records, onDeleteRecord, onClearAll }: HistoryPan
           {records.length > 0 && (
             <div className="sr-inline sr-history-actions">
               <label htmlFor="sr-history-direction" className="sr-only">Filter by direction</label>
-              <select
-                id="sr-history-direction"
-                className="sr-history-select"
-                value={direction}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setDirection(value === 'SENT' || value === 'RECEIVED' ? value : 'ALL');
-                }}
-              >
-                <option value="ALL">All directions</option>
-                <option value="SENT">Sent</option>
-                <option value="RECEIVED">Received</option>
-              </select>
-              <button type="button" className="sr-pill-action sr-pill-danger" onClick={onClearAll}>
+              <span className="sr-direction-field">
+                <select
+                  id="sr-history-direction"
+                  className="sr-history-select"
+                  value={direction}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setDirection(value === 'SENT' || value === 'RECEIVED' ? value : 'ALL');
+                  }}
+                >
+                  <option value="ALL">All directions</option>
+                  <option value="SENT">Sent</option>
+                  <option value="RECEIVED">Received</option>
+                </select>
+              </span>
+              <button type="button" className="sr-pill-action sr-pill-danger" onClick={() => setConfirmClearOpen(true)}>
                 Clear all
               </button>
             </div>
@@ -84,20 +89,28 @@ export function HistoryPanel({ records, onDeleteRecord, onClearAll }: HistoryPan
       </div>
 
       <div className="sr-between sr-history-summary">
-        <span className="sr-label">
+        <h2 className="sr-section-heading">
           {filtered.length} {filtered.length === 1 ? 'transfer' : 'transfers'}
           {filtered.length !== records.length ? ` of ${records.length}` : ''}
-        </span>
+        </h2>
         <span className="sr-label sr-muted">Stored locally in this browser</span>
       </div>
 
-      {filtered.length ? (
+      {loading && records.length === 0 ? (
+        <div className="sr-card sr-empty" role="status" aria-live="polite">
+          <p className="sr-heading-label">Loading history</p>
+          <p className="sr-small sr-muted">Reading locally stored transfer records.</p>
+        </div>
+      ) : filtered.length ? (
         <ul className="sr-history-list" aria-label="Past transfers">
           {filtered.map((record) => {
             const status = statuses.find(({ value }) => value === record.status);
             const incoming = record.direction === 'RECEIVED';
-            const icon = record.status === 'FAILED' ? 'error' : incoming ? 'download' : 'upload';
-            const tone = record.status === 'FAILED' ? 'sr-danger' : incoming && record.status === 'COMPLETED' ? 'sr-accent-fill' : 'sr-badge-neutral';
+            const summary = record.summary.toLowerCase();
+            const isLink = summary.startsWith('link (') || /^https?:\/\//.test(summary);
+            const isImage = /\.(png|jpe?g|gif|webp|avif|heic|bmp)(?:\s|$)/i.test(summary);
+            const icon = record.status === 'FAILED' ? 'error' : isLink ? 'link' : isImage ? 'image' : incoming ? 'download' : 'upload';
+            const tone = record.status === 'FAILED' ? 'sr-danger' : icon === 'image' ? 'sr-good' : icon === 'download' && record.status === 'COMPLETED' ? 'sr-accent-fill' : 'sr-badge-neutral';
             return (
               <li key={record.id} className="sr-card sr-history-record">
                 <div className="sr-history-heading">
@@ -132,8 +145,34 @@ export function HistoryPanel({ records, onDeleteRecord, onClearAll }: HistoryPan
         <div className="sr-card sr-empty">
           <p className="sr-heading-label">{records.length ? 'No matching transfers' : 'No transfers yet'}</p>
           <p className="sr-small sr-muted">{records.length ? 'Try a different search or filter.' : 'Transfer outcomes appear here automatically.'}</p>
+          {records.length > 0 && (
+            <button
+              type="button"
+              className="sr-button"
+              onClick={() => {
+                setQuery('');
+                setFilter('ALL');
+                setDirection('ALL');
+              }}
+            >
+              Clear filters
+            </button>
+          )}
         </div>
       )}
+
+      <SendriftConfirmModal
+        open={confirmClearOpen}
+        title="Clear transfer history?"
+        description="This removes all locally stored transfer records from this browser. This action cannot be undone."
+        confirmLabel="Clear all"
+        destructive
+        onCancel={() => setConfirmClearOpen(false)}
+        onConfirm={() => {
+          setConfirmClearOpen(false);
+          onClearAll();
+        }}
+      />
     </section>
   );
 }

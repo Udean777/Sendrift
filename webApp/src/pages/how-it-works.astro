@@ -18,12 +18,12 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
   jsonLd={breadcrumbSchema}
   activeNav="how-it-works"
 >
-  <article class="mx-auto max-w-4xl px-4 py-12 sm:px-6 sm:py-16">
+  <article class="mx-auto max-w-4xl px-4 py-9 sm:px-6 sm:py-14 lg:py-16">
     <header class="space-y-4 border-b border-[var(--sr-border)] pb-8">
       <span class="inline-flex rounded-full bg-[var(--sr-primary-container)] px-3 py-1 text-xs font-semibold text-[var(--sr-on-primary-container)]">
         Architecture &amp; Protocol
       </span>
-      <h1 class="text-3xl font-bold tracking-tight text-[var(--sr-ink)] sm:text-4xl">
+      <h1 class="text-[clamp(1.9rem,7vw,2.5rem)] font-bold leading-tight tracking-tight text-[var(--sr-ink)]">
         How Sendrift transfers files peer-to-peer
       </h1>
       <p class="text-base leading-relaxed text-[var(--sr-muted)]">
@@ -31,17 +31,23 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
       </p>
     </header>
 
-    <div class="mt-10 space-y-10">
-      <section class="space-y-3">
-        <h2 class="text-xl font-bold text-[var(--sr-ink)]">1. Discovery: Native mDNS vs. Web Signaling</h2>
+    <nav aria-label="Transfer stages" class="mt-6 flex flex-wrap gap-2 text-sm font-semibold text-[var(--sr-primary)]">
+      <a class="inline-flex min-h-11 items-center rounded-lg px-3 hover:underline focus-visible:outline" href="#discovery">Discovery</a>
+      <a class="inline-flex min-h-11 items-center rounded-lg px-3 hover:underline focus-visible:outline" href="#confirmation">Confirmation</a>
+      <a class="inline-flex min-h-11 items-center rounded-lg px-3 hover:underline focus-visible:outline" href="#streaming">Streaming</a>
+    </nav>
+
+    <div class="mt-8 space-y-8 sm:mt-10 sm:space-y-10">
+      <section id="discovery" tabindex="-1" class="space-y-3 rounded-lg transition-colors target:bg-[var(--sr-surface-variant)]">
+        <h2 class="text-lg font-bold leading-snug text-[var(--sr-ink)] sm:text-xl">1. Discovery: Native mDNS vs. Web Signaling</h2>
         <div class="grid gap-4 sm:grid-cols-2">
-          <div class="rounded-[20px] border border-[var(--sr-border)] bg-[var(--sr-surface)] p-5">
+          <div class="min-w-0 rounded-[20px] border border-[var(--sr-border)] bg-[var(--sr-surface)] p-4 sm:p-5">
             <h3 class="text-sm font-bold text-[var(--sr-ink)]">Native Apps (Android, iOS, Desktop)</h3>
             <p class="mt-2 text-sm leading-relaxed text-[var(--sr-muted)]">
               Devices advertise <code class="font-mono text-xs text-[var(--sr-ink)]">_sendrift._tcp</code> over mDNS/Bonjour while in the foreground and discover peers directly on your local Wi-Fi or Ethernet subnet—no internet required.
             </p>
           </div>
-          <div class="rounded-[20px] border border-[var(--sr-border)] bg-[var(--sr-surface)] p-5">
+          <div class="min-w-0 rounded-[20px] border border-[var(--sr-border)] bg-[var(--sr-surface)] p-4 sm:p-5">
             <h3 class="text-sm font-bold text-[var(--sr-ink)]">Sendrift Web (Browsers)</h3>
             <p class="mt-2 text-sm leading-relaxed text-[var(--sr-muted)]">
               Because browsers sandbox mDNS and raw TCP sockets, Sendrift Web uses an ephemeral WebSocket signaling room (matching same-network peers via a daily-salted IP hash, or pairing across networks via a 6-character room code).
@@ -50,8 +56,8 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
         </div>
       </section>
 
-      <section class="space-y-3">
-        <h2 class="text-xl font-bold text-[var(--sr-ink)]">2. Two-Way Confirmation &amp; 4-Digit Code</h2>
+      <section id="confirmation" tabindex="-1" class="space-y-3 rounded-lg transition-colors target:bg-[var(--sr-surface-variant)]">
+        <h2 class="text-lg font-bold leading-snug text-[var(--sr-ink)] sm:text-xl">2. Two-Way Confirmation &amp; 4-Digit Code</h2>
         <ol class="list-decimal space-y-2.5 pl-5 text-sm leading-relaxed text-[var(--sr-muted)]">
           <li>
             <strong class="text-[var(--sr-ink)]">Sender confirmation:</strong> You pick files, text, or a link and confirm the target device before an offer leaves your device.
@@ -65,14 +71,14 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
         </ol>
       </section>
 
-      <section class="space-y-3">
-        <h2 class="text-xl font-bold text-[var(--sr-ink)]">3. Direct Encrypted Chunk Streaming</h2>
+      <section id="streaming" tabindex="-1" class="space-y-3 rounded-lg transition-colors target:bg-[var(--sr-surface-variant)]">
+        <h2 class="text-lg font-bold leading-snug text-[var(--sr-ink)] sm:text-xl">3. Direct Encrypted Chunk Streaming</h2>
         <p class="text-sm leading-relaxed text-[var(--sr-muted)]">
           Once accepted, Sendrift streams framed 16 KB–64 KB chunks directly between devices with live Mbps throughput calculation and cancellation support from either side. On the Web, all file bytes travel over DTLS-encrypted <code class="font-mono text-xs text-[var(--sr-ink)]">RTCDataChannel</code> streams with <code class="font-mono text-xs text-[var(--sr-ink)]">bufferedAmount</code> backpressure control—never touching an intermediary file server.
         </p>
       </section>
 
-      <section class="rounded-[20px] border border-[var(--sr-border)] bg-[var(--sr-surface)] p-6">
+      <section class="rounded-[20px] border border-[var(--sr-border)] bg-[var(--sr-surface)] p-4 sm:p-6">
         <h2 class="text-lg font-bold text-[var(--sr-ink)]">Ready to try it right now?</h2>
         <p class="mt-1 text-sm text-[var(--sr-muted)]">
           Open the browser transfer workspace or grab the native installers for your devices.
@@ -80,13 +86,13 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
         <div class="mt-4 flex flex-wrap gap-3">
           <a
             href="/app"
-            class="inline-flex items-center rounded-full bg-[var(--sr-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--sr-on-primary)] no-underline hover:opacity-90"
+            class="inline-flex min-h-11 items-center rounded-full bg-[var(--sr-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--sr-on-primary)] no-underline transition hover:opacity-90 active:scale-[0.97]"
           >
             Open Web App
           </a>
           <a
             href="/download"
-            class="inline-flex items-center rounded-xl border border-[var(--sr-border)] bg-[var(--sr-surface-variant)] px-4 py-2.5 text-sm font-semibold text-[var(--sr-ink)] no-underline hover:border-[var(--sr-primary)]"
+            class="inline-flex min-h-11 items-center rounded-xl border border-[var(--sr-control-border)] bg-[var(--sr-surface-variant)] px-4 py-2.5 text-sm font-semibold text-[var(--sr-ink)] no-underline transition hover:border-[var(--sr-primary)] active:scale-[0.97]"
           >
             Download Apps
           </a>

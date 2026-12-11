@@ -47,6 +47,8 @@ export class SignalingClient {
   private reconnectAttempt = 0;
   private reconnectTimer: number | null = null;
   private heartbeatTimer: number | null = null;
+  private connectionTimeout: number | null = null;
+  private pongTimeout: number | null = null;
 
   constructor(private readonly options: SignalingClientOptions) {
     this.deviceName = options.deviceName;
@@ -62,14 +64,7 @@ export class SignalingClient {
   disconnect(): void {
     this.closedByUser = true;
     this.clearTimers();
-    if (this.ws) {
-      try {
-        this.ws.close(1000, 'Client disconnected');
-      } catch {
-        // Ignore close error
-      }
-      this.ws = null;
-    }
+    this.closeSocket('Client disconnected');
     this.peers = [];
     this.options.onPeersChange([]);
     this.options.onStatusChange('disconnected');
@@ -79,19 +74,22 @@ export class SignalingClient {
     this.roomCode = roomCode ? roomCode.trim().toUpperCase() : null;
     this.reconnectAttempt = 0;
     this.clearTimers();
-    if (this.ws) {
-      try {
-        this.ws.close(1000, 'Switching room');
-      } catch {
-        // Ignore close error
-      }
-      this.ws = null;
-    }
+    this.closeSocket('Switching room');
     this.peers = [];
     this.options.onPeersChange([]);
     if (!this.closedByUser) {
       this.openSocket(false);
     }
+  }
+
+  private closeSocket(reason: string): void {
+    if (!this.ws) return;
+    try {
+      this.ws.close(1000, reason);
+    } catch {
+      // Closing an already-closing or errored WebSocket is safe to ignore.
+    }
+    this.ws = null;
   }
 
   rename(name: string): void {
@@ -148,15 +146,9 @@ export class SignalingClient {
 
     this.ws = socket;
     socket.binaryType = 'arraybuffer';
-
-    socket.onopen = () => {
-      if (this.ws !== socket) return;
-      this.reconnectAttempt = 0;
-      this.options.onStatusChange('connected');
-      this.heartbeatTimer = window.setInterval(() => {
-        this.sendRaw({ type: 'ping' });
-      }, 25_000);
-    };
+    this.connectionTimeout = window.setTimeout(() => {
+      if (this.ws === socket) this.retrySocket(socket);
+    }, 10_000);
 
     socket.onmessage = (event) => {
       if (this.ws !== socket) return;
@@ -179,32 +171,43 @@ export class SignalingClient {
 
     socket.onerror = () => {
       if (this.ws !== socket) return;
-      this.options.onError('Signaling connection interrupted.');
+      this.retrySocket(socket);
     };
 
-    socket.onclose = () => {
-      if (this.ws !== socket) return;
-      this.ws = null;
-      this.clearTimers();
-      this.peers = [];
-      this.options.onPeersChange([]);
-      if (this.closedByUser) {
-        this.options.onStatusChange('disconnected');
-      } else {
-        this.scheduleReconnect();
-      }
-    };
+    socket.onclose = () => this.retrySocket(socket);
+  }
+
+  private retrySocket(socket: WebSocket): void {
+    if (this.ws !== socket) return;
+    this.ws = null;
+    socket.close();
+    this.clearTimers();
+    this.peers = [];
+    this.options.onPeersChange([]);
+    this.scheduleReconnect();
   }
 
   private handleServerMessage(msg: ServerMessage): void {
     switch (msg.type) {
-      case 'welcome':
+      case 'welcome': {
+        const socket = this.ws;
+        if (socket && this.connectionTimeout !== null) {
+          window.clearTimeout(this.connectionTimeout);
+          this.connectionTimeout = null;
+          this.reconnectAttempt = 0;
+          this.options.onStatusChange('connected');
+          this.heartbeatTimer = window.setInterval(() => {
+            this.sendRaw({ type: 'ping' });
+            this.pongTimeout = window.setTimeout(() => this.retrySocket(socket), 10_000);
+          }, 25_000);
+        }
         this.options.onWelcome({
           peerId: msg.peerId,
           roomId: msg.roomId,
           roomMode: msg.roomMode,
         });
         break;
+      }
 
       case 'peers':
         this.peers = msg.peers;
@@ -239,6 +242,10 @@ export class SignalingClient {
         break;
 
       case 'pong':
+        if (this.pongTimeout !== null) {
+          window.clearTimeout(this.pongTimeout);
+          this.pongTimeout = null;
+        }
         break;
     }
   }
@@ -264,6 +271,14 @@ export class SignalingClient {
     if (this.heartbeatTimer !== null) {
       window.clearInterval(this.heartbeatTimer);
       this.heartbeatTimer = null;
+    }
+    if (this.connectionTimeout !== null) {
+      window.clearTimeout(this.connectionTimeout);
+      this.connectionTimeout = null;
+    }
+    if (this.pongTimeout !== null) {
+      window.clearTimeout(this.pongTimeout);
+      this.pongTimeout = null;
     }
     if (this.reconnectTimer !== null) {
       window.clearTimeout(this.reconnectTimer);

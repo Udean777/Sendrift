@@ -1,5 +1,7 @@
 package id.sendrift.com.ui.screens.transfer
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -7,7 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,8 +31,10 @@ import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.presentation.formatBytes
 import id.sendrift.com.ui.InlineTextContentCard
 import id.sendrift.com.ui.SendriftIcons
+import id.sendrift.com.ui.SendriftMotion
 import id.sendrift.com.ui.SendriftThemeExtras
 import id.sendrift.com.ui.StatusPill
+import id.sendrift.com.ui.rememberReducedMotion
 
 @Composable
 internal fun TransferItemsSection(
@@ -70,16 +75,26 @@ private fun TransferItemRowCard(
     onOpenUri: (String, String, String) -> Unit,
 ) {
     val palette = SendriftThemeExtras.palette
+    val reducedMotion = rememberReducedMotion()
     val pct = (item.progress * 100f).toInt().coerceIn(0, 100)
     val isDone = isCompleted || pct >= 100
     val isMoving = !isDone && pct > 0
+    val rowBg by animateColorAsState(
+        targetValue = if (isMoving) palette.terracottaContainer else palette.tonalSurface,
+        animationSpec = SendriftMotion.colorSpec(reducedMotion),
+        label = "transferItemRowBg",
+    )
+    val titleColor =
+        if (isMoving) palette.onTerracottaContainer else MaterialTheme.colorScheme.onSurface
+    val subColor =
+        if (isMoving) palette.onTerracottaContainer.copy(alpha = 0.88f) else MaterialTheme.colorScheme.onSurfaceVariant
 
     Column(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(if (isMoving) palette.terracottaContainer else palette.tonalSurface)
+                .background(rowBg)
                 .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -113,7 +128,7 @@ private fun TransferItemRowCard(
                     Text(
                         text = item.fileName,
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = titleColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -125,7 +140,7 @@ private fun TransferItemRowCard(
                                 formatBytes(item.sizeBytes)
                             },
                         style = SendriftThemeExtras.monoDigitStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = subColor,
                     )
                 }
             }
@@ -191,8 +206,9 @@ private fun TransferItemRowCard(
                         )
                     },
                     shape = CircleShape,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                    modifier = Modifier.height(36.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
                 ) {
                     Icon(
                         imageVector = SendriftIcons.ExternalLink,

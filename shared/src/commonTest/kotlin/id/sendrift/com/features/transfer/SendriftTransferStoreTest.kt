@@ -74,6 +74,10 @@ class SendriftTransferStoreTest {
         override suspend fun deleteById(id: String) {
             records.value = records.value - id
         }
+
+        override suspend fun clearAll() {
+            records.value = emptyMap()
+        }
     }
 
     private class FakeSyncApi(

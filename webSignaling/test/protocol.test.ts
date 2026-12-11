@@ -1,3 +1,4 @@
+import { discoveryNetwork } from '../src/discoveryIp';
 import { describe, expect, it } from 'vitest';
 import {
   MAX_BINARY_RELAY_BYTES,
@@ -48,6 +49,31 @@ describe('deriveLanRoomKey', () => {
     expect(key1).not.toContain('203.0.113.10');
     expect(key1).not.toBe(keyNextDay);
     expect(key1).not.toBe(keyOtherIp);
+  });
+});
+
+describe('discovery networks', () => {
+  it('groups equivalent IPv6 addresses and temporary addresses within a /64', async () => {
+    const room = async (ip: string) => deriveLanRoomKey(discoveryNetwork(ip).key!, '2026-12-09');
+    expect(await room('2001:0DB8:0012:ab00:0000:0000:0000:1'))
+      .toBe(await room('2001:db8:12:ab00:88fa::24'));
+    expect(await room('2001:db8:12:ab01::1'))
+      .not.toBe(await room('2001:db8:12:ab00::1'));
+  });
+
+  it('preserves the existing room ID for IPv4 and mapped IPv4', async () => {
+    const legacyKey = await deriveLanRoomKey('203.0.113.10', '2026-12-09');
+    for (const address of ['203.0.113.10', '::ffff:203.0.113.10', '0:0:0:0:0:FFFF:cb00:710a']) {
+      const network = discoveryNetwork(address);
+      expect(network.family).toBe('ipv4');
+      expect(await deriveLanRoomKey(network.key!, '2026-12-09')).toBe(legacyKey);
+    }
+  });
+
+  it('rejects missing and malformed addresses', () => {
+    for (const address of [null, '203.0.113.256', '2001:::1', 'not-an-ip', '2001:db8::1/64']) {
+      expect(discoveryNetwork(address)).toEqual({ family: 'unknown', key: null });
+    }
   });
 });
 
@@ -156,6 +182,20 @@ describe('parseClientMessage', () => {
     const decoded = decodeRelayBinaryEnvelope(buffer);
     expect(decoded?.peerId).toBe('peer-web-9');
     expect(Array.from(decoded?.payload ?? [])).toEqual(Array.from(chunk));
+
+    const chunk64k = new Uint8Array(65_536);
+    chunk64k[0] = 7;
+    chunk64k[chunk64k.length - 1] = 99;
+    const encoded64k = encodeRelayBinaryEnvelope('peer-android-64k', chunk64k);
+    const buffer64k = encoded64k.buffer.slice(
+      encoded64k.byteOffset,
+      encoded64k.byteOffset + encoded64k.byteLength,
+    ) as ArrayBuffer;
+    const decoded64k = decodeRelayBinaryEnvelope(buffer64k);
+    expect(decoded64k?.peerId).toBe('peer-android-64k');
+    expect(decoded64k?.payload.byteLength).toBe(65_536);
+    expect(decoded64k?.payload[0]).toBe(7);
+    expect(decoded64k?.payload[65_535]).toBe(99);
 
     const oversized = new Uint8Array(MAX_BINARY_RELAY_BYTES + 10);
     expect(decodeRelayBinaryEnvelope(oversized.buffer)).toBeNull();

@@ -30,7 +30,7 @@ function ProgressTrack({ percent }: { percent: number }) {
   return (
     <div className="sr-progress" role="progressbar" aria-label="Overall transfer progress"
       aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
-      <div style={{ width: `${percent}%` }} />
+      <div style={{ transform: `scaleX(${percent / 100})` }} />
     </div>
   );
 }
@@ -54,7 +54,7 @@ export function TransferStrip({ state, onOpen }: { state: TransferState; onOpen:
         {totals && <span className="sr-headline sr-numbers">{totals.percent}%</span>}
         {!totals && <Icon name="arrow_outward" />}
       </span>
-      {totals && <span className="sr-progress" aria-hidden="true"><span style={{ width: `${totals.percent}%` }} /></span>}
+      {totals && <span className="sr-progress" aria-hidden="true"><span style={{ transform: `scaleX(${totals.percent / 100})` }} /></span>}
     </button>
   );
 }
@@ -98,7 +98,7 @@ export function TransferPanel({
           <h2 id={inline ? 'inline-transfer-heading' : 'active-transfer-heading'} className={inline ? 'sr-section-heading' : 'sr-title'}>
             {completed ? 'Transfer complete' : inline ? 'Active transfers' : 'Active transfer'}
           </h2>
-          {session && <span className="sr-badge sr-good">{transportLabel(session.peer)}{session.peer.transport !== 'relay' && ' · P2P'}</span>}
+          {session && <span className="sr-badge sr-good sr-panel-enter">{transportLabel(session.peer)}{session.peer.transport !== 'relay' && ' · P2P'}</span>}
         </div>
         {session && totals ? (
           <article className="sr-card sr-transfer-card">
@@ -179,11 +179,16 @@ export function TransferPanel({
           </article>
         ) : (
           <div className="sr-card sr-empty">
-            {state.kind === 'Error' ? <>
-              <p className="sr-heading-label sr-accent">Transfer interrupted</p>
-              <p className="sr-small sr-muted">{state.message}</p>
-              <button type="button" className="sr-button" onClick={onReset}>Back to ready</button>
-            </> : <>
+            {state.kind === 'Error' ? (
+              <div role="alert" className="sr-section" style={{ justifyItems: 'center' }}>
+                <p className="sr-heading-label sr-accent sr-inline">
+                  <Icon name="error" size={16} />
+                  Transfer interrupted
+                </p>
+                <p className="sr-small sr-muted">{state.message}</p>
+                <button type="button" className="sr-button" onClick={onReset}>Back to ready</button>
+              </div>
+            ) : <>
               <p className="sr-heading-label">No active transfer</p>
               <p className="sr-small sr-muted">
                 {inline

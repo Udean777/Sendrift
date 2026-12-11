@@ -18,13 +18,15 @@ No accounts. No cloud uploads. Local-first by design.
 
 | Feature | What it does |
 |---|---|
-| **Automatic Nearby Discovery** | Finds Sendrift devices on the same Wi-Fi/LAN automatically (`_sendrift._tcp` on native apps, auto-LAN rooms on Web), with manual **Pause / Resume** and **Refresh** controls. |
-| **Cross-Network Room Codes** | Pair browsers across different networks using a temporary 6-character room code or shareable invite link. |
-| **Files, Media, Notes & Links** | Send single or multiple files, photos/videos, quick text notes, and URLs, with drag-and-drop and inline quick compose on Desktop and Web. |
+| **Automatic Nearby Discovery** | Finds Sendrift devices on the same Wi-Fi/LAN automatically (`_sendrift._tcp` on native apps, auto-LAN rooms via signaling on Web and native), with manual **Pause / Resume** and **Refresh** controls. |
+| **Cross-Network Room Codes** | Pair devices and browsers across different networks using a temporary 6-character room code or shareable invite link (`/app?room=XXXXXX`). |
+| **Files, Media, Notes & Links** | Send single or multiple files, photos/videos, quick text notes, and URLs, with drag-and-drop and inline quick compose on Desktop and Web, plus Android Sharesheet support. |
 | **Two-Way 4-Digit Verification** | Both sender and receiver confirm every transfer with a matching 4-digit code and a 45-second timeout. Incoming offers automatically receive `BUSY` while another transfer is running. |
-| **Direct Peer-to-Peer Streaming** | Streams directly over local TCP (native) or encrypted WebRTC DataChannels (Web) with live progress, per-file status, and throughput readouts. Files are never stored on a server. |
-| **Local Transfer History** | Keeps transfer records strictly on your device (SQLite on native apps, IndexedDB on Web) with instant search, status filtering, one-tap copy/open for text and links, and record deletion. |
-| **Adaptive Light & Dark UI** | Responsive layout across portrait and landscape phones, tablets, and resizable desktop windows with light and dark themes. |
+| **Direct Peer-to-Peer & Relay Streaming** | Streams directly over local TCP (native), encrypted WebRTC DataChannels (Web), or flow-controlled WebSocket relay when bridging native ↔ Web or crossing networks—with live progress, per-file status, and throughput readouts. Files are never stored on a server. |
+| **Background Transfers & Notifications** | Keeps transfers alive with an Android Foreground Service and rich offer/progress notifications, iOS Live Activities (Dynamic Island) and notification actions, and macOS menu bar tray + Dock reopen support. |
+| **Local Transfer History** | Keeps transfer records strictly on your device (SQLite on native apps, IndexedDB on Web) with instant search, status and direction filtering, one-tap copy/open for text and links, individual deletion, and **Clear all**. |
+| **Adaptive UI, Motion & Accessibility** | Responsive layout across portrait/landscape phones, tablets, desktop windows, and Web with light/dark themes, cross-platform motion with reduced-motion support, and keyboard/screen-reader accessibility. |
+| **Transfer Feedback & Recovery** | Android shows contextual discovery and transfer states, branded snackbars, and confirmation for cancelling an active transfer or clearing history. Desktop shows shutdown progress and startup recovery. Web includes an interactive homepage demo, a 404 page, and workspace reload recovery. |
 
 ## Supported Platforms
 

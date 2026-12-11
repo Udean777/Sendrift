@@ -2,8 +2,10 @@ package id.sendrift.com.features.transfer.presentation
 
 import id.sendrift.com.features.transfer.data.TransferHistoryRecord
 import id.sendrift.com.features.transfer.data.TransferRecordStatus
+import id.sendrift.com.features.transfer.data.WebRelayProtocol
 import id.sendrift.com.features.transfer.domain.DiscoveryStatus
 import id.sendrift.com.features.transfer.domain.PeerDevice
+import id.sendrift.com.features.transfer.domain.RelayConnectionStatus
 import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.TransferSession
 import id.sendrift.com.features.transfer.domain.TransferState
@@ -37,7 +39,25 @@ data class SendriftUiState(
     val selectedStatusFilter: TransferRecordStatus? = null,
     val pendingSyncCount: Long = 0L,
     val syncState: SyncUiState = SyncUiState.Idle,
+    val relayConnectionStatus: RelayConnectionStatus = RelayConnectionStatus.UNAVAILABLE,
+    val relayRoomCode: String? = null,
+    val isRelayRoomChangePending: Boolean = false,
 ) {
+    val relayStatusText: String?
+        get() =
+            when (relayConnectionStatus) {
+                RelayConnectionStatus.UNAVAILABLE -> null
+                RelayConnectionStatus.DISCONNECTED -> "Relay disconnected"
+                RelayConnectionStatus.CONNECTING -> "Connecting to relay"
+                RelayConnectionStatus.RECONNECTING -> "Relay connection lost. Reconnecting…"
+                RelayConnectionStatus.CONNECTED ->
+                    if (discoveredPeers.any { WebRelayProtocol.isRelayPeerHost(it.host) }) {
+                        "Relay connected"
+                    } else {
+                        "Relay connected. Waiting for devices…"
+                    }
+            }
+
     val activeSession: TransferSession?
         get() =
             when (transferState) {
@@ -64,6 +84,10 @@ sealed interface SendriftAction {
     data object StopDiscovery : SendriftAction
 
     data object RefreshDiscovery : SendriftAction
+
+    data class SetRelayRoom(
+        val code: String?,
+    ) : SendriftAction
 
     data class PrepareSendFiles(
         val peer: PeerDevice,
@@ -110,6 +134,11 @@ sealed interface SendriftAction {
         val sessionId: String,
     ) : SendriftAction
 
+    data class InterruptTransfer(
+        val sessionId: String,
+        val reason: String,
+    ) : SendriftAction
+
     data object DismissCompletedOrError : SendriftAction
 
     data class UpdateSearchQuery(
@@ -123,6 +152,8 @@ sealed interface SendriftAction {
     data class DeleteHistoryRecord(
         val recordId: String,
     ) : SendriftAction
+
+    data object ClearAllHistory : SendriftAction
 
     data object SyncNow : SendriftAction
 }

@@ -1,5 +1,6 @@
 export const DEFAULT_APPROVAL_TIMEOUT_MS = 45_000;
 export const CHUNK_SIZE_BYTES = 16_384;
+export const RELAY_CHUNK_SIZE_BYTES = 65_536;
 export const MAX_INLINE_TEXT_BYTES = 256 * 1024;
 
 export type TransferItemKind = 'FILE' | 'MEDIA' | 'TEXT' | 'LINK';
@@ -220,4 +221,52 @@ export function detectBrowserOs(): string {
   if (ua.includes('windows')) return 'WINDOWS';
   if (ua.includes('linux')) return 'LINUX';
   return 'WEB';
+}
+
+export const ROOM_CODE_PATTERN = /^[A-Z0-9]{6}$/;
+
+export function normalizeRoomCode(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const normalized = raw.trim().toUpperCase();
+  return ROOM_CODE_PATTERN.test(normalized) ? normalized : null;
+}
+
+export function isTransferBusy(state: TransferState): boolean {
+  return (
+    state.kind === 'ConfirmingSend' ||
+    state.kind === 'WaitingForPeerApproval' ||
+    state.kind === 'AwaitingApproval' ||
+    state.kind === 'Transferring'
+  );
+}
+
+export function isTransferApprovalPending(
+  state: TransferState,
+): state is Extract<
+  TransferState,
+  { kind: 'ConfirmingSend' | 'WaitingForPeerApproval' | 'AwaitingApproval' }
+> {
+  return (
+    state.kind === 'ConfirmingSend' ||
+    state.kind === 'WaitingForPeerApproval' ||
+    state.kind === 'AwaitingApproval'
+  );
+}
+
+export interface LiveTransferMetrics {
+  isIncoming: boolean;
+  label: string;
+}
+
+export function getLiveTransferMetrics(state: TransferState): LiveTransferMetrics | null {
+  if (state.kind === 'Transferring') {
+    const total = state.session.items.reduce((sum, item) => sum + item.sizeBytes, 0);
+    const done = state.session.items.reduce((sum, item) => sum + item.bytesTransferred, 0);
+    const percent = total > 0 ? Math.round(Math.min(1, done / total) * 100) : 0;
+    return { isIncoming: state.session.isIncoming, label: `${percent}%` };
+  }
+  if (isTransferApprovalPending(state)) {
+    return { isIncoming: state.session.isIncoming, label: 'Review' };
+  }
+  return null;
 }

@@ -1,9 +1,12 @@
 package id.sendrift.com.desktop.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,6 +22,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -28,12 +33,18 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,6 +64,7 @@ internal fun HistoryPane(
     viewport: DesktopViewport = DesktopViewport.EXPANDED,
 ) {
     val palette = DesktopThemeExtras.palette
+    var showClearAllConfirm by remember { mutableStateOf(false) }
     val query = state.searchQuery.trim().lowercase()
     val filtered =
         state.historyRecords.filter { record ->
@@ -109,11 +121,46 @@ internal fun HistoryPane(
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            Text(
-                text = "Stored locally on this device",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    "Stored locally on this device",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (state.historyRecords.isNotEmpty()) {
+                    val clearInteraction = remember { MutableInteractionSource() }
+                    val clearHovered by clearInteraction.collectIsHoveredAsState()
+                    Surface(
+                        modifier =
+                            Modifier
+                                .heightIn(min = 36.dp)
+                                .desktopInteractive(clearInteraction, CircleShape, pressedScale = 0.96f)
+                                .clip(CircleShape)
+                                .clickable(
+                                    interactionSource = clearInteraction,
+                                    indication = androidx.compose.material3.ripple(),
+                                    role = Role.Button,
+                                    onClick = { showClearAllConfirm = true },
+                                ),
+                        shape = CircleShape,
+                        color = if (clearHovered) palette.danger else palette.dangerContainer,
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                text = "Clear all",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (clearHovered) palette.onDanger else palette.onDangerContainer,
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         if (filtered.isEmpty()) {
@@ -156,7 +203,7 @@ internal fun HistoryPane(
                 ) {
                     items(rows, key = { row -> row.joinToString("|") { it.id } }) { rowRecords ->
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().animateItem(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             rowRecords.forEach { record ->
@@ -173,6 +220,19 @@ internal fun HistoryPane(
             }
         }
     }
+
+    DesktopAlertModal(
+        visible = showClearAllConfirm,
+        title = "Clear transfer history?",
+        description = "This removes all locally stored transfer records on this device. This action cannot be undone.",
+        confirmLabel = "Clear all",
+        destructive = true,
+        onDismiss = { showClearAllConfirm = false },
+        onConfirm = {
+            showClearAllConfirm = false
+            dispatch(SendriftAction.ClearAllHistory)
+        },
+    )
 }
 
 @Composable
@@ -182,9 +242,13 @@ private fun HistorySearchField(
     modifier: Modifier = Modifier,
 ) {
     val palette = DesktopThemeExtras.palette
+    var showClearAllConfirm by remember { mutableStateOf(false) }
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
+        label = {
+            Text("Search history")
+        },
         placeholder = {
             Text(
                 text = "Search files, links, or devices",
@@ -203,23 +267,30 @@ private fun HistorySearchField(
         trailingIcon =
             if (query.isNotEmpty()) {
                 {
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .pointerHoverIcon(PointerIcon.Hand)
-                                .clickable(role = Role.Button) {
-                                    onQueryChange("")
-                                },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = DesktopIcons.Close,
-                            contentDescription = "Clear search",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp),
-                        )
+                    val clearInteraction = remember { MutableInteractionSource() }
+                    DesktopTooltip("Clear search") {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(36.dp)
+                                    .desktopInteractive(clearInteraction, CircleShape, pressedScale = 0.92f)
+                                    .clip(CircleShape)
+                                    .clickable(
+                                        interactionSource = clearInteraction,
+                                        indication = androidx.compose.material3.ripple(),
+                                        role = Role.Button,
+                                    ) {
+                                        onQueryChange("")
+                                    },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = DesktopIcons.Close,
+                                contentDescription = "Clear search",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
                     }
                 }
             } else {
@@ -234,7 +305,15 @@ private fun HistorySearchField(
                 focusedBorderColor = palette.terracotta,
                 unfocusedBorderColor = MaterialTheme.colorScheme.outline,
             ),
-        modifier = modifier,
+        modifier =
+            modifier.onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && event.key == Key.Escape && query.isNotEmpty()) {
+                    onQueryChange("")
+                    true
+                } else {
+                    false
+                }
+            },
     )
 }
 
@@ -246,7 +325,7 @@ private fun HistoryFilterBar(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier.horizontalScroll(rememberScrollState()),
+        modifier = modifier.selectableGroup().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         HistoryFilterChip(
@@ -281,25 +360,57 @@ private fun HistoryFilterChip(
     onClick: () -> Unit,
 ) {
     val palette = DesktopThemeExtras.palette
+    val interactionSource = remember { MutableInteractionSource() }
+    val hovered by interactionSource.collectIsHoveredAsState()
+    val bg by animateColorAsState(
+        targetValue =
+            when {
+                selected -> palette.terracotta
+                hovered -> palette.inset
+                else -> MaterialTheme.colorScheme.surface
+            },
+        animationSpec = DesktopMotion.colorSpec(),
+        label = "desktopFilterChipBg",
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) palette.onTerracotta else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = DesktopMotion.colorSpec(),
+        label = "desktopFilterChipFg",
+    )
     Surface(
         modifier =
             Modifier
-                .heightIn(min = 36.dp)
+                .heightIn(min = 38.dp)
+                .desktopInteractive(interactionSource, CircleShape, pressedScale = 0.96f)
                 .clip(CircleShape)
-                .pointerHoverIcon(PointerIcon.Hand)
-                .clickable(role = Role.Tab, onClick = onClick),
+                .selectable(
+                    selected = selected,
+                    interactionSource = interactionSource,
+                    indication = androidx.compose.material3.ripple(),
+                    role = Role.Tab,
+                    onClick = onClick,
+                ),
         shape = CircleShape,
-        color = if (selected) palette.terracotta else MaterialTheme.colorScheme.surface,
+        color = bg,
         border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
         ) {
+            if (selected) {
+                Icon(
+                    imageVector = DesktopIcons.CheckCircle,
+                    contentDescription = null,
+                    tint = fg,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (selected) palette.onTerracotta else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = fg,
             )
         }
     }
@@ -328,6 +439,16 @@ private fun HistoryRecordCard(
         when {
             record.status == TransferRecordStatus.FAILED ->
                 Triple(palette.dangerContainer, palette.onDangerContainer, DesktopIcons.Warning)
+
+            record.itemKind == id.sendrift.com.features.transfer.domain.TransferItemKind.LINK ->
+                Triple(palette.inset, MaterialTheme.colorScheme.onSurfaceVariant, DesktopIcons.Link)
+
+            record.mimeType.startsWith("image/") ->
+                Triple(palette.sageContainer, palette.onSageContainer, DesktopIcons.Image)
+
+            record.itemKind == id.sendrift.com.features.transfer.domain.TransferItemKind.FILE ||
+                record.itemKind == id.sendrift.com.features.transfer.domain.TransferItemKind.MEDIA ->
+                Triple(palette.inset, MaterialTheme.colorScheme.onSurfaceVariant, DesktopIcons.FileText)
 
             record.isIncoming && record.status == TransferRecordStatus.COMPLETED ->
                 Triple(palette.terracottaContainer, palette.onTerracottaContainer, DesktopIcons.Download)
@@ -413,21 +534,29 @@ private fun HistoryRecordCard(
                         style = DesktopThemeExtras.metricStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .pointerHoverIcon(PointerIcon.Hand)
-                                .clickable(role = Role.Button, onClick = onDelete),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = DesktopIcons.Trash,
-                            contentDescription = "Delete ${record.fileName}",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(15.dp),
-                        )
+                    val deleteInteraction = remember { MutableInteractionSource() }
+                    DesktopTooltip("Delete record") {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(36.dp)
+                                    .desktopInteractive(deleteInteraction, CircleShape, pressedScale = 0.92f)
+                                    .clip(CircleShape)
+                                    .clickable(
+                                        interactionSource = deleteInteraction,
+                                        indication = androidx.compose.material3.ripple(),
+                                        role = Role.Button,
+                                        onClick = onDelete,
+                                    ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = DesktopIcons.Trash,
+                                contentDescription = "Delete ${record.fileName}",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
                     }
                 }
             }

@@ -11,7 +11,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
 internal const val WS_PEER_HOST_PREFIX = "ws-peer:"
-internal const val RELAY_CHUNK_SIZE_BYTES = 16_384
+internal const val RELAY_CHUNK_SIZE_BYTES = 65_536
+internal const val RELAY_FLOW_WINDOW_BYTES = 2 * 1024 * 1024L
+internal const val RELAY_FLOW_ACK_INTERVAL_BYTES = 512 * 1024L
 
 internal object WebRelayProtocol {
     const val ENVELOPE_VERSION: Byte = 0x01
@@ -85,6 +87,20 @@ internal object WebRelayProtocol {
         val data = frame.copyOfRange(4 + idLength, frame.size)
         return itemId to data
     }
+
+    fun decodeRelayBinaryChunk(frame: ByteArray): Triple<String, String, ByteArray>? {
+        if (frame.size < 8 || frame[0] != ENVELOPE_VERSION) return null
+        val peerIdLen = frame[1].toInt() and 0xFF
+        val payloadOffset = 2 + peerIdLen
+        if (peerIdLen <= 0 || payloadOffset + 5 > frame.size) return null
+        val itemIdLen = PeerWireProtocol.readIntBigEndian(frame, payloadOffset)
+        val dataOffset = payloadOffset + 4 + itemIdLen
+        if (itemIdLen <= 0 || dataOffset > frame.size) return null
+        val peerId = frame.decodeToString(startIndex = 2, endIndex = payloadOffset)
+        val itemId = frame.decodeToString(startIndex = payloadOffset + 4, endIndex = dataOffset)
+        val data = frame.copyOfRange(dataOffset, frame.size)
+        return Triple(peerId, itemId, data)
+    }
 }
 
 @Serializable
@@ -134,6 +150,7 @@ internal data class WebWireOffer(
     val senderName: String,
     val senderOs: String,
     val items: List<WebWireItemMeta>,
+    val ackFlowControl: Boolean = false,
 )
 
 @Serializable
@@ -142,6 +159,7 @@ internal data class WebWireResponse(
     val sessionId: String,
     val decision: String,
     val reason: String? = null,
+    val ackFlowControl: Boolean = false,
 )
 
 @Serializable
@@ -149,6 +167,14 @@ internal data class WebWireFileEvent(
     val type: String,
     val sessionId: String,
     val itemId: String,
+)
+
+@Serializable
+internal data class WebWireProgressAck(
+    val type: String = "PROGRESS_ACK",
+    val sessionId: String,
+    val itemId: String,
+    val bytesReceived: Long,
 )
 
 @Serializable

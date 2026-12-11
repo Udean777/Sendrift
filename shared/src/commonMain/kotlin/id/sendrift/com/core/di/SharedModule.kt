@@ -83,6 +83,7 @@ fun sendriftSharedModule(
                     signalingUrl = normalizedSignalingUrl,
                     identity = discoveryDriverFactory.localIdentity(),
                     storage = discoveryDriverFactory.createTransferStorage(),
+                    parentScope = get(),
                 )
             }
         }
@@ -117,6 +118,7 @@ fun sendriftSharedModule(
                 clockMs = ::currentTimeMillis,
                 syncEngine = getOrNull(),
                 peerSessionTransport = getOrNull(),
+                relayDiscovery = getOrNull<WebRelayBridge>(),
             )
         }
         single {

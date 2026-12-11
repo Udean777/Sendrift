@@ -57,6 +57,10 @@ class OfflineSyncEngineTest {
             records.value = records.value - id
         }
 
+        override suspend fun clearAll() {
+            records.value = emptyMap()
+        }
+
         fun snapshot(): Map<String, TransferHistoryRecord> = records.value
     }
 

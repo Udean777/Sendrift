@@ -16,6 +16,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +48,15 @@ internal fun HistoryRecordRow(
         when {
             record.status == TransferRecordStatus.FAILED ->
                 Triple(palette.dangerContainer, palette.onDangerContainer, SendriftIcons.Warning)
+
+            record.itemKind == TransferItemKind.LINK ->
+                Triple(palette.tonalSurface, MaterialTheme.colorScheme.onSurfaceVariant, SendriftIcons.Link)
+
+            record.mimeType.startsWith("image/") ->
+                Triple(palette.sageContainer, palette.onSageContainer, SendriftIcons.Image)
+
+            record.itemKind == TransferItemKind.FILE || record.itemKind == TransferItemKind.MEDIA ->
+                Triple(palette.tonalSurface, MaterialTheme.colorScheme.onSurfaceVariant, SendriftIcons.File)
 
             record.isIncoming && record.status == TransferRecordStatus.COMPLETED ->
                 Triple(palette.terracottaContainer, palette.onTerracottaContainer, SendriftIcons.ReceiveArrow)
@@ -91,7 +101,7 @@ internal fun HistoryRecordRow(
                     ) {
                         Icon(
                             imageVector = avatarIcon,
-                            contentDescription = if (record.isIncoming) "Incoming" else "Outgoing",
+                            contentDescription = null,
                             tint = avatarFg,
                             modifier = Modifier.size(16.dp),
                         )
@@ -151,14 +161,18 @@ internal fun HistoryRecordRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
+                    val formattedDate =
+                        remember(record.createdAt) {
+                            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(record.createdAt))
+                        }
                     Text(
-                        text = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(record.createdAt)),
+                        text = formattedDate,
                         style = SendriftThemeExtras.monoDigitStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     IconButton(
                         onClick = onDelete,
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(48.dp),
                     ) {
                         Icon(
                             imageVector = SendriftIcons.Trash,

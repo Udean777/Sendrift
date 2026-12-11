@@ -6,8 +6,42 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		9D4F730F0000000000000001 /* TransferActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D4F730F0000000000000005 /* TransferActivityAttributes.swift */; };
+		9D4F730F0000000000000002 /* TransferActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D4F730F0000000000000005 /* TransferActivityAttributes.swift */; };
+		9D4F730F0000000000000003 /* TransferActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D4F730F0000000000000006 /* TransferActivityWidget.swift */; };
+		9D4F730F0000000000000004 /* SendriftTransferActivity.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 9D4F730F0000000000000007 /* SendriftTransferActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		9D4F730F0000000000000008 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 188D3036537F80B60DFC5188 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9D4F730F0000000000000009;
+			remoteInfo = SendriftTransferActivity;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		9D4F730F0000000000000010 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				9D4F730F0000000000000004 /* SendriftTransferActivity.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
 		CF02D3AE9A8AC16340CB81DB /* sendrift-kmp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "sendrift-kmp.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		9D4F730F0000000000000005 /* TransferActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TransferActivityAttributes.swift; path = TransferActivityShared/TransferActivityAttributes.swift; sourceTree = "<group>"; };
+		9D4F730F0000000000000006 /* TransferActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TransferActivityWidget.swift; path = TransferActivity/TransferActivityWidget.swift; sourceTree = "<group>"; };
+		9D4F730F0000000000000007 /* SendriftTransferActivity.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SendriftTransferActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -59,6 +93,7 @@
 			isa = PBXGroup;
 			children = (
 				CF02D3AE9A8AC16340CB81DB /* sendrift-kmp.app */,
+				9D4F730F0000000000000007 /* SendriftTransferActivity.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -68,6 +103,8 @@
 			children = (
 				692CBC29AA5E1F32E5B0AE26 /* Configuration */,
 				FDE708A82F95D9028778CC7A /* iosApp */,
+				9D4F730F0000000000000005 /* TransferActivityAttributes.swift */,
+				9D4F730F0000000000000006 /* TransferActivityWidget.swift */,
 				1198D727FC7A72F534F54FF8 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -83,10 +120,12 @@
 				5552C98FF092EEC8410D8CDA /* Sources */,
 				3B2FDAA4B5BBF431E19A67B4 /* Frameworks */,
 				02FF388108415155AA7E67A1 /* Resources */,
+				9D4F730F0000000000000010 /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				9D4F730F0000000000000011 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				FDE708A82F95D9028778CC7A /* iosApp */,
@@ -97,6 +136,19 @@
 			productName = iosApp;
 			productReference = CF02D3AE9A8AC16340CB81DB /* sendrift-kmp.app */;
 			productType = "com.apple.product-type.application";
+		};
+		9D4F730F0000000000000009 /* SendriftTransferActivity */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9D4F730F0000000000000012 /* Build configuration list for SendriftTransferActivity */;
+			buildPhases = (
+				9D4F730F0000000000000013 /* Sources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = SendriftTransferActivity;
+			productName = SendriftTransferActivity;
+			productReference = 9D4F730F0000000000000007 /* SendriftTransferActivity.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -128,6 +180,7 @@
 			projectRoot = "";
 			targets = (
 				20BB9E75C9A5A49359217683 /* iosApp */,
+				9D4F730F0000000000000009 /* SendriftTransferActivity */,
 			);
 		};
 /* End PBXProject section */
@@ -169,10 +222,28 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				9D4F730F0000000000000001 /* TransferActivityAttributes.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9D4F730F0000000000000013 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9D4F730F0000000000000002 /* TransferActivityAttributes.swift in Sources */,
+				9D4F730F0000000000000003 /* TransferActivityWidget.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		9D4F730F0000000000000011 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 9D4F730F0000000000000009 /* SendriftTransferActivity */;
+			targetProxy = 9D4F730F0000000000000008 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		1A72ACDFE71A328E984E1BBA /* Release */ = {
@@ -354,6 +425,44 @@
 			};
 			name = Release;
 		};
+		9D4F730F0000000000000014 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 692CBC29AA5E1F32E5B0AE26 /* Configuration */;
+			baseConfigurationReferenceRelativePath = Config.xcconfig;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "$(TEAM_ID)";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TransferActivity/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Sendrift Transfer";
+				PRODUCT_BUNDLE_IDENTIFIER = "id.sendrift.com.sendrift-kmp$(TEAM_ID).TransferActivity";
+				PRODUCT_NAME = SendriftTransferActivity;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		9D4F730F0000000000000015 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 692CBC29AA5E1F32E5B0AE26 /* Configuration */;
+			baseConfigurationReferenceRelativePath = Config.xcconfig;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "$(TEAM_ID)";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TransferActivity/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Sendrift Transfer";
+				PRODUCT_BUNDLE_IDENTIFIER = "id.sendrift.com.sendrift-kmp$(TEAM_ID).TransferActivity";
+				PRODUCT_NAME = SendriftTransferActivity;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -371,6 +480,15 @@
 			buildConfigurations = (
 				B59A0D81CC47F9E9F7A5DFF6 /* Debug */,
 				1A72ACDFE71A328E984E1BBA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		9D4F730F0000000000000012 /* Build configuration list for SendriftTransferActivity */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9D4F730F0000000000000014 /* Debug */,
+				9D4F730F0000000000000015 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

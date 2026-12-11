@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { type TransferState, formatBytes } from '../../lib/transfer/models';
-import { deviceIcon, Icon, itemAppearance, WorkspaceDialog } from './WorkspaceUI';
+import { deviceIcon, Icon, itemAppearance } from './WorkspaceUI';
+import { SendriftModal } from './SendriftOverlays';
 
 interface ApprovalModalProps {
   state: TransferState;
@@ -47,22 +48,24 @@ export function ApprovalModal({
       : `Review items before sending to ${peer.name}`;
 
   return (
-    <WorkspaceDialog
+    <SendriftModal
+      open
       titleId="sr-approval-title"
+      variant="fullscreen-mobile"
       className={`sr-confirmation${code ? ' sr-confirmation-wide' : ''}`}
       onClose={cancel}
     >
       <header className="sr-confirmation-header">
-        <div className="sr-inline sr-confirmation-title-group">
+        <div className="sr-confirmation-title-group">
           <button
             type="button"
             className="sr-icon-button sr-confirmation-back"
             aria-label="Go back"
             onClick={cancel}
           >
-            <Icon name="arrow_back" />
+            <Icon name="arrow_back" size={18} />
           </button>
-          <div className="sr-column">
+          <div className="sr-column sr-confirmation-heading">
             <h2 id="sr-approval-title" className="sr-headline">{dialogTitle}</h2>
             <span className="sr-small sr-muted sr-confirmation-subtitle">{dialogSubtitle}</span>
           </div>
@@ -77,27 +80,31 @@ export function ApprovalModal({
             aria-label="Close dialog"
             onClick={cancel}
           >
-            <Icon name="close" />
+            <Icon name="close" size={18} />
           </button>
         </div>
       </header>
 
       <div className={`sr-confirmation-body${code ? ' sr-confirmation-body-split' : ''}`}>
         <section className="sr-participants sr-confirmation-route" aria-label="Transfer participants">
-          <div className="sr-inline">
-            <span className="sr-avatar sr-avatar-outlined"><Icon name={deviceIcon(from.os)} /></span>
-            <div className="sr-column">
+          <div className="sr-participant sr-sender">
+            <span className="sr-avatar sr-avatar-outlined"><Icon name={deviceIcon(from.os)} size={18} /></span>
+            <div className="sr-column sr-participant-meta">
               <span className="sr-label sr-muted">{isIncoming ? 'From' : 'From (You)'}</span>
               <span className="sr-text-label sr-truncate" title={from.name}>{from.name}</span>
             </div>
           </div>
-          <span className="sr-accent"><Icon name="arrow_forward" /></span>
-          <div className="sr-inline sr-recipient">
-            <div className="sr-column">
+          <div className="sr-participants-arrow" aria-hidden="true">
+            <span className="sr-participants-arrow-mobile sr-accent"><Icon name="arrow_downward" size={16} /></span>
+            <span className="sr-participants-arrow-desktop sr-accent"><Icon name="arrow_forward" size={18} /></span>
+            <span className="sr-participants-divider" />
+          </div>
+          <div className="sr-participant sr-recipient">
+            <span className="sr-avatar sr-accent-fill sr-recipient-avatar"><Icon name={deviceIcon(to.os)} size={18} /></span>
+            <div className="sr-column sr-participant-meta">
               <span className="sr-label sr-muted">{isIncoming ? 'To (You)' : 'To'}</span>
               <span className="sr-text-label sr-truncate" title={to.name}>{to.name}</span>
             </div>
-            <span className="sr-avatar sr-accent-fill"><Icon name={deviceIcon(to.os)} /></span>
           </div>
         </section>
 
@@ -135,9 +142,9 @@ export function ApprovalModal({
               const name = item.kind === 'LINK' && item.textContent ? item.textContent.replace(/^https?:\/\//i, '') : item.fileName;
               return (
                 <li key={item.id} className="sr-between">
-                  <div className="sr-inline">
-                    <span className={`sr-item-icon sr-${tone || 'neutral'}`}><Icon name={icon} /></span>
-                    <div className="sr-column">
+                  <div className="sr-inline sr-payload-item">
+                    <span className={`sr-item-icon sr-${tone || 'neutral'}`}><Icon name={icon} size={18} /></span>
+                    <div className="sr-column sr-payload-item-meta">
                       <span className="sr-text-label sr-truncate" title={name}>{name}</span>
                       <span className="sr-label sr-muted">{label}</span>
                     </div>
@@ -168,6 +175,6 @@ export function ApprovalModal({
           )}
         </div>
       </footer>
-    </WorkspaceDialog>
+    </SendriftModal>
   );
 }

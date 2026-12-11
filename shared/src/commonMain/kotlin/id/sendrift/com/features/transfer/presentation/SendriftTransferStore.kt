@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -41,6 +42,8 @@ class SendriftTransferStore(
         CoroutineScope(
             parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]),
         )
+
+    val transferState: StateFlow<TransferState> = stateMachine.state
 
     private val searchQuery = MutableStateFlow("")
     private val statusFilter = MutableStateFlow<TransferRecordStatus?>(null)
@@ -115,13 +118,16 @@ class SendriftTransferStore(
             )
         }
 
+    private val relaySnapshotFlow = combine(stateMachine.relayConnectionStatus, stateMachine.relayRoom, ::Pair)
+
     val uiState: StateFlow<SendriftUiState> =
         combine(
             transferSnapshotFlow,
             historyInputsFlow,
             pendingSyncQueue?.observePendingCount() ?: flowOf(0L),
             syncState,
-        ) { snapshot, history, pendingCount, currentSyncState ->
+            relaySnapshotFlow,
+        ) { snapshot, history, pendingCount, currentSyncState, (relayStatus, relayRoom) ->
             SendriftUiState(
                 transferState = snapshot.transferState,
                 discoveryStatus = snapshot.discoveryStatus,
@@ -135,12 +141,21 @@ class SendriftTransferStore(
                 selectedStatusFilter = history.status,
                 pendingSyncCount = pendingCount,
                 syncState = currentSyncState,
+                relayConnectionStatus = relayStatus,
+                relayRoomCode = relayRoom.code,
+                isRelayRoomChangePending = relayRoom.pending != null,
             )
         }.stateIn(
             scope = storeScope,
             started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000L),
-            initialValue = SendriftUiState(),
+            initialValue =
+                SendriftUiState(
+                    relayConnectionStatus = stateMachine.relayConnectionStatus.value,
+                    relayRoomCode = stateMachine.relayRoom.value.code,
+                ),
         )
+
+    suspend fun awaitTransferCleanup() = stateMachine.awaitTransferCleanup()
 
     fun dispatch(action: SendriftAction) {
         val intent = action.toTransferIntentOrNull()
@@ -152,6 +167,7 @@ class SendriftTransferStore(
             is SendriftAction.UpdateSearchQuery -> searchQuery.value = action.query
             is SendriftAction.SelectStatusFilter -> statusFilter.value = action.status
             is SendriftAction.DeleteHistoryRecord -> deleteRecord(action.recordId)
+            SendriftAction.ClearAllHistory -> clearAllHistory()
             SendriftAction.SyncNow -> triggerSync()
             else -> Unit
         }
@@ -169,6 +185,19 @@ class SendriftTransferStore(
                 engine.deleteOptimistically(recordId)
             } else {
                 historyRepository.deleteById(recordId)
+            }
+        }
+    }
+
+    private fun clearAllHistory() {
+        storeScope.launch {
+            val engine = offlineSyncEngine
+            if (engine == null) {
+                historyRepository.clearAll()
+            } else {
+                historyRepository.observeAll().first().forEach { record ->
+                    engine.deleteOptimistically(record.id)
+                }
             }
         }
     }
@@ -211,6 +240,7 @@ private fun SendriftAction.toTransferIntentOrNull(): TransferIntent? =
         SendriftAction.StartDiscovery -> TransferIntent.StartDiscovery
         SendriftAction.StopDiscovery -> TransferIntent.StopDiscovery
         SendriftAction.RefreshDiscovery -> TransferIntent.RefreshDiscovery
+        is SendriftAction.SetRelayRoom -> TransferIntent.SetRelayRoom(code)
         is SendriftAction.PrepareSendFiles -> TransferIntent.PrepareOutgoingTransfer(peer, items)
         is SendriftAction.ConfirmSend -> TransferIntent.ConfirmOutgoingTransfer(sessionId)
         is SendriftAction.CancelSendConfirmation -> TransferIntent.CancelOutgoingConfirmation(sessionId)
@@ -227,10 +257,12 @@ private fun SendriftAction.toTransferIntentOrNull(): TransferIntent? =
         is SendriftAction.PauseTransfer -> TransferIntent.PauseTransfer(sessionId)
         is SendriftAction.ResumeTransfer -> TransferIntent.ResumeTransfer(sessionId)
         is SendriftAction.CancelTransfer -> TransferIntent.CancelTransfer(sessionId)
+        is SendriftAction.InterruptTransfer -> TransferIntent.InterruptTransfer(sessionId, reason)
         SendriftAction.DismissCompletedOrError -> TransferIntent.ResetToIdle
         is SendriftAction.UpdateSearchQuery,
         is SendriftAction.SelectStatusFilter,
         is SendriftAction.DeleteHistoryRecord,
+        SendriftAction.ClearAllHistory,
         SendriftAction.SyncNow,
         -> null
     }

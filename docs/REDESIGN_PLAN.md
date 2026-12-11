@@ -1,5 +1,7 @@
 # Rencana Redesign Sendrift
 
+Dokumen ini merekam rencana redesign awal. Untuk perilaku UI terkini, lihat [Sendrift Design System](../DESIGN.md#feedback-and-recovery).
+
 ## Tujuan dan urutan pengerjaan
 
 Ubah tampilan Sendrift menjadi aplikasi transfer dengan kanvas hangat, aksen brick rose, judul serif, daftar yang mudah dipindai, serta kode verifikasi dan progres yang langsung terlihat. Implementasikan secara berurutan pada **Android → iPhone → Desktop → Web**. Android menjadi acuan visual bagi platform berikutnya. Perbarui `DESIGN.md` di root pada fase Android dan catat penyesuaian lintas platform di sana.
@@ -50,7 +52,7 @@ Bundel font dan lisensinya secara lokal. Ikuti penskalaan teks platform dan guna
 
 ## Fase 1 — Android dan spesifikasi dasar
 
-Revisi setelah uji visual di ponsel memakai sans sistem Android dan angka tabular. Judul menunjukkan layar aktif, navigasi ponsel memakai tab berlabel dengan garis penanda, dan keadaan kosong tampil langsung pada kanvas. Lihat [spesifikasi Android](../DESIGN.md#arah-android).
+Revisi setelah uji visual di ponsel memakai sans sistem Android dan angka tabular. Judul menunjukkan layar aktif, navigasi ponsel memakai tab berlabel dengan garis penanda, dan keadaan kosong tampil langsung pada kanvas. Lihat [spesifikasi Android](../DESIGN.md#feedback-and-recovery).
 
 1. Perbarui `DESIGN.md` dengan token, tipografi, layout, komponen, dan contoh keadaan utama menggunakan istilah Sendrift.
 2. Terapkan token Material 3 dan tipografi Android di `SendriftTheme.kt`. Terapkan gaya tombol, input, navigasi, fokus, dan progres melalui tema serta `SendriftComponents.kt`.

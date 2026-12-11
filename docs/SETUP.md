@@ -14,8 +14,21 @@ This guide covers building, running, signing, and releasing Sendrift locally and
 ```bash
 git clone https://github.com/Udean777/Sendrift.git
 cd Sendrift
+
+# Run all automated checks (Web Signaling, Web App + SEO, KMP, Android, Desktop)
+make check
+
+# Or run the KMP/Android/iOS pre-push gate
 bash scripts/verify_before_push.sh
 ```
+
+The root [`Makefile`](../Makefile) also provides shortcuts using your auto-detected LAN IP (`LAN_IP`):
+
+- `make ip` — Print detected `LAN_IP`, signaling URL, and Web App URL
+- `make dev` — Run `webSignaling`, `webApp`, Android (if connected via `adb`), and Desktop together
+- `make web` — Run `webSignaling` + `webApp` together (`make web-signal` / `make web-app` individually)
+- `make android` / `make desktop` — Launch Android or Desktop connected to the local signaling server
+- `make ios` (`make ios-sim` / `make ios-device` / `make ios-list`) — Build and launch on iOS device or Simulator
 
 ## 2. Android
 
@@ -41,7 +54,10 @@ You can also pass `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWO
 ## 3. Desktop (macOS, Windows, Linux)
 
 ```bash
-# Run the desktop app directly
+# Run the macOS app bundle with the Sendrift identity
+make desktop
+
+# Run directly on Windows or Linux
 ./gradlew :desktopApp:run
 
 # Package native installers on the matching host OS
@@ -50,7 +66,18 @@ You can also pass `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWO
 ./gradlew :desktopApp:packageDeb   # Linux (requires fakeroot)
 ```
 
-To connect the desktop app to a deployed Web signaling relay, pass `SENDRIFT_SIGNALING_URL` as an environment variable or `-PsendriftSignalingUrl=wss://.../ws`.
+To connect the desktop app to a deployed Web signaling relay, use `make desktop SIGNALING_URL=wss://.../ws`. For direct Gradle commands, pass `SENDRIFT_SIGNALING_URL` as an environment variable or `-PsendriftSignalingUrl=wss://.../ws`.
+
+On macOS, `make desktop` and `make dev` open the `Sendrift.app` bundle so macOS can attribute permission prompts to Sendrift. Use the bundle when checking the Local Network prompt. A direct JVM launch from Gradle or an IDE can appear under the Java process.
+
+On macOS, closing the window hides it when Dock reopen or menu bar integration is available. Use the Dock icon or **Open Sendrift** in the menu bar to reopen it. **Quit Sendrift** or **⌘Q** stops discovery and transfers. Closing the window quits on platforms without reopen integration. While a visible window is shutting down, it shows **Closing Sendrift** and a progress indicator. If startup fails, use **Close app** and relaunch.
+
+## UI smoke checks
+
+- **Android:** Check Nearby pause/resume, empty History and filter reset, and Back dismissal of **Clear transfer history?** with disposable test records. Test active-transfer cancellation with a second peer. Check compact and wide layouts, Android 12L and Android 13+ clipboard feedback, large text, TalkBack, and animator duration scale zero.
+- **iOS:** Check peer insertion and removal, history filter selection, and transfer progress with Reduce Motion enabled and disabled.
+- **Desktop:** Test the platform's window close and quit paths separately. On macOS use the app bundle for the Local Network prompt and verify Dock or menu bar reopen.
+- **Web:** Check the homepage demo with keyboard and reduced motion, then run the [404 and workspace checks](WEB_DEPLOYMENT.md#4-discovery-and-transfer-verification).
 
 ## 4. iOS
 
@@ -94,5 +121,5 @@ Configure these in **Settings -> Secrets and variables -> Actions**:
 - **macOS Signing Secrets (optional):** `SIGNING_CERT_P12`, `SIGNING_CERT_PASSWORD` (if unset, macOS falls back to ad-hoc signing; users can clear quarantine with `xattr -cr /Applications/Sendrift.app`)
 - **Repository Variables (optional):**
   - `PLAY_VERSION_CODE_BASE` (defaults to `0`, added to `github.run_number`)
-  - `SENDRIFT_SIGNALING_URL` (injected into Android and Desktop release builds so native apps can pair with Sendrift Web)
-  - `CLOUDFLARE_PAGES_PROJECT`, `PUBLIC_SITE_URL`, `PUBLIC_SIGNALING_URL`, `ALLOWED_ORIGINS` (see [WEB_DEPLOYMENT.md](WEB_DEPLOYMENT.md))
+  - `PUBLIC_SIGNALING_URL` or `SENDRIFT_SIGNALING_URL` (the same Worker for official web, Android, iOS, and desktop builds)
+  - `CLOUDFLARE_PAGES_PROJECT`, `PUBLIC_SITE_URL`, `ALLOWED_ORIGINS` (see [WEB_DEPLOYMENT.md](WEB_DEPLOYMENT.md))

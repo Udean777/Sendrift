@@ -8,9 +8,9 @@ This guide covers running **Sendrift Web** (`webApp/` + `webSignaling/`) locally
 
 - **`webApp/`**: Astro 5 + Tailwind CSS v4 static site (`/`, `/download`, `/how-it-works`, `/privacy`) with a React 19 island strictly isolated to `/app`.
 - **`webSignaling/`**: Cloudflare Worker + Durable Object (`SignalingRoom` with WebSocket Hibernation API) providing:
-  - **Auto LAN Discovery**: Daily-salted SHA-256 hash of `CF-Connecting-IP` (raw IPs are never stored or exposed).
-  - **Room Code Pairing**: 6-character room codes (`?room=XXXXXX`) for cross-network browser pairing.
-  - **Zero File Relay**: All transferred files and text stream directly browser-to-browser via encrypted WebRTC DataChannels.
+  - **Automatic discovery** uses a daily hash of the public IPv4 address or IPv6 /64 prefix from `CF-Connecting-IP` to find potential peers. Keep Cloudflare Pseudo IPv4 header overwriting disabled so the Worker receives the IPv6 address.
+  - **Room codes** let browsers and native apps discover each other across networks. Codes contain six letters or digits.
+  - **Transfer paths** include browser-to-browser WebRTC, native-to-native LAN TCP, and WebSocket relay through the Worker. The recipient approves the transfer before data is sent.
 
 ---
 
@@ -52,7 +52,7 @@ Add these under **Settings -> Secrets and variables -> Actions -> Secrets**:
 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Dashboard -> **Workers & Pages -> Overview** (right sidebar: **Account ID**) |
 
 ### Optional GitHub Repository Variables
-Add these under **Settings -> Secrets and variables -> Actions -> Variables** (only needed if you customize project names, custom domains, or native Web relay):
+Add these under **Settings -> Secrets and variables -> Actions -> Variables** (one signaling URL variable is required for official native releases):
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -60,7 +60,7 @@ Add these under **Settings -> Secrets and variables -> Actions -> Variables** (o
 | `PUBLIC_SITE_URL` | `https://<project>.pages.dev` | Custom domain URL for canonical links, sitemap, and `robots.txt` |
 | `PUBLIC_SIGNALING_URL` | Auto-detected from deployed Worker (`wss://.../ws`) | Override if using a custom Worker domain |
 | `ALLOWED_ORIGINS` | Value in `webSignaling/wrangler.jsonc` | Comma-separated allowed origins when attaching a custom domain |
-| `SENDRIFT_SIGNALING_URL` | *(empty — LAN only)* | Passed into [`.github/workflows/release.yml`](../.github/workflows/release.yml) so released Android, macOS, Windows, and Linux builds connect to Sendrift Web via your deployed Worker (`wss://<worker>/ws`) |
+| `SENDRIFT_SIGNALING_URL` | *(empty)* | Fallback for `PUBLIC_SIGNALING_URL`. Both workflows use the same precedence. The release workflow embeds the chosen `wss://<worker>/ws` URL into Android, iOS, macOS, Windows, and Linux builds. |
 
 ---
 
@@ -108,13 +108,21 @@ Set these **Environment Variables** in Cloudflare Pages (**Settings → Environm
 
 ---
 
-## 4. Post-Deploy Verification Checklist
+## 4. Discovery and transfer verification
 
-1. Check `/robots.txt` and `/sitemap-index.xml` on your deployed Pages URL to confirm the domain matches your hosting URL.
-2. Open `/app` on two devices or browsers and confirm WebRTC signaling connects (`Connected · Auto LAN` or `Connected · Room XXXXXX`) and completes a two-way 4-digit verified file transfer.
-3. Run Chrome DevTools **Lighthouse** on `/` and `/download` to verify Performance, Accessibility, Best Practices, and SEO scores.
-4. Run the local quality gate before pushing changes:
-   ```bash
-   cd webSignaling && bun run typecheck && bun run test
-   cd ../webApp && bun run typecheck && bun run test && bun run build && bun run verify:seo
-   ```
+After deploying Pages, request an unknown public URL. Verify HTTP 404, the Sendrift **Page not found** page, and its links to home and `/app`. Publish the generated `404.html` at the output root and preserve the 404 response when configuring redirects. The SEO check verifies that the page is static, marked `noindex`, and excluded from the sitemap. Check **Reload workspace** separately when testing a workspace render failure.
+
+Deploy the Worker first and check its `/health` endpoint. On the same Wi-Fi, open Sendrift in a phone browser, laptop browser, and the official Android app. Confirm that each connection reaches **Connected** and opens the same automatic discovery room. Reconnect after changing networks and confirm that the old peers disappear.
+
+Use physical devices to verify browser ↔ Android, browser ↔ iOS, browser ↔ desktop, and browser ↔ browser. Send a file, text, and a link in both directions for each pair. Confirm recipient approval and the verification code, and compare file contents. Repeat with two native apps over LAN TCP.
+
+On different networks, enter the same room code on web and native, finish a transfer, then return to automatic discovery. If the production retest confirms that devices on the same Wi-Fi reach the Worker over different address families, continue with the IPv4 ticket rollout. If two browsers discover each other but a direct WebRTC connection fails on a restricted network, verify TURN with temporary credentials.
+
+The Worker stores cumulative WebSocket upgrade counts by IP family and outcome in a Durable Object. Set the optional `DISCOVERY_METRICS_TOKEN` Worker secret to read them at `GET /metrics/discovery` with an `Authorization: Bearer <token>` header. The counters contain no IP addresses, room codes, or device names.
+
+Run the local quality checks before pushing changes.
+
+```bash
+cd webSignaling && bun run typecheck && bun run test
+cd ../webApp && bun run typecheck && bun run test && bun run build && bun run verify:seo
+```

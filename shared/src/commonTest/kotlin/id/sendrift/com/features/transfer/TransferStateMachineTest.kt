@@ -15,6 +15,8 @@ import id.sendrift.com.features.transfer.domain.OutgoingTransferEvent
 import id.sendrift.com.features.transfer.domain.PeerDevice
 import id.sendrift.com.features.transfer.domain.PeerOfferOutcome
 import id.sendrift.com.features.transfer.domain.PeerSessionTransport
+import id.sendrift.com.features.transfer.domain.RelayConnectionStatus
+import id.sendrift.com.features.transfer.domain.RelayDiscovery
 import id.sendrift.com.features.transfer.domain.TransferIntent
 import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.TransferItemKind
@@ -101,6 +103,7 @@ class TransferStateMachineTest {
     }
 
     private class FakePeerSessionTransport(
+        private val beforeResponse: suspend () -> Unit = {},
         private val outgoingEvents: suspend (TransferSession) -> List<OutgoingTransferEvent> = { emptyList() },
     ) : PeerSessionTransport {
         val incomingEvents = MutableSharedFlow<IncomingServerEvent>(extraBufferCapacity = 16)
@@ -137,6 +140,7 @@ class TransferStateMachineTest {
             busy: Boolean,
             reason: String?,
         ) {
+            beforeResponse()
             responses.add(Triple(sessionId, accept, busy))
         }
 
@@ -165,7 +169,61 @@ class TransferStateMachineTest {
         override suspend fun deleteById(id: String) {
             saved.value = saved.value.filterNot { it.id == id }
         }
+
+        override suspend fun clearAll() {
+            saved.value = emptyList()
+        }
     }
+
+    @Test
+    fun `room changes wait for transfers without restarting native discovery`() =
+        runTest {
+            val discovery = FakeDiscovery(listOf(samplePeer))
+            val roomChanges = mutableListOf<String?>()
+            val relay =
+                object : RelayDiscovery {
+                    override val connectionStatus = MutableStateFlow(RelayConnectionStatus.CONNECTED)
+
+                    override fun switchRoom(code: String?) {
+                        roomChanges.add(code)
+                    }
+                }
+            val machine =
+                TransferStateMachine(
+                    discovery,
+                    FakeTransport(),
+                    backgroundScope,
+                    relayDiscovery = relay,
+                )
+
+            machine.dispatch(TransferIntent.StartDiscovery)
+            runCurrent()
+            assertEquals(null, machine.relayRoom.value.code)
+
+            machine.dispatch(TransferIntent.SetRelayRoom("invalid"))
+            assertTrue(roomChanges.isEmpty())
+
+            machine.dispatch(TransferIntent.SetRelayRoom(" ab12cd "))
+            assertEquals(listOf("AB12CD"), roomChanges.toList())
+            machine.dispatch(TransferIntent.PrepareOutgoingTransfer(samplePeer, listOf(sampleItem)))
+            val transfer = assertIs<TransferState.ConfirmingSend>(machine.state.value)
+            machine.dispatch(TransferIntent.SetRelayRoom(null))
+            runCurrent()
+            assertEquals("AB12CD", machine.relayRoom.value.code)
+            assertEquals(listOf("AB12CD"), roomChanges.toList())
+            assertTrue(machine.relayRoom.value.pending != null)
+
+            machine.dispatch(TransferIntent.ConfirmOutgoingTransfer(transfer.session.sessionId))
+            runCurrent()
+
+            assertIs<TransferState.Completed>(machine.state.value)
+            assertEquals(listOf("AB12CD", null), roomChanges.toList())
+            assertEquals(null, machine.relayRoom.value.code)
+            assertEquals(null, machine.relayRoom.value.pending)
+            assertEquals(listOf(samplePeer), machine.cachedPeers.value)
+            assertEquals(1, discovery.startCount)
+            assertEquals(0, discovery.stopCount)
+        }
 
     @Test
     fun `discovery emits peers and outgoing transfer completes and persists history`() =
@@ -412,6 +470,146 @@ class TransferStateMachineTest {
                     .single()
                     .status,
             )
+        }
+
+    @Test
+    fun `offer and active receive survive background and stop after completion`() =
+        runTest {
+            val discovery = FakeDiscovery(emptyList())
+            val peerTransport = FakePeerSessionTransport()
+            val history = RecordingHistoryRepository()
+            val machine =
+                TransferStateMachine(
+                    discovery,
+                    FakeTransport(),
+                    backgroundScope,
+                    historyRepository = history,
+                    peerSessionTransport = peerTransport,
+                )
+
+            machine.dispatch(TransferIntent.SetForeground(true))
+            runCurrent()
+            val offer = TransferSession("rx-continued", samplePeer, listOf(sampleItem), isIncoming = true)
+            peerTransport.incomingEvents.emit(IncomingServerEvent.OfferReceived(offer, "1234", 0))
+            runCurrent()
+
+            machine.dispatch(TransferIntent.SetForeground(false))
+            runCurrent()
+            assertTrue(peerTransport.serverStarted)
+            assertEquals(0, discovery.stopCount)
+
+            machine.dispatch(TransferIntent.AcceptTransfer(offer.sessionId))
+            runCurrent()
+            assertIs<TransferState.Transferring>(machine.state.value)
+            assertTrue(peerTransport.serverStarted)
+            assertEquals(0, discovery.stopCount)
+
+            peerTransport.incomingEvents.emit(IncomingServerEvent.ReceiveCompleted(offer.sessionId, listOf(sampleItem)))
+            runCurrent()
+            assertIs<TransferState.Completed>(machine.state.value)
+            assertEquals(
+                TransferRecordStatus.COMPLETED,
+                history.saved.value
+                    .single()
+                    .status,
+            )
+            assertFalse(peerTransport.serverStarted)
+            assertEquals(1, discovery.stopCount)
+
+            machine.dispatch(TransferIntent.SetForeground(true))
+            runCurrent()
+            assertTrue(peerTransport.serverStarted)
+            assertEquals(2, discovery.startCount)
+        }
+
+    @Test
+    fun `background decline sends its response before stopping the listener`() =
+        runTest {
+            val responseGate = CompletableDeferred<Unit>()
+            val discovery = FakeDiscovery(emptyList())
+            val peerTransport = FakePeerSessionTransport(beforeResponse = { responseGate.await() })
+            val machine = TransferStateMachine(discovery, FakeTransport(), backgroundScope, peerSessionTransport = peerTransport)
+
+            machine.dispatch(TransferIntent.SetForeground(true))
+            runCurrent()
+            val offer = TransferSession("rx-decline", samplePeer, listOf(sampleItem), isIncoming = true)
+            peerTransport.incomingEvents.emit(IncomingServerEvent.OfferReceived(offer, "1234", 0))
+            runCurrent()
+
+            machine.dispatch(TransferIntent.SetForeground(false))
+            machine.dispatch(TransferIntent.DeclineTransfer(offer.sessionId))
+            runCurrent()
+            assertTrue(peerTransport.serverStarted)
+            assertEquals(0, discovery.stopCount)
+
+            responseGate.complete(Unit)
+            runCurrent()
+            assertEquals(listOf(Triple(offer.sessionId, false, false)), peerTransport.responses)
+            assertFalse(peerTransport.serverStarted)
+            assertEquals(1, discovery.stopCount)
+        }
+
+    @Test
+    fun `stale offer actions cannot change another session or accept an expired offer twice`() =
+        runTest {
+            var now = 10_000L
+            val peerTransport = FakePeerSessionTransport()
+            val machine =
+                TransferStateMachine(
+                    FakeDiscovery(emptyList()),
+                    FakeTransport(),
+                    backgroundScope,
+                    clockMs = { now },
+                    peerSessionTransport = peerTransport,
+                )
+            machine.dispatch(TransferIntent.SetForeground(true))
+            runCurrent()
+            val offer = TransferSession("rx-current", samplePeer, listOf(sampleItem), isIncoming = true)
+            peerTransport.incomingEvents.emit(IncomingServerEvent.OfferReceived(offer, "1234", 11_000L))
+            runCurrent()
+
+            machine.dispatch(TransferIntent.AcceptTransfer("rx-old"))
+            machine.dispatch(TransferIntent.DeclineTransfer("rx-old"))
+            machine.dispatch(TransferIntent.CancelTransfer("rx-old"))
+            machine.dispatch(TransferIntent.InterruptTransfer("rx-old", "Background time expired"))
+            runCurrent()
+            assertEquals(offer.sessionId, assertIs<TransferState.AwaitingApproval>(machine.state.value).session.sessionId)
+            assertTrue(peerTransport.responses.isEmpty())
+
+            now = 11_000L
+            machine.dispatch(TransferIntent.AcceptTransfer(offer.sessionId))
+            machine.dispatch(TransferIntent.AcceptTransfer(offer.sessionId))
+            runCurrent()
+            assertIs<TransferState.Idle>(machine.state.value)
+            assertEquals(listOf(Triple(offer.sessionId, false, false)), peerTransport.responses)
+        }
+
+    @Test
+    fun `confirmed send keeps discovery alive while waiting for approval in background`() =
+        runTest {
+            val approval = CompletableDeferred<Unit>()
+            val discovery = FakeDiscovery(emptyList())
+            val peerTransport =
+                FakePeerSessionTransport {
+                    approval.await()
+                    listOf(OutgoingTransferEvent.PeerAccepted, OutgoingTransferEvent.Completed(listOf(sampleItem)))
+                }
+            val machine = TransferStateMachine(discovery, FakeTransport(), backgroundScope, peerSessionTransport = peerTransport)
+            machine.dispatch(TransferIntent.SetForeground(true))
+            runCurrent()
+            machine.dispatch(TransferIntent.PrepareOutgoingTransfer(samplePeer, listOf(sampleItem)))
+            val confirmation = assertIs<TransferState.ConfirmingSend>(machine.state.value)
+            machine.dispatch(TransferIntent.ConfirmOutgoingTransfer(confirmation.session.sessionId))
+            machine.dispatch(TransferIntent.SetForeground(false))
+            runCurrent()
+            assertIs<TransferState.WaitingForPeerApproval>(machine.state.value)
+            assertEquals(0, discovery.stopCount)
+
+            approval.complete(Unit)
+            runCurrent()
+            assertIs<TransferState.Completed>(machine.state.value)
+            assertEquals(1, discovery.stopCount)
+            assertFalse(peerTransport.serverStarted)
         }
 
     @Test

@@ -96,7 +96,7 @@ internal class AndroidIncomingStorage(
                     runCatching { resolver.delete(insertedUri, null, null) }
                     throw IllegalStateException("Unable to open output stream for $safeName")
                 }
-        val buffered = BufferedOutputStream(out)
+        val buffered = BufferedOutputStream(out, WRITE_BUFFER_BYTES)
         return object : IncomingItemTarget {
             override suspend fun writeChunk(bytes: ByteArray) {
                 withContext(Dispatchers.IO) { buffered.write(bytes) }
@@ -131,7 +131,7 @@ internal class AndroidIncomingStorage(
             )
         dir.mkdirs()
         val destFile = resolveUniqueFile(dir, safeName)
-        val stream: OutputStream = BufferedOutputStream(FileOutputStream(destFile))
+        val stream: OutputStream = BufferedOutputStream(FileOutputStream(destFile), WRITE_BUFFER_BYTES)
         return object : IncomingItemTarget {
             override suspend fun writeChunk(bytes: ByteArray) {
                 withContext(Dispatchers.IO) { stream.write(bytes) }
@@ -174,6 +174,8 @@ internal class AndroidIncomingStorage(
     }
 
     private companion object {
+        const val WRITE_BUFFER_BYTES = 256 * 1024
+
         val GALLERY_IMAGE_MIMES =
             setOf(
                 "image/jpeg",

@@ -9,6 +9,7 @@ import com.adamglin.phosphoricons.bold.ArrowsLeftRight
 import com.adamglin.phosphoricons.bold.ClockCounterClockwise
 import com.adamglin.phosphoricons.fill.Broadcast
 import com.adamglin.phosphoricons.regular.ArrowCircleDown
+import com.adamglin.phosphoricons.regular.ArrowDown
 import com.adamglin.phosphoricons.regular.ArrowLeft
 import com.adamglin.phosphoricons.regular.ArrowRight
 import com.adamglin.phosphoricons.regular.ArrowUpRight
@@ -53,6 +54,7 @@ import id.sendrift.com.features.transfer.domain.TransferItemKind
 
 object SendriftIcons {
     val ArrowBack: ImageVector get() = PhosphorIcons.Regular.ArrowLeft
+    val ArrowDown: ImageVector get() = PhosphorIcons.Regular.ArrowDown
     val ArrowForward: ImageVector get() = PhosphorIcons.Regular.ArrowRight
     val ArrowOutward: ImageVector get() = PhosphorIcons.Regular.ArrowUpRight
     val Check: ImageVector get() = PhosphorIcons.Regular.Check
