@@ -3,6 +3,7 @@ import LandingTransferDemo from '@/components/LandingTransferDemo.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { LANDING_FAQS, PLATFORMS } from '@/data/platforms';
 import {
+  DEFAULT_DESCRIPTION,
   DEFAULT_SITE_URL,
   buildFaqPageJsonLd,
   buildSoftwareApplicationJsonLd,
@@ -16,47 +17,47 @@ const schemas = [
 
 const features = [
   {
-    title: 'Auto-Discovery & Instant Pairing',
+    title: 'Find devices on the same network',
     description:
-      'Native apps advertise and discover nearby devices automatically on your local network (_sendrift._tcp). On Web, peers on the same network appear automatically or connect across networks with a 6-character room code.',
+      'Open Sendrift on both devices. Devices on the same network can show up automatically. To connect across networks, share a 6-character room code.',
     accent: 'var(--sr-primary)',
   },
   {
-    title: 'Two-Way 4-Digit Verification',
+    title: 'Check the code before you accept',
     description:
-      'Every transfer requires explicit confirmation from both sender and receiver with a matching 4-digit code, a 45-second approval timeout, and automatic BUSY rejection when another transfer is active.',
+      'Both screens show the same 4-digit code. Compare them before accepting the transfer.',
     accent: 'var(--sr-secondary)',
   },
   {
-    title: 'Chunked Streaming & Live Mbps',
+    title: 'See how much is left',
     description:
-      'Files stream directly device-to-device in 16 KB–64 KB chunks with backpressure control and live throughput readouts—supporting multi-file selection, plain text notes, and links.',
+      'Follow the progress and transfer speed while your files are on their way.',
     accent: 'var(--sr-primary)',
   },
   {
-    title: 'Offline-First Local History',
+    title: 'Find past transfers',
     description:
-      'Native apps persist transfer history in local SQLite with instant search and filter support. Sendrift Web stores your history privately in browser IndexedDB.',
+      'Search or filter your history on the device or browser you used for the transfer.',
     accent: 'var(--sr-amber)',
   },
   {
-    title: 'Zero Server-Side File Storage',
+    title: 'Files stay off cloud storage',
     description:
-      'No accounts, no cloud uploads, and no intermediate file storage. Bytes flow over local TCP on native apps and encrypted WebRTC DTLS/SCTP DataChannels in the browser.',
+      'Sendrift connects devices directly when it can. If it uses a relay, the relay forwards your files without saving a copy.',
     accent: 'var(--sr-secondary)',
   },
   {
-    title: 'Cross-Platform Unified Design',
+    title: 'Send a note or link',
     description:
-      'Consistent workflows across Android, iOS, macOS, Windows, Linux, and Web—built around a single verified protocol and clean native/web experiences.',
+      'Paste a link or write a quick note in Sendrift and send it to another device.',
     accent: 'var(--sr-primary)',
   },
 ];
 ---
 
 <BaseLayout
-  title="Sendrift — Peer-to-Peer File Transfer for Web, Mobile & Desktop"
-  description="Fast, private peer-to-peer file and text transfer across Android, iOS, macOS, Windows, Linux, and Web with two-way 4-digit verification and zero cloud uploads."
+  title="Sendrift | Send files between phones, computers, and browsers"
+  description={DEFAULT_DESCRIPTION}
   jsonLd={schemas}
   activeNav="home"
 >
@@ -65,15 +66,15 @@ const features = [
       <div class="space-y-6 lg:col-span-7">
         <span class="inline-flex items-center gap-2 rounded-full border border-[var(--sr-border)] bg-[var(--sr-surface)] px-3.5 py-1 text-xs font-semibold text-[var(--sr-primary)]">
           <span class="h-2 w-2 rounded-full bg-[var(--sr-secondary)]" aria-hidden="true"></span>
-          Peer-to-Peer · Zero Cloud Uploads
+          Free and open source
         </span>
 
         <h1 class="text-[clamp(2rem,8vw,3rem)] font-bold leading-[1.08] tracking-tight text-[var(--sr-ink)] lg:text-5xl">
-          Send files &amp; notes directly between your devices.
+          Send files between your phone and computer
         </h1>
 
         <p class="max-w-2xl text-base leading-relaxed text-[var(--sr-muted)] sm:text-lg">
-          Sendrift delivers fast local-network transfers on <strong>Android, iOS, macOS, Windows, and Linux</strong>, plus instant browser-to-browser <strong>WebRTC P2P</strong> sharing right on the Web—protected by two-way 4-digit verification.
+          Open Sendrift on both devices, choose what to send, and check the 4-digit code before you accept. You can send files, notes, and links from your browser without an account.
         </p>
 
         <div class="flex flex-col items-stretch gap-3 pt-1 min-[420px]:flex-row min-[420px]:flex-wrap min-[420px]:items-center">
@@ -81,18 +82,18 @@ const features = [
             href="/app"
             class="inline-flex min-h-11 items-center justify-center rounded-full bg-[var(--sr-primary)] px-5 py-3 text-sm font-semibold text-[var(--sr-on-primary)] no-underline transition hover:opacity-90 active:scale-[0.97]"
           >
-            Open Web App
+            Send from your browser
           </a>
           <a
             href="/download"
             class="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--sr-control-border)] bg-[var(--sr-surface)] px-5 py-3 text-sm font-semibold text-[var(--sr-ink)] no-underline transition hover:border-[var(--sr-primary)] active:scale-[0.97]"
           >
-            Download Native Apps
+            Get the app
           </a>
         </div>
 
         <p class="text-xs text-[var(--sr-muted)]">
-          No sign-up required · Free &amp; open-source · <a href="/how-it-works" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2">See how it works</a>
+          <a href="/how-it-works" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2">How transfers work</a>
         </p>
       </div>
 
@@ -104,14 +105,9 @@ const features = [
 
   <section aria-labelledby="features-heading" class="border-t border-[var(--sr-border)] bg-[var(--sr-surface)]/50 py-10 sm:py-14 lg:py-18">
     <div class="mx-auto max-w-6xl px-4 sm:px-6">
-      <div class="max-w-2xl space-y-2">
-        <h2 id="features-heading" class="text-2xl font-bold tracking-tight text-[var(--sr-ink)] sm:text-3xl">
-          Built for speed, verification, and privacy
-        </h2>
-        <p class="text-sm leading-relaxed text-[var(--sr-muted)] sm:text-base">
-          Every feature in Sendrift Web follows the same trusted protocol principles proven across our native apps.
-        </p>
-      </div>
+      <h2 id="features-heading" class="text-2xl font-bold tracking-tight text-[var(--sr-ink)] sm:text-3xl">
+        What you can do with Sendrift
+      </h2>
 
       <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {features.map((feature) => (
@@ -134,17 +130,17 @@ const features = [
       <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div class="max-w-2xl space-y-2">
           <h2 id="platforms-heading" class="text-2xl font-bold tracking-tight text-[var(--sr-ink)] sm:text-3xl">
-            Available across all six platforms
+            Choose your device
           </h2>
           <p class="text-sm leading-relaxed text-[var(--sr-muted)] sm:text-base">
-            Use Sendrift instantly in your browser or install the native client for direct local-network transfers.
+            Use Sendrift in your browser or get the app for your phone or computer.
           </p>
         </div>
         <a
           href="/download"
           class="inline-flex shrink-0 items-center text-sm font-semibold text-[var(--sr-primary)] no-underline hover:underline"
         >
-          All downloads &amp; checksums →
+          Downloads and checksums
         </a>
       </div>
 
@@ -166,7 +162,7 @@ const features = [
                 href={platform.id === 'web' ? '/app' : `/download#${platform.id}`}
                 class="shrink-0 font-semibold text-[var(--sr-primary)] no-underline hover:underline"
               >
-                {platform.id === 'web' ? 'Launch →' : 'Install →'}
+                {platform.id === 'web' ? 'Open Sendrift Web' : `Set up on ${platform.name}`}
               </a>
             </div>
           </article>
@@ -178,7 +174,7 @@ const features = [
   <section aria-labelledby="faq-heading" class="border-t border-[var(--sr-border)] bg-[var(--sr-surface)]/50 py-10 sm:py-14 lg:py-18">
     <div class="mx-auto max-w-4xl px-4 sm:px-6">
       <h2 id="faq-heading" class="text-2xl font-bold tracking-tight text-[var(--sr-ink)] sm:text-3xl">
-        Frequently asked questions
+        Questions about sending files
       </h2>
       <div class="mt-6 space-y-3">
         {LANDING_FAQS.map((faq) => (

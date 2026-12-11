@@ -1,6 +1,7 @@
 import { DiscoveryMetrics, type ConnectionOutcome } from './DiscoveryMetrics';
 import { discoveryNetwork } from './discoveryIp';
 import { SignalingRoom } from './SignalingRoom';
+import { PrivateRelayRoom } from './PrivateRelayRoom';
 import {
   type RoomMode,
   deriveLanRoomKey,
@@ -8,14 +9,19 @@ import {
   normalizeRoomCode,
 } from './protocol';
 
-export { DiscoveryMetrics, SignalingRoom };
+export { DiscoveryMetrics, SignalingRoom, PrivateRelayRoom };
 
 export interface Env {
   SIGNALING_ROOM: DurableObjectNamespace;
+  PRIVATE_RELAY_ROOM: DurableObjectNamespace<PrivateRelayRoom>;
+  LEGACY_RELAY_ENABLED?: string;
+  PRIVATE_RELAY_ENABLED?: string;
   ALLOWED_ORIGINS?: string;
   LOCAL_LAN?: string;
   DISCOVERY_METRICS: DurableObjectNamespace<DiscoveryMetrics>;
   DISCOVERY_METRICS_TOKEN?: string;
+  WS_ADMISSION: RateLimit;
+  PAIR_CREATION: RateLimit;
 }
 
 export default {
@@ -36,14 +42,39 @@ export default {
       if (received.length !== expected.length || !crypto.subtle.timingSafeEqual(received, expected)) {
         return new Response('Unauthorized', { status: 401 });
       }
-      const metrics = env.DISCOVERY_METRICS.getByName('connections');
-      return Response.json(await metrics.counts(), { headers: { 'Cache-Control': 'no-store' } });
+      const metrics = env.DISCOVERY_METRICS.getByName('connections-v2-sampled');
+      return Response.json(await metrics.counts(), { headers: { 'Cache-Control': 'no-store', 'X-Sendrift-Sample-Rate': '0.1' } });
+    }
+
+    if (url.pathname === '/v2/pairs' || url.pathname === '/v2/ws') {
+      if (env.PRIVATE_RELAY_ENABLED !== 'true' && env.LOCAL_LAN !== 'true') return new Response('Private rooms are not enabled', { status: 404 });
+      const response = await handlePrivateRelay(request, env, url);
+      if (Math.random() < 0.1) {
+        const event = url.pathname === '/v2/pairs' ? 'private_invite' : 'private_upgrade';
+        console.info(JSON.stringify({ event, status: response.status }));
+      }
+      return response;
     }
 
     if (request.method === 'GET' && url.pathname === '/ws') {
-      const network = discoveryNetwork(request.headers.get('CF-Connecting-IP'));
+      const clientIp = request.headers.get('CF-Connecting-IP');
+      const network = discoveryNetwork(clientIp);
+      if (env.LOCAL_LAN !== 'true') {
+        if (!clientIp || !(await env.WS_ADMISSION.limit({ key: clientIp })).success) {
+          return new Response('Too many connection attempts', { status: 429, headers: { 'Retry-After': '10' } });
+        }
+      }
       const record = (outcome: ConnectionOutcome) => {
-        const metrics = env.DISCOVERY_METRICS.getByName('connections');
+        if (Math.random() >= 0.1) return;
+        console.info(JSON.stringify({
+          event: 'discovery_upgrade',
+          family: network.family,
+          mode: url.searchParams.has('room') ? 'code' : 'automatic',
+          relayEnabled: env.LEGACY_RELAY_ENABLED !== 'false',
+          outcome,
+        }));
+        if (!env.DISCOVERY_METRICS_TOKEN) return;
+        const metrics = env.DISCOVERY_METRICS.getByName('connections-v2-sampled');
         ctx.waitUntil(metrics.record(network.family, outcome).catch(() => undefined));
       };
 
@@ -53,14 +84,19 @@ export default {
       }
 
       const origin = request.headers.get('Origin');
+      // Native clients cannot send an Origin header. This marker only restores compatibility with
+      // them; it is not authentication and must never gate authorization or quota decisions.
       const isNativeClient =
         !origin && request.headers.get('X-Sendrift-Client') === 'native';
-      if (!isNativeClient && !isOriginAllowed(origin, env.ALLOWED_ORIGINS ?? '')) {
+      if (!isNativeClient && !isOriginAllowed(origin, env.ALLOWED_ORIGINS ?? '', env.LOCAL_LAN === 'true')) {
         record('rejected');
         return new Response('Forbidden origin', { status: 403 });
       }
 
       const rawRoomParam = url.searchParams.get('room');
+      if (env.LEGACY_RELAY_ENABLED === 'false' && rawRoomParam) {
+        return new Response('Update Sendrift to use private room invitations', { status: 410 });
+      }
       let roomKey: string;
       let roomMode: RoomMode;
 
@@ -101,3 +137,36 @@ export default {
     return new Response('Not found', { status: 404 });
   },
 } satisfies ExportedHandler<Env>;
+
+async function handlePrivateRelay(request: Request, env: Env, url: URL): Promise<Response> {
+  const origin = request.headers.get('Origin');
+  // Same compatibility marker as the discovery upgrade: not authentication.
+  const native = !origin && request.headers.get('X-Sendrift-Client') === 'native';
+  if (!native && !isOriginAllowed(origin, env.ALLOWED_ORIGINS ?? '', env.LOCAL_LAN === 'true')) {
+    return new Response('Forbidden origin', { status: 403 });
+  }
+  const ip = request.headers.get('CF-Connecting-IP');
+  if (env.LOCAL_LAN !== 'true' && (!ip || !(await env.WS_ADMISSION.limit({ key: ip })).success)) {
+    return new Response('Too many connection attempts', { status: 429, headers: { 'Retry-After': '10' } });
+  }
+  if (request.method === 'POST' && url.pathname === '/v2/pairs') {
+    // Pair creation churns a Durable Object per request, so it needs a tighter budget than upgrades.
+    if (env.LOCAL_LAN !== 'true' && (!ip || !(await env.PAIR_CREATION.limit({ key: ip })).success)) {
+      return new Response('Too many room creations', { status: 429, headers: { 'Retry-After': '60' } });
+    }
+    const pair = crypto.randomUUID();
+    const stub = env.PRIVATE_RELAY_ROOM.getByName(pair);
+    const response = await stub.fetch(new Request(url.origin + '/v2/pairs', { method: 'POST' }));
+    if (!response.ok) return new Response('Unable to create private room', { status: 503 });
+    const tokens = await response.json<Record<string, unknown>>();
+    const headers = new Headers({ 'Cache-Control': 'no-store', Vary: 'Origin' });
+    if (origin) headers.set('Access-Control-Allow-Origin', origin);
+    return Response.json({ pair, ...tokens }, { headers });
+  }
+  if (request.method !== 'GET' || url.pathname !== '/v2/ws') return new Response('Not found', { status: 404 });
+  const pair = url.searchParams.get('pair');
+  if (!pair || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(pair)) {
+    return new Response('Invalid private room', { status: 400 });
+  }
+  return env.PRIVATE_RELAY_ROOM.getByName(pair).fetch(request);
+}

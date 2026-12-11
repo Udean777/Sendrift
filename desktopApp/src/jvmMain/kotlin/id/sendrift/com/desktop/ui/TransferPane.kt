@@ -118,7 +118,7 @@ internal fun TransferPane(
                             textAlign = TextAlign.Center,
                         )
                         PillButton(
-                            label = "Back to ready",
+                            label = "Dismiss",
                             icon = null,
                             background = MaterialTheme.colorScheme.surface,
                             foreground = MaterialTheme.colorScheme.onSurface,
@@ -147,9 +147,9 @@ internal fun TransferPane(
                         Text(
                             text =
                                 if (inline) {
-                                    "Pick a nearby device and choose an item from the send tray."
+                                    "Choose a device, then pick what to send."
                                 } else {
-                                    "Pick a nearby device to send files, notes, or links."
+                                    "Choose a device to send files, notes, or links."
                                 },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

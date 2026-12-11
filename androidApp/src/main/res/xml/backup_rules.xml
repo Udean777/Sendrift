@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
     <exclude domain="sharedpref" path="sendrift_identity.xml" />
+    <!-- Transfer history holds peer names, file names, and statuses; keep it off cloud backups. -->
+    <exclude domain="database" path="sendrift.db" />
+    <exclude domain="database" path="sendrift.db-wal" />
+    <exclude domain="database" path="sendrift.db-shm" />
 </full-backup-content>

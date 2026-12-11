@@ -74,7 +74,7 @@ struct TextComposerSheetView: View {
                     }
 
                 if draftText.isEmpty {
-                    Text(mode == .link ? "https://" : "Write a short note or paste a link")
+                    Text(mode == .link ? "https://" : "Write a note or paste a link")
                         .font(.subheadline)
                         .foregroundStyle(SendriftColors.inkSecondary)
                         .padding(.horizontal, 16)
@@ -139,7 +139,7 @@ struct TextComposerSheetView: View {
 
                 Button {
                     if mode == .link && !isLink {
-                        validationError = "Enter a complete URL starting with https:// or http://."
+                        validationError = "Paste a full link starting with https:// or http://."
                     } else {
                         onSend(trimmed)
                     }

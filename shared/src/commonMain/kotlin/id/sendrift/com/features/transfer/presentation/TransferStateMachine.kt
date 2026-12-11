@@ -4,6 +4,7 @@ import id.sendrift.com.core.sync.OfflineSyncEngine
 import id.sendrift.com.features.transfer.data.TransferHistoryRepository
 import id.sendrift.com.features.transfer.data.TransferRecordStatus
 import id.sendrift.com.features.transfer.data.generateVerificationCode
+import id.sendrift.com.features.transfer.data.relay.PrivateRelayInvitation
 import id.sendrift.com.features.transfer.domain.ChunkStreamTransport
 import id.sendrift.com.features.transfer.domain.DiscoveryStatus
 import id.sendrift.com.features.transfer.domain.LocalDiscoveryDriver
@@ -15,6 +16,7 @@ import id.sendrift.com.features.transfer.domain.TransferIntent
 import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.TransferSession
 import id.sendrift.com.features.transfer.domain.TransferState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -121,12 +123,19 @@ class TransferStateMachine(
     internal data class RelayRoom(
         val code: String? = null,
         val pending: TransferIntent.SetRelayRoom? = null,
-    )
+        val guestInvite: String? = null,
+    ) {
+        val displayCode: String?
+            get() = code?.let { if (it.length == 6) it else "Private" }
+    }
 
+    private var relayInviteJob: Job? = null
     private val mutableRelayRoom = MutableStateFlow(RelayRoom())
     internal val relayRoom: StateFlow<RelayRoom> = mutableRelayRoom.asStateFlow()
     internal val relayConnectionStatus =
         relayDiscovery?.connectionStatus ?: MutableStateFlow(RelayConnectionStatus.UNAVAILABLE)
+
+    internal val privateRelayEnabled = relayDiscovery?.privateRelayEnabled ?: MutableStateFlow(false)
 
     internal suspend fun awaitTransferCleanup() = peerSessionCoordinator.awaitTransferCleanup()
 
@@ -147,6 +156,7 @@ class TransferStateMachine(
             TransferIntent.StartDiscovery -> discoveryCoordinator.start()
             TransferIntent.StopDiscovery -> discoveryCoordinator.stop(markManuallyPaused = true)
             is TransferIntent.SetRelayRoom -> setRelayRoom(intent.code)
+            TransferIntent.CreateRelayInvite -> createRelayInvite()
             TransferIntent.RefreshDiscovery -> discoveryCoordinator.start(forceRestart = true)
             is TransferIntent.SetForeground -> handleForegroundChange(intent.isForeground)
             is TransferIntent.PrepareOutgoingTransfer -> prepareOutgoing(intent.peer, intent.items)
@@ -167,9 +177,11 @@ class TransferStateMachine(
 
     private fun setRelayRoom(rawCode: String?) {
         if (relayDiscovery == null) return
-        val code = rawCode?.trim()?.uppercase()
-        if (code != null && !code.matches(Regex("[A-Z0-9]{6}"))) {
-            _messages.trySend("Room code must be 6 letters or numbers.")
+        val trimmed = rawCode?.trim()
+        val invitation = trimmed?.let(PrivateRelayInvitation::parse)
+        val code = invitation?.format() ?: trimmed?.uppercase()
+        if (code != null && invitation == null && !code.matches(Regex("[A-Z0-9]{6}"))) {
+            _messages.trySend("Enter a private invitation link or a 6-character room code.")
             return
         }
         val room = mutableRelayRoom.value
@@ -180,6 +192,30 @@ class TransferStateMachine(
         } else {
             applyRelayRoom(code)
         }
+    }
+
+    private fun createRelayInvite() {
+        val discovery = relayDiscovery ?: return
+        if (!privateRelayEnabled.value) return
+        if (isSessionBusy() || peerSessionCoordinator.hasPendingTransportWork || relayInviteJob?.isActive == true) return
+        val originalRoom = mutableRelayRoom.value
+        relayInviteJob =
+            scope.launch {
+                try {
+                    val (hostCode, guestCode) = discovery.createPrivateInvite() ?: return@launch
+                    stateMutex.withLock {
+                        if (mutableRelayRoom.value != originalRoom || isSessionBusy() || peerSessionCoordinator.hasPendingTransportWork) {
+                            return@withLock
+                        }
+                        discovery.switchRoom(hostCode)
+                        mutableRelayRoom.value = RelayRoom(code = hostCode, guestInvite = guestCode)
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    _messages.trySend("Couldn’t create a private room.")
+                }
+            }
     }
 
     private fun applyRelayRoom(code: String?) {
@@ -317,7 +353,7 @@ class TransferStateMachine(
         val session = offer.session.takeIf { it.sessionId == sessionId } ?: return
         if (offer.expiresAtMs > 0L && clockMs() >= offer.expiresAtMs) {
             declineTransfer(sessionId)
-            _messages.trySend("This transfer offer has expired")
+            _messages.trySend("This request expired. Ask the sender to send it again.")
             return
         }
         peerSessionCoordinator.cancelApprovalTimeout()
@@ -353,7 +389,7 @@ class TransferStateMachine(
     private fun pauseTransfer(sessionId: String) {
         val session = activeSession?.takeIf { it.sessionId == sessionId } ?: return
         if (peerSessionCoordinator.isLiveSession(sessionId)) {
-            _messages.trySend("Pause is not supported during live peer transfers")
+            _messages.trySend("You can’t pause this transfer.")
             return
         }
         transferJob?.cancel()
@@ -364,7 +400,7 @@ class TransferStateMachine(
     private fun resumeTransfer(sessionId: String) {
         if (activeSession?.sessionId != sessionId) return
         if (peerSessionCoordinator.isLiveSession(sessionId)) {
-            _messages.trySend("Resume is not supported during live peer transfers")
+            _messages.trySend("You can’t resume this transfer.")
             return
         }
         beginStreaming()

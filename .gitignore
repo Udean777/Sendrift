@@ -51,6 +51,8 @@ iosApp/Configuration/Local.xcconfig
 .LSOverride
 .env
 .env.*
+.dev.vars
+.dev.vars.*
 *.log
 node_modules/
 

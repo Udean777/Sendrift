@@ -1,0 +1,39 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      kotlin-and-android:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "com.android.tools.build:gradle"
+
+  - package-ecosystem: npm
+    directory: /webApp
+    schedule:
+      interval: weekly
+    groups:
+      web-app:
+        patterns:
+          - "*"
+
+  - package-ecosystem: npm
+    directory: /webSignaling
+    schedule:
+      interval: weekly
+    groups:
+      web-signaling:
+        patterns:
+          - "*"

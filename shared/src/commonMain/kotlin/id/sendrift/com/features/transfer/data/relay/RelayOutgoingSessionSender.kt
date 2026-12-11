@@ -82,6 +82,7 @@ internal class RelayOutgoingSessionSender(
     private var outgoingFlowTracker: OutgoingFlowTracker? = null
     private var outgoingCancelledSessionId: String? = null
     private var outgoingPeer: Pair<String, String>? = null
+    private var awaitingFinalAck = false
 
     fun hasActiveSessionLocked(): Boolean = outgoingResponseWaiter != null || outgoingAckWaiter != null
 
@@ -160,9 +161,13 @@ internal class RelayOutgoingSessionSender(
             }
         }
 
-    suspend fun handleResponse(resp: WebWireResponse) {
+    suspend fun handleResponse(
+        fromPeerId: String,
+        resp: WebWireResponse,
+    ) {
         val waiter =
             sessionMutex.withLock {
+                if (outgoingPeer != (resp.sessionId to fromPeerId)) return@withLock null
                 outgoingResponseWaiter?.takeIf { it.first == resp.sessionId }?.also {
                     outgoingResponseWaiter = null
                 }
@@ -170,11 +175,18 @@ internal class RelayOutgoingSessionSender(
         waiter?.second?.complete(resp)
     }
 
-    suspend fun handleProgressAck(ack: WebWireProgressAck) {
+    suspend fun handleProgressAck(
+        fromPeerId: String,
+        ack: WebWireProgressAck,
+    ) {
         sessionMutex.withLock {
+            if (outgoingPeer != (ack.sessionId to fromPeerId)) return@withLock
             val tracker = outgoingFlowTracker?.takeIf { it.sessionId == ack.sessionId } ?: return@withLock
+            val targetSize = tracker.itemSizes[ack.itemId] ?: return@withLock
             val prev = tracker.confirmedByItem[ack.itemId] ?: 0L
-            val clamped = ack.bytesReceived.coerceAtLeast(prev)
+            val clamped = ack.bytesReceived
+            val sent = tracker.sentByItem[ack.itemId] ?: return@withLock
+            if (clamped !in prev..min(sent, targetSize)) return@withLock
             val delta = clamped - prev
             if (delta > 0L) {
                 tracker.confirmedByItem[ack.itemId] = clamped
@@ -182,7 +194,6 @@ internal class RelayOutgoingSessionSender(
             }
             tracker.lastAckMark = TimeSource.Monotonic.markNow()
             val elapsedMs = tracker.startMark.elapsedNow().inWholeMilliseconds
-            val targetSize = tracker.itemSizes[ack.itemId] ?: 0L
             val isItemComplete = targetSize > 0L && clamped >= targetSize
             val update =
                 tracker.progressThrottle.maybeCreateProgress(
@@ -199,9 +210,13 @@ internal class RelayOutgoingSessionSender(
         }
     }
 
-    suspend fun handleSessionAck(ack: WebWireSessionAck) {
+    suspend fun handleSessionAck(
+        fromPeerId: String,
+        ack: WebWireSessionAck,
+    ) {
         val waiter =
             sessionMutex.withLock {
+                if (!awaitingFinalAck || outgoingPeer != (ack.sessionId to fromPeerId)) return@withLock null
                 outgoingFlowTracker?.takeIf { it.sessionId == ack.sessionId }?.ackSignal?.trySend(Unit)
                 outgoingAckWaiter?.takeIf { it.first == ack.sessionId }?.also {
                     outgoingAckWaiter = null
@@ -210,8 +225,12 @@ internal class RelayOutgoingSessionSender(
         waiter?.second?.complete(Unit)
     }
 
-    suspend fun handleRemoteCancel(cancel: WebWireCancel) {
+    suspend fun handleRemoteCancel(
+        fromPeerId: String,
+        cancel: WebWireCancel,
+    ) {
         sessionMutex.withLock {
+            if (outgoingPeer != (cancel.sessionId to fromPeerId)) return@withLock
             if (outgoingResponseWaiter?.first == cancel.sessionId) {
                 outgoingCancelledSessionId = cancel.sessionId
                 outgoingResponseWaiter?.second?.complete(
@@ -349,10 +368,28 @@ internal class RelayOutgoingSessionSender(
                     streamFileItem(ctx, item, buffer) ?: return null
                 }
 
+            if (item.id ==
+                ctx.session.items
+                    .last()
+                    .id
+            ) {
+                sessionMutex.withLock { awaitingFinalAck = true }
+            }
             sendFileEvent(ctx.remotePeerId, "FILE_END", ctx.session.sessionId, item.id)
             completedItems.add(item.copy(bytesTransferred = itemTransferred.coerceAtLeast(item.sizeBytes)))
         }
         return completedItems
+    }
+
+    private suspend fun recordSent(
+        ctx: OutgoingStreamContext,
+        itemId: String,
+        bytes: Int,
+    ) {
+        sessionMutex.withLock {
+            val tracker = ctx.flowTracker
+            tracker.sentByItem[itemId] = (tracker.sentByItem[itemId] ?: 0L) + bytes
+        }
     }
 
     private suspend fun FlowCollector<OutgoingTransferEvent>.streamTextItem(
@@ -366,6 +403,7 @@ internal class RelayOutgoingSessionSender(
             awaitFlowWindow(ctx)
             val len = min(ctx.effectiveChunkSize, textBytes.size - offset)
             val chunkFrame = WebRelayProtocol.encodeWebChunkFrame(item.id, textBytes, len, offset)
+            recordSent(ctx, item.id, len)
             transport.sendBinary(ctx.remotePeerId, chunkFrame)
             offset += len
             itemTransferred += len.toLong()
@@ -401,6 +439,7 @@ internal class RelayOutgoingSessionSender(
                 val read = reader.readChunk(buffer, buffer.size)
                 if (read <= 0) break
                 val chunkFrame = WebRelayProtocol.encodeWebChunkFrame(item.id, buffer, read, 0)
+                recordSent(ctx, item.id, read)
                 transport.sendBinary(ctx.remotePeerId, chunkFrame)
                 itemTransferred += read.toLong()
                 ctx.totalSent += read.toLong()
@@ -547,7 +586,10 @@ internal class RelayOutgoingSessionSender(
 
     private suspend fun cleanupSessionState(sessionId: String) {
         sessionMutex.withLock {
-            if (outgoingPeer?.first == sessionId) outgoingPeer = null
+            if (outgoingPeer?.first == sessionId) {
+                outgoingPeer = null
+                awaitingFinalAck = false
+            }
             if (outgoingResponseWaiter?.first == sessionId) outgoingResponseWaiter = null
             if (outgoingAckWaiter?.first == sessionId) outgoingAckWaiter = null
             if (outgoingFlowTracker?.sessionId == sessionId) {
@@ -576,6 +618,7 @@ internal class RelayOutgoingSessionSender(
         val progressThrottle: RelayProgressThrottle,
     ) {
         val confirmedByItem = mutableMapOf<String, Long>()
+        val sentByItem = mutableMapOf<String, Long>()
         var totalConfirmedBytes: Long = 0L
         var lastAckMark: TimeMark = startMark
         val ackSignal = Channel<Unit>(Channel.CONFLATED)

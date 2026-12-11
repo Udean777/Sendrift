@@ -34,7 +34,14 @@ export interface PeerTransferEngineOptions {
   onHistoryUpdated: () => void;
 }
 
+const MAX_QUEUED_BINARY_BYTES = 8 * 1024 ** 2;
+
 export class PeerTransferEngine {
+  private receiveQueue = Promise.resolve();
+  private queuedBinaryBytes = 0;
+  private receiveGeneration = 0;
+  private acceptingSessionId: string | null = null;
+  private incomingFlowControl = false;
   private state: TransferState = { kind: 'Idle' };
   private activePeer: WebPeerDevice | null = null;
   private activeSessionId: string | null = null;
@@ -42,7 +49,7 @@ export class PeerTransferEngine {
   private approvalTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
   private isCancelled = false;
   private waitingForResponseResolve:
-    | ((decision: 'ACCEPTED' | 'DECLINED' | 'BUSY', reason?: string, ackFlowControl?: boolean) => void)
+    | ((decision: 'ACCEPTED' | 'DECLINED' | 'BUSY', reason?: string, ackFlowControl?: boolean, streamWindowV2?: boolean) => void)
     | null = null;
 
   private readonly webRtc: WebRtcSessionTransport;
@@ -54,7 +61,7 @@ export class PeerTransferEngine {
       sendSignal: options.sendSignal,
       onControlMessage: (msg) => {
         if (this.activePeer) {
-          void this.handleControlMessage(msg, this.activePeer);
+          this.handleNetworkControl(msg, this.activePeer);
         }
       },
       onBinaryChunk: (buffer) => this.handleBinaryChunk(buffer),
@@ -125,6 +132,7 @@ export class PeerTransferEngine {
         senderOs: local.os,
         items: session.items.map(toWireItemMeta),
         ackFlowControl: true,
+        streamWindowV2: true,
       });
 
       if (!sent) throw new Error('Unable to send transfer offer.');
@@ -152,7 +160,7 @@ export class PeerTransferEngine {
       const result = await this.outgoing.streamSession(session, {
         mode: this.activeTransportMode,
         peerSupportsFlowControl:
-          this.activeTransportMode === 'relay' && decision.ackFlowControl === true,
+          decision.streamWindowV2 === true || (this.activeTransportMode === 'relay' && decision.ackFlowControl === true),
         isCancelled,
         ensureWritable,
         sendControl: (peerId, msg) => {
@@ -199,11 +207,22 @@ export class PeerTransferEngine {
   async acceptIncoming(): Promise<void> {
     if (this.state.kind !== 'AwaitingApproval') return;
     const { session } = this.state;
+    if (this.acceptingSessionId === session.sessionId) return;
+    this.acceptingSessionId = session.sessionId;
+    const generation = this.receiveGeneration;
+    try {
+      await this.incoming.startSession(session);
+    } catch (error) {
+      if (generation === this.receiveGeneration) this.failIncoming(session, error);
+      return;
+    }
+    if (generation !== this.receiveGeneration) return;
+    this.acceptingSessionId = null;
     this.clearApprovalTimer();
 
     if (this.activeTransportMode === 'webrtc' && !this.webRtc.isOpen()) {
       this.cleanupConnection();
-      this.setState({ kind: 'Error', message: 'Peer connection closed before accept.', retryable: true });
+      this.setState({ kind: 'Error', message: 'The connection closed before you could accept. Ask the sender to try again.', retryable: true });
       return;
     }
 
@@ -212,14 +231,14 @@ export class PeerTransferEngine {
       sessionId: session.sessionId,
       decision: 'ACCEPTED',
       ackFlowControl: true,
+      streamWindowV2: this.incomingFlowControl,
     });
     if (!sent) {
       this.cleanupConnection();
-      this.setState({ kind: 'Error', message: 'Unable to accept transfer.', retryable: true });
+      this.setState({ kind: 'Error', message: 'Couldn’t accept the transfer. Ask the sender to try again.', retryable: true });
       await this.recordHistory(session, 'FAILED', 0);
       return;
     }
-    this.incoming.startSession(session);
     this.setState({
       kind: 'Transferring',
       session,
@@ -346,7 +365,13 @@ export class PeerTransferEngine {
       this.activeTransportMode = 'relay';
     }
 
-    void this.handleControlMessage(parsed, peer);
+    this.handleNetworkControl(parsed, peer);
+  }
+
+  handlePeerListChanged(peers: WebPeerDevice[]): void {
+    if (this.activeTransportMode !== 'relay' || !this.activePeer ||
+        peers.some((peer) => peer.peerId === this.activePeer?.peerId)) return;
+    this.handleWebRtcConnectionLost();
   }
 
   handleRelayBinary(fromPeerId: string, payloadBuffer: ArrayBuffer): void {
@@ -361,7 +386,16 @@ export class PeerTransferEngine {
     this.cleanupConnection();
   }
 
+  private handleNetworkControl(msg: WireControlMessage, peer: WebPeerDevice): void {
+    if (msg.type === 'FILE_START' || msg.type === 'FILE_END') {
+      this.queueIncoming(() => this.handleControlMessage(msg, peer));
+    } else {
+      void this.handleControlMessage(msg, peer);
+    }
+  }
+
   private async handleControlMessage(msg: WireControlMessage, peer: WebPeerDevice): Promise<void> {
+    if (msg.type !== 'OFFER' && (peer.peerId !== this.activePeer?.peerId || msg.sessionId !== this.activeSessionId)) return;
     switch (msg.type) {
       case 'OFFER': {
         if (isTransferBusy(this.state)) {
@@ -375,11 +409,12 @@ export class PeerTransferEngine {
         const session: TransferSession = {
           sessionId: msg.sessionId,
           peer: { ...peer, name: msg.senderName || peer.name, os: msg.senderOs || peer.os },
-          items: msg.items.map((item) => ({ ...item, bytesTransferred: 0 })),
+          items: msg.items.map(({ id, fileName, mimeType, sizeBytes, kind }) => ({ id, fileName, mimeType, sizeBytes, kind, bytesTransferred: 0 })),
           isIncoming: true,
         };
         const expiresAtMs = Date.now() + DEFAULT_APPROVAL_TIMEOUT_MS;
         this.activeSessionId = msg.sessionId;
+        this.incomingFlowControl = msg.streamWindowV2 === true;
         this.setState({
           kind: 'AwaitingApproval',
           session,
@@ -393,7 +428,7 @@ export class PeerTransferEngine {
         if (this.activeSessionId !== msg.sessionId || this.activePeer?.peerId !== peer.peerId || !this.waitingForResponseResolve) return;
         const resolve = this.waitingForResponseResolve;
         this.waitingForResponseResolve = null;
-        resolve(msg.decision, msg.reason, msg.ackFlowControl);
+        resolve(msg.decision, msg.reason, msg.ackFlowControl, msg.streamWindowV2);
         break;
       }
       case 'PROGRESS_ACK': {
@@ -409,23 +444,28 @@ export class PeerTransferEngine {
         break;
       }
       case 'FILE_START':
+        if (this.state.kind === 'Transferring' && this.state.session.isIncoming) {
+          await this.incoming.startItem(msg.itemId);
+        }
         break;
       case 'FILE_END': {
-        if (this.state.kind !== 'Transferring' || this.state.session.sessionId !== msg.sessionId) {
+        if (this.state.kind !== 'Transferring' || !this.state.session.isIncoming || this.state.session.sessionId !== msg.sessionId) {
           return;
         }
-        const outcome = this.incoming.finalizeItem(msg.itemId, this.state.session);
-        if (!outcome) return;
+        const generation = this.receiveGeneration;
+        const startedAtMs = this.incoming.getStartedAtMs();
+        const outcome = await this.incoming.finalizeItem(msg.itemId, this.state.session);
+        if (generation !== this.receiveGeneration) return;
         if (outcome.allDone) {
           const acknowledged = this.sendSessionControl(outcome.session.peer.peerId, {
             type: 'SESSION_ACK',
             sessionId: msg.sessionId,
           });
-          const durationMs = Math.max(1, Date.now() - this.incoming.getStartedAtMs());
-          this.cleanupConnection();
+          const durationMs = Math.max(1, Date.now() - startedAtMs);
+          this.cleanupConnection(true);
           this.setState({ kind: 'Completed', session: outcome.session, durationMs });
           await this.recordHistory(outcome.session, 'COMPLETED', durationMs);
-          if (!acknowledged) this.options.onToast('Files received, but confirmation could not be sent.');
+          if (!acknowledged) this.options.onToast('You received the files. Sendrift couldn’t confirm delivery with the sender.');
           else this.options.onToast(
             `Received ${outcome.session.items.length} item(s) from ${outcome.session.peer.name}.`,
           );
@@ -435,7 +475,7 @@ export class PeerTransferEngine {
         break;
       }
       case 'SESSION_ACK': {
-        if (this.activeSessionId === msg.sessionId) {
+        if (this.state.kind === 'Transferring' && !this.state.session.isIncoming) {
           this.outgoing.handleSessionAck();
         }
         break;
@@ -445,7 +485,7 @@ export class PeerTransferEngine {
         this.isCancelled = true;
         await this.finishCancellation(this.getActiveSession(), {
           kind: 'Error',
-          message: msg.reason || 'Transfer was cancelled by peer.',
+          message: msg.reason || 'The other device cancelled the transfer.',
           retryable: true,
         });
         break;
@@ -454,27 +494,50 @@ export class PeerTransferEngine {
   }
 
   private handleBinaryChunk(buffer: ArrayBuffer): void {
-    if (this.state.kind !== 'Transferring') return;
-    const outcome = this.incoming.handleBinaryChunk(
-      buffer,
-      this.state.session,
-      this.activeTransportMode === 'relay',
-    );
-    if (!outcome) return;
-    if (outcome.progressAck && !this.sendSessionControl(this.state.session.peer.peerId, outcome.progressAck)) {
+    this.queueIncoming(async () => {
+      if (this.state.kind !== 'Transferring' || !this.state.session.isIncoming) return;
       const { session } = this.state;
-      this.cleanupConnection();
-      this.setState({ kind: 'Error', message: 'Unable to confirm transfer progress.', retryable: true });
-      void this.recordHistory(session, 'FAILED', 0);
+      const generation = this.receiveGeneration;
+      const outcome = await this.incoming.handleBinaryChunk(buffer, session, this.incomingFlowControl || this.activeTransportMode === 'relay');
+      if (generation !== this.receiveGeneration) return;
+      if (outcome.progressAck && !this.sendSessionControl(session.peer.peerId, outcome.progressAck)) {
+        throw new Error('Sendrift couldn’t confirm how much data arrived.');
+      }
+      if (outcome.progressUpdate) {
+        this.setState({
+          kind: 'Transferring',
+          session: outcome.progressUpdate.session,
+          throughputBytesPerSecond: outcome.progressUpdate.throughputBytesPerSecond,
+        });
+      }
+    }, buffer.byteLength);
+  }
+
+  private queueIncoming(work: () => Promise<void>, bytes = 0): void {
+    if (this.state.kind !== 'Transferring' || !this.state.session.isIncoming) return;
+    const { session } = this.state;
+    const generation = this.receiveGeneration;
+    if (bytes > MAX_QUEUED_BINARY_BYTES - this.queuedBinaryBytes) {
+      this.failIncoming(session, new Error('Incoming data exceeded the receive queue limit.'));
       return;
     }
-    if (outcome.progressUpdate) {
-      this.setState({
-        kind: 'Transferring',
-        session: outcome.progressUpdate.session,
-        throughputBytesPerSecond: outcome.progressUpdate.throughputBytesPerSecond,
-      });
-    }
+    this.queuedBinaryBytes += bytes;
+    this.receiveQueue = this.receiveQueue.then(async () => {
+      if (generation !== this.receiveGeneration) return;
+      await work();
+    }).catch((error: unknown) => {
+      if (generation === this.receiveGeneration) this.failIncoming(session, error);
+    }).finally(() => {
+      if (generation === this.receiveGeneration) this.queuedBinaryBytes -= bytes;
+    });
+  }
+
+  private failIncoming(session: TransferSession, error: unknown): void {
+    const message = error instanceof Error ? error.message : 'Unable to receive the transfer.';
+    this.sendSessionControl(session.peer.peerId, { type: 'CANCEL', sessionId: session.sessionId, reason: message });
+    this.cleanupConnection();
+    this.setState({ kind: 'Error', message, retryable: true });
+    void this.recordHistory(session, 'FAILED', 0);
   }
 
   private handleWebRtcConnectionLost(): void {
@@ -487,7 +550,7 @@ export class PeerTransferEngine {
       this.cleanupConnection();
       this.setState({
         kind: 'Error',
-        message: 'Peer-to-peer connection lost during transfer.',
+        message: 'The connection to the other device dropped. Check that both devices are online before trying again.',
         retryable: true,
       });
     }
@@ -540,10 +603,11 @@ export class PeerTransferEngine {
     decision: 'ACCEPTED' | 'DECLINED' | 'BUSY';
     reason?: string;
     ackFlowControl?: boolean;
+    streamWindowV2?: boolean;
   }> {
     return new Promise((resolve) => {
-      this.waitingForResponseResolve = (decision, reason, ackFlowControl) => {
-        resolve({ decision, reason, ackFlowControl });
+      this.waitingForResponseResolve = (decision, reason, ackFlowControl, streamWindowV2) => {
+        resolve({ decision, reason, ackFlowControl, streamWindowV2 });
       };
     });
   }
@@ -563,7 +627,9 @@ export class PeerTransferEngine {
       this.cleanupConnection();
       this.setState({
         kind: 'Error',
-        message: 'Transfer approval timed out after 45 seconds.',
+        message: session.isIncoming
+          ? 'This request expired. Ask the sender to send it again.'
+          : 'The recipient didn’t respond within 45 seconds. Send a new request when they’re ready.',
         retryable: true,
       });
       void this.recordHistory(session, session.isIncoming ? 'DECLINED' : 'FAILED', 0);
@@ -577,14 +643,18 @@ export class PeerTransferEngine {
     }
   }
 
-  private cleanupConnection(): void {
+  private cleanupConnection(preserveDownloads = false): void {
+    this.receiveGeneration += 1;
+    this.incomingFlowControl = false;
+    this.queuedBinaryBytes = 0;
+    this.acceptingSessionId = null;
     this.clearApprovalTimer();
     this.resolvePendingWaiters('DECLINED');
     this.activePeer = null;
     this.activeSessionId = null;
     this.activeTransportMode = 'webrtc';
     this.waitingForResponseResolve = null;
-    this.incoming.clear();
+    if (!preserveDownloads) this.incoming.clear();
     this.outgoing.reset();
     this.webRtc.close();
   }
@@ -612,7 +682,7 @@ export class PeerTransferEngine {
       await this.options.historyStore.addRecord(record);
       this.options.onHistoryUpdated();
     } catch {
-      this.options.onToast('Unable to save transfer history.');
+      this.options.onToast('Couldn’t save this transfer in history.');
     }
   }
 
@@ -629,6 +699,5 @@ function toWireItemMeta(item: TransferItem): WireTransferItemMeta {
     mimeType: item.mimeType,
     sizeBytes: item.sizeBytes,
     kind: item.kind,
-    textContent: item.textContent,
   };
 }

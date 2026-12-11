@@ -15,18 +15,18 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
 ---
 
 <BaseLayout
-  title="Download Sendrift — Android, macOS, Windows, Linux, iOS & Web"
-  description="Official downloads and CLI installers for Sendrift across Android APK, macOS DMG/Homebrew, Windows EXE, Linux DEB, iOS Xcode source, and Web."
+  title="Download Sendrift | Android, macOS, Windows, Linux, iOS, and Web"
+  description="Get Sendrift for Android, macOS, Windows, or Linux. Build the iOS app in Xcode or use Sendrift in your browser."
   jsonLd={breadcrumbSchema}
   activeNav="download"
 >
   <section class="mx-auto max-w-6xl px-4 py-9 sm:px-6 sm:py-14 lg:py-16">
     <div class="max-w-3xl space-y-4">
       <h1 class="text-[clamp(1.9rem,7vw,2.5rem)] font-bold leading-tight tracking-tight text-[var(--sr-ink)]">
-        Download Sendrift for every platform
+        Download Sendrift
       </h1>
       <p class="text-base leading-relaxed text-[var(--sr-muted)]">
-        Install Sendrift on your mobile or desktop devices for direct local Wi-Fi transfers, or launch <a href="/app" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2">Sendrift Web</a> straight from your browser. All release binaries and checksums are published on <a href={GITHUB_RELEASES_URL} target="_blank" rel="noopener noreferrer" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2">GitHub Releases</a>.
+        Choose your device below or open <a href="/app" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2">Sendrift Web</a> in your browser. Find installers and checksums on <a href={GITHUB_RELEASES_URL} target="_blank" rel="noopener noreferrer" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2">GitHub Releases</a>.
       </p>
 
       <nav aria-label="Jump to platform" class="flex flex-wrap gap-2 pt-2">
@@ -42,7 +42,7 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
           href="#verify"
           class="inline-flex min-h-11 items-center rounded-lg border border-[var(--sr-border)] bg-[var(--sr-surface)] px-3 py-2 text-xs font-semibold text-[var(--sr-ink)] no-underline transition-colors hover:border-[var(--sr-primary)] hover:text-[var(--sr-primary)]"
         >
-          Verify SHA-256
+          Check your download
         </a>
       </nav>
     </div>
@@ -104,10 +104,10 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
     >
       <div class="max-w-3xl space-y-2">
         <h2 id="verify-heading" class="text-xl font-bold text-[var(--sr-ink)] sm:text-2xl">
-          Verify Downloads with SHA256SUMS.txt
+          Check an installer before you run it
         </h2>
         <p class="text-sm leading-relaxed text-[var(--sr-muted)]">
-          Every GitHub Release publishes a unified <code class="font-mono text-xs text-[var(--sr-ink)]">SHA256SUMS.txt</code> file. Download both the installer and <code class="font-mono text-xs text-[var(--sr-ink)]">SHA256SUMS.txt</code> into the same folder and verify integrity before running.
+          Save the installer and <code class="font-mono text-xs text-[var(--sr-ink)]">SHA256SUMS.txt</code> from the same GitHub release in one folder. Run the command for your system from that folder. On Windows, compare the output with the matching line in the checksum file.
         </p>
       </div>
 

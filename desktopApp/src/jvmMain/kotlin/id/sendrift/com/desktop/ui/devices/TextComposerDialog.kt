@@ -61,7 +61,7 @@ internal fun TextComposerDialog(
             value = text,
             onValueChange = onTextChange,
             label = {
-                Text(if (kind == ComposerKind.LINK) "Link URL" else "Note text")
+                Text(if (kind == ComposerKind.LINK) "Link" else "Note")
             },
             placeholder = {
                 Text(if (kind == ComposerKind.LINK) "https://" else "Write a note")

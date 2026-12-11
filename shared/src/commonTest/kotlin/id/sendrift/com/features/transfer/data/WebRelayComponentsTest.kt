@@ -136,10 +136,11 @@ class WebRelayComponentsTest {
 
             transport.awaitControlType("OFFER")
             sender.handleResponse(
+                "peer-web",
                 WebWireResponse(sessionId = session.sessionId, decision = "ACCEPTED", ackFlowControl = false),
             )
             transport.awaitControlCount("FILE_END", 2)
-            sender.handleSessionAck(WebWireSessionAck(sessionId = session.sessionId))
+            sender.handleSessionAck("peer-web", WebWireSessionAck(sessionId = session.sessionId))
 
             val events = eventsDeferred.await()
             assertTrue(events.any { it is OutgoingTransferEvent.PeerAccepted })
@@ -196,6 +197,7 @@ class WebRelayComponentsTest {
 
                 transport.awaitControlType("OFFER")
                 sender.handleResponse(
+                    "peer-web",
                     WebWireResponse(sessionId = session.sessionId, decision = "ACCEPTED", ackFlowControl = true),
                 )
 
@@ -203,19 +205,22 @@ class WebRelayComponentsTest {
                 assertEquals(1, transport.binaryFrames.size)
 
                 sender.handleProgressAck(
+                    "peer-web",
                     WebWireProgressAck(sessionId = session.sessionId, itemId = "file-1", bytesReceived = 4_096L),
                 )
                 transport.awaitBinaryCount(2)
 
                 sender.handleProgressAck(
+                    "peer-web",
                     WebWireProgressAck(sessionId = session.sessionId, itemId = "file-1", bytesReceived = 8_192L),
                 )
                 transport.awaitBinaryCount(3)
                 sender.handleProgressAck(
+                    "peer-web",
                     WebWireProgressAck(sessionId = session.sessionId, itemId = "file-1", bytesReceived = 12_288L),
                 )
                 transport.awaitControlType("FILE_END")
-                sender.handleSessionAck(WebWireSessionAck(sessionId = session.sessionId))
+                sender.handleSessionAck("peer-web", WebWireSessionAck(sessionId = session.sessionId))
 
                 val events = eventsDeferred.await()
                 assertTrue(events.last() is OutgoingTransferEvent.Completed)
@@ -268,6 +273,7 @@ class WebRelayComponentsTest {
 
                 transport.awaitControlType("OFFER")
                 sender.handleResponse(
+                    "peer-web",
                     WebWireResponse(sessionId = session.sessionId, decision = "ACCEPTED", ackFlowControl = true),
                 )
 
@@ -317,20 +323,21 @@ class WebRelayComponentsTest {
                 )
             manager.handleOffer("peer-1", offer1) { false }
             manager.respondToOffer(sessionId = "in-1", accept = true, busy = false, reason = null)
-            manager.handleFileStart(WebWireFileEvent(type = "FILE_START", sessionId = "in-1", itemId = "item-1"))
+            manager.handleFileStart("peer-1", WebWireFileEvent(type = "FILE_START", sessionId = "in-1", itemId = "item-1"))
             manager.handleBinaryChunk("peer-1", "item-1", ByteArray(64) { 1 })
 
-            assertTrue(manager.handleRemoteCancel("in-1", "Sender cancelled"))
+            assertTrue(manager.handleRemoteCancel("peer-1", "in-1", "Sender cancelled"))
             assertTrue(target1.aborted)
             assertFalse(mutex.withLock { manager.hasActiveSessionLocked() })
 
             val offer2 = offer1.copy(sessionId = "in-2")
             manager.handleOffer("peer-2", offer2) { false }
             manager.respondToOffer(sessionId = "in-2", accept = true, busy = false, reason = null)
-            manager.handleFileStart(WebWireFileEvent(type = "FILE_START", sessionId = "in-2", itemId = "item-1"))
+            manager.handleFileStart("peer-2", WebWireFileEvent(type = "FILE_START", sessionId = "in-2", itemId = "item-1"))
             manager.handleBinaryChunk("peer-2", "item-1", ByteArray(64) { 2 })
 
-            manager.failDisconnected(peerId = "peer-2")
+            assertFalse(manager.handleRemoteCancel("peer-1", "in-2", "Wrong peer"))
+            manager.handleBinaryChunk("peer-2", "item-1", ByteArray(1024))
             assertTrue(target2.aborted)
             assertFalse(mutex.withLock { manager.hasActiveSessionLocked() })
 

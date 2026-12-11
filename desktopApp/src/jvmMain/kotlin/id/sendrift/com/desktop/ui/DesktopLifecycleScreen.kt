@@ -53,9 +53,9 @@ internal fun DesktopLifecycleScreen(
                 Text(
                     text =
                         if (closing) {
-                            "Stopping discovery and closing connections."
+                            "Disconnecting from other devices."
                         } else {
-                            "Close Sendrift and open it again to retry."
+                            "Close Sendrift, then reopen it."
                         },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,

@@ -1,7 +1,10 @@
 import { DurableObject } from 'cloudflare:workers';
+import type { Env } from './index';
+import { allowRoomMessage, allowSocketMessage, emptyUsage, MAX_ROOM_CONNECTIONS, type Usage } from './roomQuota';
 import {
   MAX_BINARY_RELAY_BYTES,
   type PeerSummary,
+  type ClientMessage,
   type RoomMode,
   type ServerMessage,
   decodeRelayBinaryEnvelope,
@@ -21,8 +24,10 @@ interface PeerAttachment extends PeerSummary {
   lastSeenAtMs?: number;
 }
 
-export class SignalingRoom extends DurableObject {
+export class SignalingRoom extends DurableObject<Env> {
   private readonly peerSockets = new Map<string, WebSocket>();
+  private readonly socketUsage = new WeakMap<WebSocket, Usage>();
+  private readonly roomUsage = emptyUsage();
 
   async fetch(request: Request): Promise<Response> {
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
@@ -51,6 +56,9 @@ export class SignalingRoom extends DurableObject {
 
     await this.ensureExpiryAlarm(now + PEER_TIMEOUT_MS);
     const existingPeers = this.livePeers(now).map(toPeerSummary);
+    if (existingPeers.length >= MAX_ROOM_CONNECTIONS) {
+      return new Response('Room is full', { status: 429, headers: { 'Retry-After': '10' } });
+    }
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(peer);
     this.peerSockets.set(peer.peerId, server);
@@ -60,6 +68,7 @@ export class SignalingRoom extends DurableObject {
       peerId: peer.peerId,
       roomId: peer.roomId,
       roomMode: peer.roomMode,
+      privateRelayEnabled: this.env.PRIVATE_RELAY_ENABLED === 'true' || this.env.LOCAL_LAN === 'true',
     });
     this.send(server, {
       type: 'peers',
@@ -81,9 +90,28 @@ export class SignalingRoom extends DurableObject {
       return;
     }
 
+    if (this.env.LEGACY_RELAY_ENABLED === 'false' && attachment.roomMode === 'code') {
+      this.handleDisconnect(ws, 'Update Sendrift to use private invitations', 1008);
+      return;
+    }
     const now = Date.now();
     if (attachment.lastSeenAtMs !== undefined && now >= attachment.lastSeenAtMs + PEER_TIMEOUT_MS) {
       this.handleDisconnect(ws, 'Peer timed out');
+      return;
+    }
+    const usage = this.socketUsage.get(ws) ?? emptyUsage();
+    this.socketUsage.set(ws, usage);
+    const parsed = typeof message === 'string' ? parseClientMessage(message) : null;
+    const bytes =
+      typeof message !== 'string' ? message.byteLength
+        : parsed?.ok && isTransferTraffic(parsed.message) ? message.length
+        : null;
+    if (!allowSocketMessage(usage, now, bytes)) {
+      this.handleDisconnect(ws, 'Connection quota reached', 1008);
+      return;
+    }
+    if (!allowRoomMessage(this.roomUsage, now, bytes)) {
+      this.handleDisconnect(ws, 'Room quota reached', 1013);
       return;
     }
     let sender = attachment;
@@ -96,6 +124,7 @@ export class SignalingRoom extends DurableObject {
     }
 
     if (typeof message !== 'string') {
+      if (this.env.LEGACY_RELAY_ENABLED === 'false') return;
       const buffer = message instanceof ArrayBuffer ? message : (message as ArrayBufferLike);
       if (buffer.byteLength > MAX_BINARY_RELAY_BYTES) {
         this.send(ws, {
@@ -122,7 +151,7 @@ export class SignalingRoom extends DurableObject {
       return;
     }
 
-    const parsed = parseClientMessage(message);
+    if (!parsed) return;
     if (!parsed.ok) {
       this.send(ws, { type: 'error', message: parsed.error });
       return;
@@ -162,6 +191,7 @@ export class SignalingRoom extends DurableObject {
       }
 
       case 'signal': {
+        if (this.env.LEGACY_RELAY_ENABLED === 'false') return;
         const targetSocket = this.findSocketByPeerId(msg.targetPeerId);
         if (!targetSocket) {
           this.send(ws, { type: 'error', message: 'Target peer unavailable' });
@@ -176,6 +206,7 @@ export class SignalingRoom extends DurableObject {
       }
 
       case 'relay-control': {
+        if (this.env.LEGACY_RELAY_ENABLED === 'false') return;
         const targetSocket = this.findSocketByPeerId(msg.targetPeerId);
         if (!targetSocket) {
           this.send(ws, { type: 'error', message: 'Target peer unavailable' });
@@ -212,7 +243,7 @@ export class SignalingRoom extends DurableObject {
     if (scheduled === null || scheduled > deadline) await this.ctx.storage.setAlarm(deadline);
   }
 
-  private handleDisconnect(ws: WebSocket, reason = 'Closed'): void {
+  private handleDisconnect(ws: WebSocket, reason = 'Closed', code = 1000): void {
     const attachment = this.getAttachment(ws);
     if (!attachment) return;
     if (this.peerSockets.get(attachment.peerId) === ws) {
@@ -220,7 +251,7 @@ export class SignalingRoom extends DurableObject {
     }
     ws.serializeAttachment(null);
     try {
-      ws.close(1000, reason);
+      ws.close(code, reason);
     } catch {
       // Ignore already-closed WebSocket
     }
@@ -314,4 +345,16 @@ function toPeerSummary(attachment: PeerAttachment): PeerSummary {
     transport: attachment.transport,
     joinedAtMs: attachment.joinedAtMs,
   };
+}
+
+
+// File delimiters and progress acknowledgements use the transfer budget so fast
+// transfers can keep sending acknowledgements without using the presence quota.
+function isTransferTraffic(message: ClientMessage): boolean {
+  if (message.type !== 'relay-control' || !message.payload || typeof message.payload !== 'object') return false;
+  const body = message.payload as Record<string, unknown>;
+  if (typeof body.sessionId !== 'string' || typeof body.itemId !== 'string') return false;
+  return body.type === 'FILE_START' || body.type === 'FILE_END' ||
+    (body.type === 'PROGRESS_ACK' && typeof body.bytesReceived === 'number' &&
+      Number.isSafeInteger(body.bytesReceived) && body.bytesReceived >= 0);
 }

@@ -41,6 +41,8 @@ data class SendriftUiState(
     val syncState: SyncUiState = SyncUiState.Idle,
     val relayConnectionStatus: RelayConnectionStatus = RelayConnectionStatus.UNAVAILABLE,
     val relayRoomCode: String? = null,
+    val relayInvite: String? = null,
+    val privateRelayEnabled: Boolean = false,
     val isRelayRoomChangePending: Boolean = false,
 ) {
     val relayStatusText: String?
@@ -84,6 +86,8 @@ sealed interface SendriftAction {
     data object StopDiscovery : SendriftAction
 
     data object RefreshDiscovery : SendriftAction
+
+    data object CreateRelayInvite : SendriftAction
 
     data class SetRelayRoom(
         val code: String?,

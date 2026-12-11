@@ -460,6 +460,16 @@
   padding: 0 16px;
 }
 
+@media (max-width: 359px) {
+  .sr-workspace-nav button {
+    padding-inline: 8px;
+  }
+
+  .sr-workspace-nav button[aria-current="page"] {
+    padding-inline: 10px;
+  }
+}
+
 .sr-workspace-nav .sr-nav-lbl {
   display: inline-block;
   overflow: hidden;

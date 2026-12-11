@@ -96,7 +96,7 @@ internal class PeerSessionCoordinator(
                 } catch (ce: CancellationException) {
                     throw ce
                 } catch (err: Exception) {
-                    host.emitMessage(err.message ?: "Unable to start local receive listener")
+                    host.emitMessage(err.message ?: "Couldn’t get this device ready to receive transfers.")
                 }
             }
     }
@@ -182,7 +182,7 @@ internal class PeerSessionCoordinator(
                                 )
                             }
                             host.setState(TransferState.Idle)
-                            host.emitMessage("Incoming request from ${session.peer.name} timed out")
+                            host.emitMessage("The request from ${session.peer.name} expired.")
                             durationMs
                         } else {
                             null
@@ -458,7 +458,7 @@ internal class PeerSessionCoordinator(
                 host.updateActiveSession(null)
                 host.sessionStartMs = null
                 host.setState(TransferState.Idle)
-                host.emitMessage("No response from ${session.peer.name} (request timed out)")
+                host.emitMessage("${session.peer.name} didn’t respond in time. Send the request again when they’re ready.")
             }
 
             is PeerOfferOutcome.Failed -> {

@@ -19,8 +19,10 @@ concurrency:
 jobs:
   deploy-signaling:
     name: Deploy Signaling Worker (Cloudflare Workers)
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    environment: production-signaling
     defaults:
       run:
         working-directory: webSignaling
@@ -29,19 +31,26 @@ jobs:
       signaling_ws_url: ${{ steps.deploy.outputs.signaling_ws_url }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
 
       - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: "1.4.5"
 
       - name: Validate Cloudflare credentials
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN secret"; exit 1; }
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_WORKERS_API_TOKEN secret"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID secret"; exit 1; }
 
       - name: Install dependencies
@@ -49,23 +58,28 @@ jobs:
 
       - name: Typecheck & test signaling worker
         run: |
+          bun audit --audit-level=high
           bun run typecheck
           bun run test
 
       - name: Deploy Worker & Durable Object
         id: deploy
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           ALLOWED_ORIGINS_OVERRIDE: ${{ vars.ALLOWED_ORIGINS }}
           CUSTOM_SIGNALING_URL: ${{ vars.PUBLIC_SIGNALING_URL || vars.SENDRIFT_SIGNALING_URL }}
         run: |
           set -euo pipefail
           DEPLOY_LOG="$RUNNER_TEMP/wrangler-worker-deploy.log"
+          if [ -n "$CUSTOM_SIGNALING_URL" ] && ! [[ "$CUSTOM_SIGNALING_URL" =~ ^wss://[a-zA-Z0-9.-]+(:[0-9]{1,5})?/ws$ ]]; then
+            echo "::error::The production signaling URL must use wss:// and end in /ws."
+            exit 1
+          fi
           if [ -n "$ALLOWED_ORIGINS_OVERRIDE" ]; then
-            bunx wrangler deploy --var "ALLOWED_ORIGINS:${ALLOWED_ORIGINS_OVERRIDE}" 2>&1 | tee "$DEPLOY_LOG"
+            bunx wrangler deploy --env="" --var "ALLOWED_ORIGINS:${ALLOWED_ORIGINS_OVERRIDE}" 2>&1 | tee "$DEPLOY_LOG"
           else
-            bunx wrangler deploy 2>&1 | tee "$DEPLOY_LOG"
+            bunx wrangler deploy --env="" 2>&1 | tee "$DEPLOY_LOG"
           fi
 
           DETECTED_URL=$(grep -Eo 'https://[a-zA-Z0-9._-]+\.workers\.dev' "$DEPLOY_LOG" | head -n 1 || true)
@@ -101,9 +115,11 @@ jobs:
 
   deploy-web:
     name: Deploy Web App (Cloudflare Pages)
+    if: github.ref == 'refs/heads/main'
     needs: deploy-signaling
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    environment: production-pages
     defaults:
       run:
         working-directory: webApp
@@ -111,47 +127,52 @@ jobs:
       ASTRO_TELEMETRY_DISABLED: "1"
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
 
       - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: "1.4.5"
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Install the locked Wrangler CLI
+        working-directory: webSignaling
+        run: bun install --frozen-lockfile
+
       - name: Build & verify Web App + SEO gate
         env:
           PUBLIC_SIGNALING_URL: ${{ needs.deploy-signaling.outputs.signaling_ws_url }}
+          SENDRIFT_ENFORCE_CSP: ${{ vars.SENDRIFT_ENFORCE_CSP }}
           PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || format('https://{0}.pages.dev', vars.CLOUDFLARE_PAGES_PROJECT || 'sendrift') }}
         run: |
           set -euo pipefail
           echo "Building webApp with PUBLIC_SITE_URL=$PUBLIC_SITE_URL"
           echo "Building webApp with PUBLIC_SIGNALING_URL=$PUBLIC_SIGNALING_URL"
+          bun audit --audit-level=high
           bun run typecheck
           bun run test
           bun run build
           bun run verify:seo
 
-      - name: Ensure Cloudflare Pages project exists
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'sendrift' }}
-        run: |
-          bunx wrangler@4.10.0 pages project create "$PAGES_PROJECT" --production-branch=main || true
-
       - name: Deploy static site to Cloudflare Pages
         id: pages
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'sendrift' }}
         run: |
           set -euo pipefail
           PAGES_LOG="$RUNNER_TEMP/wrangler-pages-deploy.log"
-          bunx wrangler@4.10.0 pages deploy dist \
+          ../webSignaling/node_modules/.bin/wrangler pages deploy dist \
             --project-name="$PAGES_PROJECT" \
             --branch=main \
             --commit-dirty=true 2>&1 | tee "$PAGES_LOG"

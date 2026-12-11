@@ -55,6 +55,8 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
   });
 
   const room = useRoomNavigation({
+    signalingUrl,
+    privateRelayEnabled: workspace.privateRelayEnabled,
     onSwitchRoom: workspace.switchRoom,
     onToast: toastQueue.showToast,
   });
@@ -86,7 +88,7 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
         : workspace.connectionStatus === 'disconnected'
           ? 'Disconnected'
           : 'Connecting';
-  const networkLabel = room.activeRoomCode ? `Room ${room.activeRoomCode}` : 'Local network';
+  const networkLabel = room.privateRoom ? 'Private room' : room.activeRoomCode ? `Room ${room.activeRoomCode}` : 'Local network';
   const recent = workspace.historyRecords.find((record) => record.status === 'COMPLETED');
 
   const handleRefreshDiscovery = () => {
@@ -154,7 +156,7 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
                   peers={workspace.peers}
                   paused={discoveryPaused}
                   connectionStatus={workspace.connectionStatus}
-                  roomCode={room.activeRoomCode}
+                  roomCode={room.privateRoom ? 'Private' : room.activeRoomCode}
                   busy={busy}
                   onOpenSettings={() => setSettingsOpen(true)}
                   onSendItems={workspace.prepareSend}
@@ -263,7 +265,10 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
         networkLabel={networkLabel}
         roomMode={room.roomMode}
         roomCodeInput={room.roomCodeInput}
-        activeRoomCode={room.activeRoomCode}
+        canCopyInvite={Boolean(room.inviteQr || (room.activeRoomCode && !room.privateRoom))}
+        inviteQr={room.inviteQr}
+        privateRelayEnabled={workspace.privateRelayEnabled}
+        onCopyInviteCode={room.copyInviteCode}
         inviteCopied={room.inviteCopied}
         darkTheme={workspace.darkTheme}
         busy={busy}

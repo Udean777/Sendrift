@@ -66,7 +66,7 @@ internal fun ApprovalDialog(
                 ApprovalPrompt(
                     session = state.session,
                     badgeLabel = "Review items",
-                    confirmLabel = "Send offer",
+                    confirmLabel = "Send request",
                     acceptAction = SendriftAction.ConfirmSend(state.session.sessionId),
                     declineAction = SendriftAction.CancelSendConfirmation(state.session.sessionId),
                     verificationCode = null,
@@ -76,7 +76,7 @@ internal fun ApprovalDialog(
             is TransferState.AwaitingApproval ->
                 ApprovalPrompt(
                     session = state.session,
-                    badgeLabel = "Awaiting code",
+                    badgeLabel = "Check the code",
                     confirmLabel = "Accept transfer",
                     acceptAction = SendriftAction.AcceptTransfer(state.session.sessionId),
                     declineAction = SendriftAction.DeclineTransfer(state.session.sessionId),
@@ -213,7 +213,7 @@ internal fun ApprovalDialog(
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
-                                    text = "Verify that ${prompt.session.peer.name} shows this exact code before accepting.",
+                                    text = "Make sure the code matches the one on ${prompt.session.peer.name} before you accept.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center,

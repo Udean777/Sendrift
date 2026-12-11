@@ -1,4 +1,4 @@
-import type { TransferItemKind } from './models';
+import { MAX_INLINE_TEXT_BYTES, type TransferItemKind } from './models';
 
 export type OfferDecision = 'ACCEPTED' | 'DECLINED' | 'BUSY';
 
@@ -20,6 +20,7 @@ export type WireControlMessage =
       senderOs: string;
       items: WireTransferItemMeta[];
       ackFlowControl?: boolean;
+      streamWindowV2?: boolean;
     }
   | {
       type: 'RESPONSE';
@@ -27,6 +28,7 @@ export type WireControlMessage =
       decision: OfferDecision;
       reason?: string;
       ackFlowControl?: boolean;
+      streamWindowV2?: boolean;
     }
   | {
       type: 'FILE_START';
@@ -58,6 +60,7 @@ const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
 export function parseWireControlMessage(raw: string): WireControlMessage | null {
+  if (typeof raw !== 'string' || raw.length > 256 * 1024) return null;
   try {
     const parsed = JSON.parse(raw) as Partial<WireControlMessage>;
     if (!parsed || typeof parsed !== 'object' || typeof parsed.type !== 'string') {
@@ -73,7 +76,7 @@ export function parseWireControlMessage(raw: string): WireControlMessage | null 
           typeof parsed.verificationCode !== 'string' ||
           typeof parsed.senderName !== 'string' ||
           typeof parsed.senderOs !== 'string' ||
-          !Array.isArray(parsed.items)
+          !isValidOfferItems(parsed.items)
         ) {
           return null;
         }
@@ -101,7 +104,7 @@ export function parseWireControlMessage(raw: string): WireControlMessage | null 
           typeof parsed.itemId !== 'string' ||
           !parsed.itemId ||
           typeof parsed.bytesReceived !== 'number' ||
-          !Number.isFinite(parsed.bytesReceived) ||
+          !Number.isSafeInteger(parsed.bytesReceived) ||
           parsed.bytesReceived < 0
         ) {
           return null;
@@ -118,6 +121,24 @@ export function parseWireControlMessage(raw: string): WireControlMessage | null 
   } catch {
     return null;
   }
+}
+
+function isValidOfferItems(value: unknown): value is WireTransferItemMeta[] {
+  if (!Array.isArray(value) || !value.length || value.length > 1024) return false;
+  const ids = new Set<string>();
+  return value.every((item: unknown) => {
+    if (!item || typeof item !== 'object') return false;
+    const { id, fileName, mimeType, sizeBytes, kind } = item as Record<string, unknown>;
+    if (
+      typeof id !== 'string' || !id.trim() || textEncoder.encode(id).length > 1024 || ids.has(id) ||
+      typeof fileName !== 'string' || !fileName.trim() || typeof mimeType !== 'string' ||
+      typeof sizeBytes !== 'number' || !Number.isSafeInteger(sizeBytes) || sizeBytes < 0 ||
+      (kind !== 'FILE' && kind !== 'MEDIA' && kind !== 'TEXT' && kind !== 'LINK') ||
+      ((kind === 'TEXT' || kind === 'LINK') && sizeBytes > MAX_INLINE_TEXT_BYTES)
+    ) return false;
+    ids.add(id);
+    return true;
+  });
 }
 
 /**
@@ -143,7 +164,7 @@ export function decodeBinaryChunkFrame(buffer: ArrayBuffer): { itemId: string; d
   }
   const view = new DataView(buffer);
   const idLength = view.getUint32(0, false);
-  if (idLength <= 0 || idLength > buffer.byteLength - 4) {
+  if (idLength <= 0 || idLength > 1024 || idLength > buffer.byteLength - 4) {
     throw new Error(`Invalid itemId length ${idLength}`);
   }
   const bytes = new Uint8Array(buffer);

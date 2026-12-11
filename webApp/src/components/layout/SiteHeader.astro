@@ -8,7 +8,7 @@ const { activeNav } = Astro.props;
 const navLinks: Array<{ href: string; label: string; key: NonNullable<Props['activeNav']> }> = [
   { href: '/', label: 'Home', key: 'home' },
   { href: '/download', label: 'Download', key: 'download' },
-  { href: '/how-it-works', label: 'How It Works', key: 'how-it-works' },
+  { href: '/how-it-works', label: 'How it works', key: 'how-it-works' },
 ];
 
 const mobileLinks: Array<{ href: string; label: string; key: NonNullable<Props['activeNav']> }> = [
@@ -79,7 +79,7 @@ const mobileLinks: Array<{ href: string; label: string; key: NonNullable<Props['
         aria-current={activeNav === 'app' ? 'page' : undefined}
         class="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full bg-[var(--sr-primary)] px-3 py-2 text-xs font-semibold text-[var(--sr-on-primary)] no-underline transition hover:opacity-90 active:scale-[0.97] sm:px-3.5 sm:text-sm"
       >
-        Open Web App
+        Web app
       </a>
 
       <button

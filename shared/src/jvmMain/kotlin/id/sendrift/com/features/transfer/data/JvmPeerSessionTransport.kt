@@ -56,7 +56,6 @@ internal class JvmPeerSessionTransport(
         PeerWireSessionRunner(
             identity = identity,
             storage = JvmIncomingStorage(downloadsDirectory),
-            acceptInlineText = false,
             progressEmitIntervalChunks = 1,
         )
 

@@ -7,7 +7,9 @@ import id.sendrift.com.features.transfer.domain.OutgoingTransferEvent
 import id.sendrift.com.features.transfer.domain.PeerDevice
 import id.sendrift.com.features.transfer.domain.PeerOfferOutcome
 import id.sendrift.com.features.transfer.domain.TransferItem
+import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.domain.TransferSession
+import id.sendrift.com.features.transfer.domain.createTextTransferItem
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -30,6 +32,47 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class JvmPeerSessionTransportTest {
+    @Test
+    fun desktopReceivesTextLinksFilesAndMediaInOneOffer() =
+        runTest {
+            withPeers { sender, receiver ->
+                val note = createTextTransferItem("note", "Catatan rapat 📎")
+                val link = createTextTransferItem("link", "https://sendrift.id/docs")
+                val bytes = byteArrayOf(0, 1, -1)
+                val file = sender.item("file", "unknown.custom", bytes)
+                val photo =
+                    sender.item("photo", "photo.jpg", bytes).copy(
+                        mimeType = "image/jpeg",
+                        kind = TransferItemKind.MEDIA,
+                    )
+                val session = sender.session(receiver, note, link, file, photo)
+                val completed = CompletableDeferred<IncomingServerEvent.ReceiveCompleted>()
+                val collector =
+                    launch(start = CoroutineStart.UNDISPATCHED) {
+                        receiver.transport.observeIncomingEvents().collect { event ->
+                            when (event) {
+                                is IncomingServerEvent.OfferReceived ->
+                                    receiver.transport.respondToOffer(event.session.sessionId, accept = true)
+
+                                is IncomingServerEvent.ReceiveCompleted -> completed.complete(event)
+                                else -> Unit
+                            }
+                        }
+                    }
+
+                val outgoing = sender.transport.sendOfferAndStream(session, "3141").toList()
+                val outcome = outgoing.last()
+                assertIs<OutgoingTransferEvent.Completed>(outcome, "Unexpected transfer outcome: $outcome")
+                val savedItems = completed.await().savedItems
+                assertEquals(session.items.map { it.kind }, savedItems.map { it.kind })
+                assertEquals(note.textContent, savedItems[0].textContent)
+                assertEquals(link.textContent, savedItems[1].textContent)
+                assertContentEquals(bytes, Files.readAllBytes(receiver.downloads.resolve(file.fileName)))
+                assertContentEquals(bytes, Files.readAllBytes(receiver.downloads.resolve(photo.fileName)))
+                collector.cancelAndJoin()
+            }
+        }
+
     @Test
     fun transfersMultipleFilesBothWaysAndKeepsExistingFile() =
         runTest {

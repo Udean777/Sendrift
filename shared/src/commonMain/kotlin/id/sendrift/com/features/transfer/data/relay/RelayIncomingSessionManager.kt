@@ -2,9 +2,11 @@ package id.sendrift.com.features.transfer.data.relay
 
 import id.sendrift.com.core.time.currentTimeMillis
 import id.sendrift.com.features.transfer.data.IncomingItemTarget
+import id.sendrift.com.features.transfer.data.PeerWireProtocol
 import id.sendrift.com.features.transfer.data.PlatformTransferStorage
 import id.sendrift.com.features.transfer.data.RELAY_FLOW_ACK_INTERVAL_BYTES
 import id.sendrift.com.features.transfer.data.WebRelayProtocol
+import id.sendrift.com.features.transfer.data.WebWireCancel
 import id.sendrift.com.features.transfer.data.WebWireFileEvent
 import id.sendrift.com.features.transfer.data.WebWireOffer
 import id.sendrift.com.features.transfer.data.WebWireProgressAck
@@ -12,15 +14,16 @@ import id.sendrift.com.features.transfer.data.WebWireResponse
 import id.sendrift.com.features.transfer.data.WebWireSessionAck
 import id.sendrift.com.features.transfer.data.toIncomingTransferSession
 import id.sendrift.com.features.transfer.domain.IncomingServerEvent
-import id.sendrift.com.features.transfer.domain.MAX_TEXT_PREVIEW_BYTES
 import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.domain.TransferSession
-import id.sendrift.com.features.transfer.domain.isTextLikeFile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -54,32 +57,44 @@ internal class RelayIncomingSessionManager(
         offer: WebWireOffer,
         isOutgoingBusyLocked: () -> Boolean,
     ) {
-        val isBusy =
-            sessionMutex.withLock {
-                incomingSession != null || isOutgoingBusyLocked()
-            }
-        if (isBusy) {
-            transport.sendControl(
-                targetPeerId = fromPeerId,
-                payload = json.encodeToJsonElement(WebWireResponse(sessionId = offer.sessionId, decision = "BUSY")).jsonObject,
-            )
-            return
-        }
-
+        val itemIds = mutableSetOf<String>()
+        val valid =
+            offer.sessionId.isNotBlank() &&
+                offer.items.size in 1..1024 &&
+                offer.items.all { item ->
+                    item.id.isNotBlank() &&
+                        item.id.encodeToByteArray().size <= 1024 &&
+                        itemIds.add(item.id) &&
+                        item.sizeBytes >= 0 &&
+                        (!item.kind.isInlineText() || item.sizeBytes <= PeerWireProtocol.MAX_INLINE_TEXT_BYTES)
+                } &&
+                offer.items.fold(0L) { total, item ->
+                    if (item.sizeBytes > Long.MAX_VALUE - total) Long.MAX_VALUE else total + item.sizeBytes
+                } < Long.MAX_VALUE
         val session = offer.toIncomingTransferSession(fromPeerId)
-        val relayItems =
-            session.items.associate { item ->
-                item.id to IncomingRelayItemState(item = item)
-            }
-        sessionMutex.withLock {
-            incomingSession =
-                IncomingRelaySession(
-                    session = session,
-                    remotePeerId = fromPeerId,
-                    items = relayItems,
-                    startMark = TimeSource.Monotonic.markNow(),
-                    progressThrottle = RelayProgressThrottle(progressEmitIntervalMs),
+        val registered =
+            valid &&
+                sessionMutex.withLock {
+                    if (incomingSession != null || isOutgoingBusyLocked()) return@withLock false
+                    incomingSession =
+                        IncomingRelaySession(
+                            session = session,
+                            remotePeerId = fromPeerId,
+                            items = session.items.associate { it.id to IncomingRelayItemState(item = it) },
+                            startMark = TimeSource.Monotonic.markNow(),
+                            progressThrottle = RelayProgressThrottle(progressEmitIntervalMs),
+                        )
+                    true
+                }
+        if (!registered) {
+            val response =
+                WebWireResponse(
+                    sessionId = offer.sessionId,
+                    decision = if (valid) "BUSY" else "DECLINED",
+                    reason = if (valid) null else "Invalid transfer offer",
                 )
+            transport.sendControl(fromPeerId, json.encodeToJsonElement(response).jsonObject)
+            return
         }
         val expiresAtMs = currentTimeMillis().let { if (it > 0L) it + OFFER_EXPIRY_MS else OFFER_EXPIRY_MS }
         incomingEventsFlow.tryEmit(
@@ -91,59 +106,89 @@ internal class RelayIncomingSessionManager(
         )
     }
 
-    suspend fun handleFileStart(event: WebWireFileEvent) {
-        val itemState =
-            sessionMutex.withLock {
-                incomingSession
-                    ?.takeIf { it.session.sessionId == event.sessionId && it.accepted }
-                    ?.items
-                    ?.get(event.itemId)
-            } ?: return
-        val isInline = itemState.item.kind == TransferItemKind.TEXT || itemState.item.kind == TransferItemKind.LINK
-        if (!isInline && itemState.target == null) {
+    suspend fun handleFileStart(
+        fromPeerId: String,
+        event: WebWireFileEvent,
+    ) {
+        val active = acceptedSession(fromPeerId, event.sessionId) ?: return
+        val itemState = active.items[event.itemId]
+        if (itemState == null || itemState.started || active.items.values.any { it.started && !it.completed }) {
+            failIncoming(active, "Unexpected file start")
+            return
+        }
+        itemState.started = true
+        if (itemState.item.kind.isInlineText()) return
+        try {
             val openedTarget = storage.openIncomingTarget(itemState.item)
-            itemState.target = openedTarget
-            val writeChannel = Channel<ByteArray>(capacity = INCOMING_WRITE_CHANNEL_CAPACITY)
-            itemState.writeChannel = writeChannel
-            itemState.writerJob =
-                parentScope.launch {
-                    try {
-                        for (chunk in writeChannel) {
-                            openedTarget.writeChunk(chunk)
+            val registered =
+                sessionMutex.withLock {
+                    if (incomingSession !== active) return@withLock false
+                    itemState.target = openedTarget
+                    val writeChannel = Channel<ByteArray>(capacity = INCOMING_WRITE_CHANNEL_CAPACITY)
+                    itemState.writeChannel = writeChannel
+                    itemState.writerJob =
+                        parentScope.launch {
+                            try {
+                                for (chunk in writeChannel) openedTarget.writeChunk(chunk)
+                            } catch (ce: CancellationException) {
+                                throw ce
+                            } catch (failure: Exception) {
+                                writeChannel.close(failure)
+                                itemState.writeFailure = failure
+                            }
                         }
-                    } catch (ce: CancellationException) {
-                        throw ce
-                    } catch (failure: Throwable) {
-                        itemState.writeFailure = failure
-                        writeChannel.close(failure)
-                    }
+                    true
                 }
+            if (!registered) openedTarget.abort()
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (failure: Exception) {
+            failIncoming(active, failure.message ?: "Unable to open received file")
         }
     }
+
+    private suspend fun acceptedSession(
+        fromPeerId: String,
+        sessionId: String,
+    ): IncomingRelaySession? =
+        sessionMutex.withLock {
+            incomingSession?.takeIf { it.session.sessionId == sessionId && it.remotePeerId == fromPeerId && it.accepted }
+        }
 
     suspend fun handleBinaryChunk(
         fromPeerId: String,
         itemId: String,
         data: ByteArray,
     ) {
-        val progressInfo =
+        val active =
             sessionMutex.withLock {
-                val active = incomingSession ?: return@withLock null
-                if (!active.accepted || active.remotePeerId != fromPeerId) return@withLock null
-                val itemState = active.items[itemId] ?: return@withLock null
-                Pair(active, itemState)
+                incomingSession?.takeIf { it.accepted && it.remotePeerId == fromPeerId }
             } ?: return
-
-        val (active, itemState) = progressInfo
-        val writeChannel = itemState.writeChannel
-        val target = itemState.target
-        if (writeChannel != null) {
-            itemState.writeFailure?.let { throw it }
-            writeChannel.send(data)
-        } else if (target != null) {
-            target.writeChunk(data)
-        } else {
-            itemState.inlineBytes.addAll(data.toList())
+        val itemState = active.items[itemId]
+        if (
+            itemState == null ||
+            !itemState.started ||
+            itemState.completed ||
+            data.isEmpty() ||
+            data.size > itemState.item.sizeBytes - itemState.bytesReceived
+        ) {
+            failIncoming(active, "Invalid transfer chunk")
+            return
+        }
+        try {
+            val writeChannel = itemState.writeChannel
+            if (writeChannel != null) {
+                writeChannel.send(data)
+            } else {
+                itemState.inlineBytes.addAll(data.toList())
+            }
+        } catch (ce: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            failIncoming(active, ce.message ?: "Unable to write received file")
+            return
+        } catch (failure: Exception) {
+            failIncoming(active, failure.message ?: "Unable to write received file")
+            return
         }
         itemState.bytesReceived += data.size.toLong()
         active.totalBytesReceived += data.size.toLong()
@@ -186,53 +231,62 @@ internal class RelayIncomingSessionManager(
         }
     }
 
-    suspend fun handleFileEnd(event: WebWireFileEvent) {
-        val active =
-            sessionMutex.withLock {
-                incomingSession?.takeIf { it.session.sessionId == event.sessionId && it.accepted }
-            } ?: return
-        val itemState = active.items[event.itemId] ?: return
-        itemState.completed = true
-
-        val target = itemState.target
-        if (target != null) {
-            try {
-                itemState.closeWriterAndAwait()
-                val result = target.commit()
-                itemState.savedUri = result.savedUri
-                if (result.savedFileName != null) {
-                    itemState.savedFileName = result.savedFileName
-                }
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (failure: Throwable) {
-                abortSessionItems(active)
-                sessionMutex.withLock {
-                    if (incomingSession?.session?.sessionId == active.session.sessionId) {
-                        incomingSession = null
-                    }
-                }
-                incomingEventsFlow.tryEmit(
-                    IncomingServerEvent.ReceiveFailed(
-                        sessionId = active.session.sessionId,
-                        message = failure.message ?: "Unable to save received file",
-                    ),
-                )
-                return
-            }
-            if (itemState.item.textContent == null &&
-                itemState.bytesReceived in 1L..MAX_TEXT_PREVIEW_BYTES &&
-                isTextLikeFile(itemState.item.fileName, itemState.item.mimeType) &&
-                itemState.inlineBytes.isNotEmpty()
-            ) {
-                itemState.textPreview = itemState.inlineBytes.toByteArray().decodeToString()
-            }
-        } else if (itemState.inlineBytes.isNotEmpty()) {
-            itemState.textPreview = itemState.inlineBytes.toByteArray().decodeToString()
+    suspend fun handleFileEnd(
+        fromPeerId: String,
+        event: WebWireFileEvent,
+    ) {
+        val active = acceptedSession(fromPeerId, event.sessionId) ?: return
+        val item = active.items[event.itemId]
+        if (item == null || !item.started || item.completed || item.bytesReceived != item.item.sizeBytes) {
+            failIncoming(active, "Received item did not match the offer")
+            return
         }
 
-        if (active.items.values.all { it.completed }) {
-            completeIncomingSession(active)
+        try {
+            item.closeWriterAndAwait()
+            item.completed = true
+            if (active.items.values.all { it.completed }) {
+                sessionMutex.withLock {
+                    if (incomingSession !== active) return
+                    for (received in active.items.values) {
+                        val result = received.target?.commit()
+                        received.savedUri = result?.savedUri
+                        received.savedFileName = result?.savedFileName
+                        if (received.item.kind.isInlineText()) {
+                            received.textPreview = received.inlineBytes.toByteArray().decodeToString()
+                        }
+                    }
+                    incomingSession = null
+                }
+                completeIncomingSession(active)
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (failure: Exception) {
+            failIncoming(active, failure.message ?: "Unable to save received file")
+        }
+    }
+
+    private suspend fun failIncoming(
+        active: IncomingRelaySession,
+        reason: String,
+    ) {
+        val detached =
+            sessionMutex.withLock {
+                if (incomingSession !== active) return@withLock false
+                incomingSession = null
+                true
+            }
+        if (!detached) return
+        abortSessionItems(active)
+        incomingEventsFlow.tryEmit(IncomingServerEvent.ReceiveFailed(active.session.sessionId, reason))
+        try {
+            val cancel = WebWireCancel(sessionId = active.session.sessionId, reason = reason)
+            transport.sendControl(active.remotePeerId, json.encodeToJsonElement(cancel).jsonObject)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Exception) {
+            // The receiver has already released the session.
         }
     }
 
@@ -242,10 +296,11 @@ internal class RelayIncomingSessionManager(
         busy: Boolean,
         reason: String?,
     ) {
+        val accepted = accept && !busy
         val active =
             sessionMutex.withLock {
-                val current = incomingSession?.takeIf { it.session.sessionId == sessionId } ?: return
-                if (accept) {
+                val current = incomingSession?.takeIf { it.session.sessionId == sessionId && !it.accepted } ?: return
+                if (accepted) {
                     current.accepted = true
                     current.startMark = TimeSource.Monotonic.markNow()
                 } else {
@@ -268,19 +323,19 @@ internal class RelayIncomingSessionManager(
                             sessionId = sessionId,
                             decision = decision,
                             reason = reason,
-                            ackFlowControl = accept && !busy,
+                            ackFlowControl = accepted,
                         ),
                     ).jsonObject,
             )
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            if (accept) {
+            if (accepted) {
                 sessionMutex.withLock { if (incomingSession === active) incomingSession = null }
                 throw error
             }
         }
-        if (accept) {
+        if (accepted) {
             incomingEventsFlow.tryEmit(IncomingServerEvent.ReceiveStarted(sessionId))
         }
     }
@@ -293,12 +348,13 @@ internal class RelayIncomingSessionManager(
     }
 
     suspend fun handleRemoteCancel(
+        fromPeerId: String,
         sessionId: String,
         reason: String?,
     ): Boolean {
         val cancelledIncoming =
             sessionMutex.withLock {
-                incomingSession?.takeIf { it.session.sessionId == sessionId }?.also {
+                incomingSession?.takeIf { it.session.sessionId == sessionId && it.remotePeerId == fromPeerId }?.also {
                     incomingSession = null
                 }
             } ?: return false
@@ -340,20 +396,21 @@ internal class RelayIncomingSessionManager(
                 } else {
                     base.copy(
                         fileName = state.savedFileName ?: base.fileName,
-                        bytesTransferred = state.bytesReceived.coerceAtLeast(base.sizeBytes),
+                        bytesTransferred = state.bytesReceived,
                         localUri = state.savedUri ?: base.localUri,
-                        textContent = state.textPreview ?: base.textContent,
+                        textContent = state.textPreview,
                     )
                 }
             }
-        transport.sendControl(
-            targetPeerId = active.remotePeerId,
-            payload = json.encodeToJsonElement(WebWireSessionAck(sessionId = active.session.sessionId)).jsonObject,
-        )
-        sessionMutex.withLock {
-            if (incomingSession?.session?.sessionId == active.session.sessionId) {
-                incomingSession = null
-            }
+        try {
+            transport.sendControl(
+                targetPeerId = active.remotePeerId,
+                payload = json.encodeToJsonElement(WebWireSessionAck(sessionId = active.session.sessionId)).jsonObject,
+            )
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Exception) {
+            // Delivery is already committed locally.
         }
         incomingEventsFlow.tryEmit(
             IncomingServerEvent.ReceiveCompleted(
@@ -389,6 +446,7 @@ internal class RelayIncomingSessionManager(
         val inlineBytes: MutableList<Byte> = mutableListOf(),
         var bytesReceived: Long = 0L,
         var lastAckedBytes: Long = 0L,
+        var started: Boolean = false,
         var completed: Boolean = false,
         var savedUri: String? = null,
         var savedFileName: String? = null,
@@ -402,9 +460,9 @@ internal class RelayIncomingSessionManager(
             writeFailure?.let { throw it }
         }
 
-        fun abortWriter() {
-            writeChannel?.close()
-            writerJob?.cancel()
+        suspend fun abortWriter() {
+            writeChannel?.cancel()
+            writerJob?.cancelAndJoin()
             writeChannel = null
             writerJob = null
         }
@@ -416,3 +474,5 @@ internal class RelayIncomingSessionManager(
         const val INCOMING_WRITE_CHANNEL_CAPACITY = 16
     }
 }
+
+private fun TransferItemKind.isInlineText(): Boolean = this == TransferItemKind.TEXT || this == TransferItemKind.LINK

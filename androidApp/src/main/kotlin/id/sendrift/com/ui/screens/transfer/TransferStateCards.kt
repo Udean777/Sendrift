@@ -198,9 +198,9 @@ internal fun IdleQueueCard(
             Text(
                 text =
                     if (inline) {
-                        "Pick a nearby device and choose an item from the send tray."
+                        "Choose a device, then pick what to send."
                     } else {
-                        "Pick a nearby device to send files, notes, or links."
+                        "Choose a device to send files, notes, or links."
                     },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -235,7 +235,7 @@ internal fun WaitingForApprovalCard(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             StatusPill(
-                label = "Awaiting approval",
+                label = "Waiting for approval",
                 containerColor = palette.amberContainer,
                 contentColor = palette.onAmberContainer,
             )
@@ -247,7 +247,7 @@ internal fun WaitingForApprovalCard(
             )
             VerificationDetails(verificationCode, expiresAtMs)
             PillActionButton(
-                label = "Cancel offer",
+                label = "Cancel request",
                 icon = SendriftIcons.Close,
                 background = palette.dangerContainer,
                 foreground = palette.onDangerContainer,
@@ -284,19 +284,19 @@ internal fun TransferErrorCard(
                 modifier = Modifier.size(22.dp),
             )
             Text(
-                text = "Transfer could not finish",
+                text = "Transfer interrupted",
                 style = MaterialTheme.typography.titleSmall,
                 color = palette.onDangerContainer,
             )
             Text(
-                text = message.ifBlank { "The transfer was unable to complete." },
+                text = message.ifBlank { "Start a new transfer to try again." },
                 style = MaterialTheme.typography.bodyMedium,
                 color = palette.onDangerContainer,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(4.dp))
             PillActionButton(
-                label = if (retryable) "Back to ready" else "Dismiss",
+                label = if (retryable) "Dismiss" else "Dismiss",
                 background = MaterialTheme.colorScheme.surface,
                 foreground = MaterialTheme.colorScheme.onSurface,
                 onClick = onDismiss,

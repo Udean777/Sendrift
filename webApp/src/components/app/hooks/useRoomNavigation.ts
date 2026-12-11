@@ -1,9 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { generateRoomCode, normalizeRoomCode } from '../../../lib/transfer/models';
+import { createPrivateInvite, parsePrivateInvite, formatPrivateInvite } from '../../../lib/webrtc/privateRelay';
+import QRCode from 'qrcode';
 import type { RoomMode } from '../../../lib/webrtc/signalingClient';
 import type { ToastTone } from '../SendriftOverlays';
 
 export interface RoomNavigationOptions {
+  signalingUrl: string;
+  privateRelayEnabled: boolean;
   onSwitchRoom: (roomCode: string | null) => void;
   onToast: (message: string, tone?: ToastTone) => void;
 }
@@ -15,6 +19,9 @@ export interface RoomNavigationState {
   roomCodeInput: string;
   setRoomCodeInput: (value: string) => void;
   inviteCopied: boolean;
+  privateRoom: boolean;
+  inviteQr: string | null;
+  copyInviteCode: () => Promise<void>;
   switchToAutoLan: () => void;
   joinRoom: (codeInput: string) => void;
   generateRoom: () => void;
@@ -23,11 +30,15 @@ export interface RoomNavigationState {
 
 export function readInitialRoomFromUrl(): string | null {
   if (typeof window === 'undefined') return null;
+  const invite = parsePrivateInvite(window.location.hash);
+  if (invite && !invite.host) return formatPrivateInvite(invite);
   const params = new URLSearchParams(window.location.search);
   return normalizeRoomCode(params.get('room'));
 }
 
 export function useRoomNavigation({
+  signalingUrl,
+  privateRelayEnabled,
   onSwitchRoom,
   onToast,
 }: RoomNavigationOptions): RoomNavigationState {
@@ -35,60 +46,117 @@ export function useRoomNavigation({
   const [activeRoomCode, setActiveRoomCode] = useState<string | null>(null);
   const [roomCodeInput, setRoomCodeInput] = useState('');
   const [inviteCopied, setInviteCopied] = useState(false);
+  const [guestInvite, setGuestInvite] = useState<string | null>(null);
+  const [inviteQr, setInviteQr] = useState<string | null>(null);
+  const revision = useRef(0);
+  const privateRoom = parsePrivateInvite(activeRoomCode ?? '') !== null;
 
   useEffect(() => {
     const initialRoom = readInitialRoomFromUrl();
     if (initialRoom) {
       setRoomMode('code');
       setActiveRoomCode(initialRoom);
-      setRoomCodeInput(initialRoom);
+      if (parsePrivateInvite(initialRoom)) {
+        const url = new URL(window.location.href);
+        url.hash = '';
+        url.searchParams.delete('room');
+        window.history.replaceState({}, '', url.toString());
+      } else {
+        setRoomCodeInput(initialRoom);
+      }
     }
   }, []);
 
   const switchToAutoLan = useCallback(() => {
+    revision.current++;
     setRoomMode('lan');
+    setGuestInvite(null);
+    setInviteQr(null);
     setActiveRoomCode(null);
     setRoomCodeInput('');
     onSwitchRoom(null);
     const url = new URL(window.location.href);
     url.searchParams.delete('room');
+    url.hash = '';
     window.history.replaceState({}, '', url.toString());
   }, [onSwitchRoom]);
 
   const joinRoom = useCallback(
     (codeInput: string) => {
-      const normalized = normalizeRoomCode(codeInput);
+      const invite = parsePrivateInvite(codeInput);
+      const normalized = invite && !invite.host ? formatPrivateInvite(invite) : normalizeRoomCode(codeInput);
       if (!normalized) {
-        onToast('Room code must be 6 letters or numbers.', 'error');
+        onToast('Enter a private invitation link or a 6-character room code.', 'error');
         return;
       }
+      revision.current++;
       setRoomMode('code');
+      setGuestInvite(null);
+      setInviteQr(null);
       setActiveRoomCode(normalized);
-      setRoomCodeInput(normalized);
+      setRoomCodeInput(invite ? '' : normalized);
       onSwitchRoom(normalized);
       const url = new URL(window.location.href);
-      url.searchParams.set('room', normalized);
+      if (invite) url.searchParams.delete('room');
+      else url.searchParams.set('room', normalized);
+      url.hash = '';
       window.history.replaceState({}, '', url.toString());
     },
     [onSwitchRoom, onToast],
   );
 
   const generateRoom = useCallback(() => {
-    joinRoom(generateRoomCode());
-  }, [joinRoom]);
+    if (!privateRelayEnabled) {
+      joinRoom(generateRoomCode());
+      return;
+    }
+    const requested = ++revision.current;
+    void (async () => {
+      try {
+        const invite = await createPrivateInvite(signalingUrl);
+        if (requested !== revision.current) return;
+        const url = new URL(window.location.href);
+        url.searchParams.delete('room');
+        url.hash = `invite=${invite.guest}`;
+        const qr = await QRCode.toDataURL(url.toString(), { width: 240, margin: 2 });
+        if (requested !== revision.current) return;
+        setRoomMode('code');
+        setRoomCodeInput('');
+        setActiveRoomCode(invite.host);
+        setGuestInvite(invite.guest);
+        setInviteQr(qr);
+        onSwitchRoom(invite.host);
+        url.hash = '';
+        window.history.replaceState({}, '', url.toString());
+      } catch {
+        if (requested === revision.current) onToast('Couldn’t create a private invitation.', 'error');
+      }
+    })();
+  }, [signalingUrl, privateRelayEnabled, joinRoom, onSwitchRoom, onToast]);
 
   const copyInviteLink = useCallback(async () => {
-    if (!activeRoomCode) return;
+    if (!activeRoomCode || (privateRoom && !guestInvite)) return;
     const url = new URL(window.location.href);
-    url.searchParams.set('room', activeRoomCode);
+    if (guestInvite) url.hash = `invite=${guestInvite}`;
+    else url.searchParams.set('room', activeRoomCode);
     try {
       await navigator.clipboard.writeText(url.toString());
       setInviteCopied(true);
       window.setTimeout(() => setInviteCopied(false), 2000);
     } catch {
-      onToast('Unable to copy link automatically.');
+      onToast('Couldn’t copy the invite link. Share the invitation code instead.');
     }
-  }, [activeRoomCode, onToast]);
+  }, [activeRoomCode, privateRoom, guestInvite, onToast]);
+
+  const copyInviteCode = useCallback(async () => {
+    if (!guestInvite) return;
+    try {
+      await navigator.clipboard.writeText(guestInvite);
+      onToast('Invitation code copied.', 'success');
+    } catch {
+      onToast('Couldn’t copy the invitation code.', 'error');
+    }
+  }, [guestInvite, onToast]);
 
   return {
     roomMode,
@@ -97,6 +165,9 @@ export function useRoomNavigation({
     roomCodeInput,
     setRoomCodeInput,
     inviteCopied,
+    privateRoom,
+    inviteQr,
+    copyInviteCode,
     switchToAutoLan,
     joinRoom,
     generateRoom,

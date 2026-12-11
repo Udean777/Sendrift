@@ -35,7 +35,7 @@ struct ConfirmationTransferSheetView: View {
                         .foregroundStyle(SendriftColors.inkPrimary)
                         .lineLimit(1)
                     StatusPillView(
-                        label: isIncoming ? "Awaiting code" : "Review items",
+                        label: isIncoming ? "Check the code" : "Review items",
                         background: SendriftColors.amberContainer,
                         foreground: SendriftColors.onAmberContainer
                     )
@@ -113,7 +113,7 @@ struct ConfirmationTransferSheetView: View {
                             Text("4-digit verification code")
                                 .font(.headline)
                                 .foregroundStyle(SendriftColors.inkPrimary)
-                            Text("Verify that \(session.peer.name) shows this exact code before accepting.")
+                            Text("Make sure the code matches the one on \(session.peer.name) before you accept.")
                                 .font(.subheadline)
                                 .foregroundStyle(SendriftColors.inkSecondary)
                                 .multilineTextAlignment(.center)
@@ -174,7 +174,7 @@ struct ConfirmationTransferSheetView: View {
                     SendriftHaptics.notify(.success)
                     onPrimary()
                 } label: {
-                    Text(isIncoming ? "Accept transfer" : "Send offer")
+                    Text(isIncoming ? "Accept transfer" : "Send request")
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .frame(minHeight: 46)

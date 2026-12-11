@@ -51,7 +51,6 @@ internal class IosNwPeerSessionTransport(
         PeerWireSessionRunner(
             identity = node.identity,
             storage = IosIncomingStorage(),
-            acceptInlineText = true,
             clockMs = { (NSDate().timeIntervalSince1970 * 1000.0).toLong() },
         )
 

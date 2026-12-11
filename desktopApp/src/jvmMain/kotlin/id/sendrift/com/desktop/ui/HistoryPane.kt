@@ -48,6 +48,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import id.sendrift.com.desktop.ui.transfer.ReceivedTextField
 import id.sendrift.com.features.transfer.data.TransferHistoryRecord
 import id.sendrift.com.features.transfer.data.TransferRecordStatus
 import id.sendrift.com.features.transfer.presentation.SendriftAction
@@ -178,7 +179,7 @@ internal fun HistoryPane(
                     Text(
                         text =
                             if (state.historyRecords.isEmpty()) {
-                                "Transfer outcomes appear here automatically."
+                                "Send or receive something to start your history."
                             } else {
                                 "Try a different search or filter."
                             },
@@ -224,7 +225,7 @@ internal fun HistoryPane(
     DesktopAlertModal(
         visible = showClearAllConfirm,
         title = "Clear transfer history?",
-        description = "This removes all locally stored transfer records on this device. This action cannot be undone.",
+        description = "This permanently clears the transfer list. Files you saved stay where they are.",
         confirmLabel = "Clear all",
         destructive = true,
         onDismiss = { showClearAllConfirm = false },
@@ -511,6 +512,10 @@ private fun HistoryRecordCard(
                     background = statusBg,
                     foreground = statusFg,
                 )
+            }
+
+            if (record.isIncoming && record.status == TransferRecordStatus.COMPLETED) {
+                ReceivedTextField(record.itemKind, record.textContent)
             }
 
             HorizontalDivider(color = palette.border)

@@ -82,7 +82,7 @@ internal object WebRelayProtocol {
     fun decodeWebChunkFrame(frame: ByteArray): Pair<String, ByteArray>? {
         if (frame.size < 5) return null
         val idLength = PeerWireProtocol.readIntBigEndian(frame, 0)
-        if (idLength <= 0 || idLength > frame.size - 4) return null
+        if (idLength !in 1..1024 || idLength > frame.size - 4) return null
         val itemId = frame.decodeToString(startIndex = 4, endIndex = 4 + idLength)
         val data = frame.copyOfRange(4 + idLength, frame.size)
         return itemId to data
@@ -94,8 +94,8 @@ internal object WebRelayProtocol {
         val payloadOffset = 2 + peerIdLen
         if (peerIdLen <= 0 || payloadOffset + 5 > frame.size) return null
         val itemIdLen = PeerWireProtocol.readIntBigEndian(frame, payloadOffset)
+        if (itemIdLen !in 1..1024 || itemIdLen > frame.size - payloadOffset - 4) return null
         val dataOffset = payloadOffset + 4 + itemIdLen
-        if (itemIdLen <= 0 || dataOffset > frame.size) return null
         val peerId = frame.decodeToString(startIndex = 2, endIndex = payloadOffset)
         val itemId = frame.decodeToString(startIndex = payloadOffset + 4, endIndex = dataOffset)
         val data = frame.copyOfRange(dataOffset, frame.size)
@@ -118,6 +118,8 @@ internal data class WsServerMessageDto(
     val peerId: String? = null,
     val roomId: String? = null,
     val roomMode: String? = null,
+    val resumeToken: String? = null,
+    val privateRelayEnabled: Boolean = false,
     val peers: List<WsPeerSummaryDto> = emptyList(),
     val peer: WsPeerSummaryDto? = null,
     val fromPeerId: String? = null,
@@ -207,7 +209,6 @@ internal fun TransferItem.toWebWireMeta(): WebWireItemMeta =
         mimeType = mimeType,
         sizeBytes = sizeBytes,
         kind = kind,
-        textContent = textContent,
     )
 
 internal fun WebWireOffer.toIncomingTransferSession(fromPeerId: String): TransferSession =
@@ -231,7 +232,6 @@ internal fun WebWireOffer.toIncomingTransferSession(fromPeerId: String): Transfe
                     sizeBytes = item.sizeBytes,
                     bytesTransferred = 0L,
                     kind = item.kind,
-                    textContent = item.textContent,
                 )
             },
         isIncoming = true,

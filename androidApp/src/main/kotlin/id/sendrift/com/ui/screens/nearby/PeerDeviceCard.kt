@@ -305,10 +305,10 @@ internal fun EmptyDiscoveryState(
             Text(
                 text =
                     when {
-                        needsPermission -> "Local network access unavailable"
+                        needsPermission -> "Can’t access the local network"
                         failed -> "Could not find devices"
                         isAutoDiscoveryPaused -> "Discovery paused"
-                        isDiscovering -> "Waiting for nearby devices"
+                        isDiscovering -> "No devices found yet"
                         else -> "Starting discovery"
                     },
                 style = MaterialTheme.typography.titleSmall,
@@ -322,8 +322,8 @@ internal fun EmptyDiscoveryState(
                         is DiscoveryStatus.Error -> discoveryStatus.message
                         else ->
                             when {
-                                isAutoDiscoveryPaused -> "Resume discovery to see available devices on your Wi-Fi."
-                                starting -> "Getting ready to look for devices on your network."
+                                isAutoDiscoveryPaused -> "Resume discovery to find other devices on your Wi-Fi."
+                                starting -> "Sendrift will start looking for devices on your network."
                                 else -> "Open Sendrift on another device connected to the same Wi-Fi."
                             }
                     },

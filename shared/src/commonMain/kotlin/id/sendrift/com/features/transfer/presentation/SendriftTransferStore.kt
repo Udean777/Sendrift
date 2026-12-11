@@ -118,7 +118,8 @@ class SendriftTransferStore(
             )
         }
 
-    private val relaySnapshotFlow = combine(stateMachine.relayConnectionStatus, stateMachine.relayRoom, ::Pair)
+    private val relaySnapshotFlow =
+        combine(stateMachine.relayConnectionStatus, stateMachine.relayRoom, stateMachine.privateRelayEnabled, ::Triple)
 
     val uiState: StateFlow<SendriftUiState> =
         combine(
@@ -127,7 +128,7 @@ class SendriftTransferStore(
             pendingSyncQueue?.observePendingCount() ?: flowOf(0L),
             syncState,
             relaySnapshotFlow,
-        ) { snapshot, history, pendingCount, currentSyncState, (relayStatus, relayRoom) ->
+        ) { snapshot, history, pendingCount, currentSyncState, (relayStatus, relayRoom, privateRelayEnabled) ->
             SendriftUiState(
                 transferState = snapshot.transferState,
                 discoveryStatus = snapshot.discoveryStatus,
@@ -142,7 +143,9 @@ class SendriftTransferStore(
                 pendingSyncCount = pendingCount,
                 syncState = currentSyncState,
                 relayConnectionStatus = relayStatus,
-                relayRoomCode = relayRoom.code,
+                relayRoomCode = relayRoom.displayCode,
+                relayInvite = relayRoom.guestInvite,
+                privateRelayEnabled = privateRelayEnabled,
                 isRelayRoomChangePending = relayRoom.pending != null,
             )
         }.stateIn(
@@ -151,7 +154,9 @@ class SendriftTransferStore(
             initialValue =
                 SendriftUiState(
                     relayConnectionStatus = stateMachine.relayConnectionStatus.value,
-                    relayRoomCode = stateMachine.relayRoom.value.code,
+                    relayRoomCode = stateMachine.relayRoom.value.displayCode,
+                    relayInvite = stateMachine.relayRoom.value.guestInvite,
+                    privateRelayEnabled = stateMachine.privateRelayEnabled.value,
                 ),
         )
 
@@ -241,6 +246,7 @@ private fun SendriftAction.toTransferIntentOrNull(): TransferIntent? =
         SendriftAction.StopDiscovery -> TransferIntent.StopDiscovery
         SendriftAction.RefreshDiscovery -> TransferIntent.RefreshDiscovery
         is SendriftAction.SetRelayRoom -> TransferIntent.SetRelayRoom(code)
+        SendriftAction.CreateRelayInvite -> TransferIntent.CreateRelayInvite
         is SendriftAction.PrepareSendFiles -> TransferIntent.PrepareOutgoingTransfer(peer, items)
         is SendriftAction.ConfirmSend -> TransferIntent.ConfirmOutgoingTransfer(sessionId)
         is SendriftAction.CancelSendConfirmation -> TransferIntent.CancelOutgoingConfirmation(sessionId)

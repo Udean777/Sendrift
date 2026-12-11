@@ -79,7 +79,7 @@ struct HistoryView: View {
                             .foregroundStyle(SendriftColors.inkPrimary)
                         Text(
                             searchQuery.isEmpty && selectedStatusFilter == nil
-                                ? "Transfer outcomes appear here automatically."
+                                ? "Send or receive something to start your history."
                                 : "Try a different search or filter."
                         )
                         .font(.caption)
@@ -121,7 +121,7 @@ struct HistoryView: View {
             SendriftAlertModal(
                 isPresented: showClearAllConfirm,
                 title: "Clear transfer history?",
-                description: "This removes all locally stored transfer records on this device. This action cannot be undone.",
+                description: "This permanently clears the transfer list. Files you saved stay where they are.",
                 confirmLabel: "Clear all",
                 destructive: true,
                 onDismiss: { showClearAllConfirm = false },

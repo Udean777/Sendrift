@@ -50,7 +50,7 @@ internal fun ConfirmSendSheet(
         session = session,
         localDeviceName = localDeviceName,
         badgeLabel = "Review items",
-        primaryLabel = "Send offer",
+        primaryLabel = "Send request",
         secondaryLabel = "Cancel",
         primaryTestTag = "confirm_send_button",
         secondaryTestTag = "cancel_send_button",
@@ -74,7 +74,7 @@ internal fun IncomingApprovalSheet(
     ConfirmationTransferPrompt(
         session = session,
         localDeviceName = localDeviceName,
-        badgeLabel = "Awaiting code",
+        badgeLabel = "Check the code",
         primaryLabel = "Accept transfer",
         secondaryLabel = "Decline",
         primaryTestTag = "accept_incoming_button",
@@ -383,7 +383,7 @@ private fun ConfirmationTransferPrompt(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "Verify that ${session.peer.name} shows this exact code before accepting.",
+                            text = "Make sure the code matches the one on ${session.peer.name} before you accept.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,

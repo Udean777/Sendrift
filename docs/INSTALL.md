@@ -1,19 +1,19 @@
 # Sendrift Installation Guide
 
-Official installation instructions for **Sendrift** across **Android**, **iOS**, **macOS**, **Windows**, **Linux**, and **Web**.
+Install Sendrift on Android, iOS, macOS, Windows, or Linux, or use it in your browser.
 
 All release binaries are published on [GitHub Releases](https://github.com/Udean777/Sendrift/releases).
 
 ---
 
-## Web (Browser · No Install)
+## Web
 
-Sendrift Web runs directly in any modern Chromium, Firefox, or Safari browser using encrypted WebRTC DataChannels and two-way 4-digit verification—no installation required.
+Open Sendrift Web in Chromium, Firefox, or Safari. You can send and receive files without installing an app.
 
 1. Open **`/app`** on your hosted Sendrift Web instance (for example, your Cloudflare Pages deployment).
-2. Devices on the same network are discovered automatically, or you can pair across networks with a **6-character room code** or shareable `/app?room=XXXXXX` link.
-3. If a link leads to **Page not found**, choose **Open Web App** to reach the transfer workspace. If the workspace reports an unexpected error, choose **Reload workspace**.
-4. Want to self-host or deploy your own instance? Follow [docs/WEB_DEPLOYMENT.md](WEB_DEPLOYMENT.md).
+2. Sendrift can find devices on the same network. Across networks, join the same room with a **6-character room code** or share a `/app?room=XXXXXX` link.
+3. If a link leads to **Page not found**, choose **Open Sendrift Web**. If Sendrift stops unexpectedly, choose **Reload workspace**.
+4. Follow the [deployment guide](WEB_DEPLOYMENT.md) to host your own instance.
 
 ---
 
@@ -74,7 +74,7 @@ brew tap Udean777/sendrift https://github.com/Udean777/Sendrift.git && brew inst
 1. Download **`Sendrift-v<version>-Windows-x64.exe`** from [GitHub Releases](https://github.com/Udean777/Sendrift/releases).
 2. Double-click the `.exe` installer.
    - If **Windows Defender SmartScreen** appears (*"Windows protected your PC"*), click **More info** → **Run anyway**.
-   - Upgrading from an older version works in-place (Sendrift uses a fixed `upgradeUuid`).
+   - Run the same installer to update an existing copy of Sendrift.
 3. When launching Sendrift for the first time, click **Allow** on the **Windows Firewall** prompt for **Private networks** so local network discovery and transfers work.
 
 ---
@@ -83,7 +83,7 @@ brew tap Udean777/sendrift https://github.com/Udean777/Sendrift.git && brew inst
 
 ### Option 1: One-Line CLI Installer (Recommended)
 
-Downloads the latest `.deb`, verifies its SHA-256 checksum, and installs it cleanly with `apt-get` (resolving dependencies automatically):
+Downloads the latest `.deb`, verifies its SHA-256 checksum, and uses `apt-get` to install it and any dependencies:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Udean777/Sendrift/main/scripts/install-linux.sh | bash
@@ -101,7 +101,7 @@ sudo apt install ./Sendrift-v<version>-Linux-x64.deb
 
 ## Verifying Downloads (`SHA256SUMS.txt`)
 
-Every GitHub Release includes a unified **`SHA256SUMS.txt`** file. Download both the installer and `SHA256SUMS.txt` into the same directory and verify:
+Each GitHub release includes a **`SHA256SUMS.txt`** file. Download both the installer and `SHA256SUMS.txt` into the same directory and verify:
 
 - **macOS:**
   ```bash

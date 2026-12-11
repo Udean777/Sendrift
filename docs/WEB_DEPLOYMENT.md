@@ -43,23 +43,26 @@ Prerequisites: **Bun 1.4.5+**
 
 The workflow [`.github/workflows/web-deploy.yml`](../.github/workflows/web-deploy.yml) deploys both **`webSignaling`** (Cloudflare Workers + Durable Objects) and **`webApp`** (Cloudflare Pages) automatically on every push to `main` touching `webApp/**` or `webSignaling/**`, or manually via **Actions -> Deploy Web & Signaling (Cloudflare) -> Run workflow**.
 
-### Required GitHub Repository Secrets
-Add these under **Settings -> Secrets and variables -> Actions -> Secrets**:
+### Production environments and credentials
 
-| Secret | How to obtain |
-|---|---|
-| `CLOUDFLARE_API_TOKEN` | Cloudflare Dashboard -> **My Profile -> API Tokens -> Create Token** with permissions: **Account -> Workers Scripts: Edit**, **Account -> Cloudflare Pages: Edit**, and **Account -> Account Settings: Read** |
-| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Dashboard -> **Workers & Pages -> Overview** (right sidebar: **Account ID**) |
+Create the `production-signaling` and `production-pages` GitHub environments with production branch restrictions and the required review protections. Pre-create the Pages project using an administrator account. The deployment workflow uses the locked Wrangler version from `webSignaling` for both jobs.
+
+| Environment | Secret | Scope |
+|---|---|---|
+| `production-signaling` | `CLOUDFLARE_WORKERS_API_TOKEN` | Worker deployment and Durable Object migration in the Sendrift account |
+| `production-pages` | `CLOUDFLARE_PAGES_API_TOKEN` | Pages deployment in the Sendrift account |
+| Both | `CLOUDFLARE_ACCOUNT_ID` | Sendrift account ID |
 
 ### Optional GitHub Repository Variables
 Add these under **Settings -> Secrets and variables -> Actions -> Variables** (one signaling URL variable is required for official native releases):
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `CLOUDFLARE_PAGES_PROJECT` | `sendrift` | Cloudflare Pages project name (auto-created on first deploy) |
+| `CLOUDFLARE_PAGES_PROJECT` | `sendrift` | Pre-created Cloudflare Pages project name |
 | `PUBLIC_SITE_URL` | `https://<project>.pages.dev` | Custom domain URL for canonical links, sitemap, and `robots.txt` |
 | `PUBLIC_SIGNALING_URL` | Auto-detected from deployed Worker (`wss://.../ws`) | Override if using a custom Worker domain |
-| `ALLOWED_ORIGINS` | Value in `webSignaling/wrangler.jsonc` | Comma-separated allowed origins when attaching a custom domain |
+| `ALLOWED_ORIGINS` | `https://sendrift.pages.dev` | Exact HTTPS origins, separated by commas |
+| `SENDRIFT_ENFORCE_CSP` | `false` | Set to `true` after staging passes the report-only browser checks |
 | `SENDRIFT_SIGNALING_URL` | *(empty)* | Fallback for `PUBLIC_SIGNALING_URL`. Both workflows use the same precedence. The release workflow embeds the chosen `wss://<worker>/ws` URL into Android, iOS, macOS, Windows, and Linux builds. |
 
 ---
@@ -80,7 +83,7 @@ Add these under **Settings -> Secrets and variables -> Actions -> Variables** (o
    Note the deployed URL (for example `https://sendrift-signaling.<your-subdomain>.workers.dev`).
 3. Configure `ALLOWED_ORIGINS` in [`webSignaling/wrangler.jsonc`](../webSignaling/wrangler.jsonc) or via Cloudflare Dashboard variables if you attach a custom domain:
    ```text
-   https://*.pages.dev,https://your-custom-domain.com,http://localhost:4321,http://127.0.0.1:4321
+   https://sendrift.pages.dev,https://your-custom-domain.com
    ```
 4. Verify the live health endpoint:
    ```bash
@@ -116,9 +119,23 @@ Deploy the Worker first and check its `/health` endpoint. On the same Wi-Fi, ope
 
 Use physical devices to verify browser ↔ Android, browser ↔ iOS, browser ↔ desktop, and browser ↔ browser. Send a file, text, and a link in both directions for each pair. Confirm recipient approval and the verification code, and compare file contents. Repeat with two native apps over LAN TCP.
 
-On different networks, enter the same room code on web and native, finish a transfer, then return to automatic discovery. If the production retest confirms that devices on the same Wi-Fi reach the Worker over different address families, continue with the IPv4 ticket rollout. If two browsers discover each other but a direct WebRTC connection fails on a restricted network, verify TURN with temporary credentials.
+On different networks, create a private invitation. Join with the copied code, link, or QR and test both directions. Try the original invitation after joining, then reconnect through the existing session. Test an expired invitation and verify that a separate room has no access to those participants. Use the built-in STUN path for direct WebRTC. Restrictive networks may need TURN with temporary credentials.
 
-The Worker stores cumulative WebSocket upgrade counts by IP family and outcome in a Durable Object. Set the optional `DISCOVERY_METRICS_TOKEN` Worker secret to read them at `GET /metrics/discovery` with an `Authorization: Bearer <token>` header. The counters contain no IP addresses, room codes, or device names.
+The current discovery counters sample 10% of upgrades by IP family and outcome. Set the optional `DISCOVERY_METRICS_TOKEN` Worker secret to enable durable counters and read them at `GET /metrics/discovery` with an `Authorization: Bearer <token>` header. Invocation logging and automatic tracing are disabled while legacy requests carry identifying query parameters. Use sampled structured logs to inspect upgrade outcomes. Confirm log exports exclude request URLs and headers before enabling any automatic tracing.
+
+### Staging and relay cutover
+
+1. Deploy `webSignaling` with `--env preview` and use a separately provisioned `sendrift-preview` Pages project. Verify its Wrangler bindings resolve to the preview Worker and its own Durable Object namespaces. Restrict preview access in the dashboard and use the exact staging Pages origin.
+2. Build staging Pages against its secure signaling URL with CSP in report-only mode. Check the browser console during discovery, private invitations, QR display, approval, media/file save, and text/link receipt. After the staging check succeeds, enable CSP enforcement via `SENDRIFT_ENFORCE_CSP`.
+3. Review the crypto implementation independently. Run the web and Kotlin protocol-vector tests and record physical device results for all four platforms before enabling relay v2 in production by setting `PRIVATE_RELAY_ENABLED` to `true`. Leave `LEGACY_RELAY_ENABLED` enabled during the transition. Verify quotas under simultaneous clients and check rejection, connection, and transfer errors before promoting production settings. The shipped `wrangler.jsonc` already enables private relay in production while legacy stays available, so the cutoff in step 5 is a separate one-line deploy. Pair creation is capped by the `PAIR_CREATION` rate limit (10 per minute per IP) on top of the `WS_ADMISSION` upgrade budget. If the Worker uses an administered zone, verify its WAF rules apply to the signaling hostname and upgrade path.
+4. Publish the hardened clients and announce the legacy sunset **30 days after all four platforms are available**. Track legacy usage and connection errors over the transition.
+5. At the authorized cutoff, set production `LEGACY_RELAY_ENABLED` to `false` and deploy. Check that old code rooms return 410, existing legacy connections can no longer relay, and automatic discovery and local native TCP still work. If a rollback is required after cutoff, select a verified v2 configuration that keeps legacy relay disabled.
+
+To verify the native transport against your local Worker, run `bun run dev` in `webSignaling`, then use a separate terminal from the repository root.
+
+```bash
+SENDRIFT_TEST_LOCAL_WORKER=ws://127.0.0.1:8787/ws ./gradlew :shared:jvmTest --tests '*JvmPrivateRelayTransportTest'
+```
 
 Run the local quality checks before pushing changes.
 

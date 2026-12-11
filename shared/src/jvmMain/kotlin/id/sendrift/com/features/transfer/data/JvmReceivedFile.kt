@@ -9,8 +9,9 @@ import java.nio.file.StandardCopyOption
 
 internal class JvmReceivedFile(
     private val directory: Path,
-    private val name: String,
+    name: String,
 ) : Closeable {
+    private val safeName = sanitizeReceivedFileName(name)
     private val temporary: Path
     val output: OutputStream
 
@@ -27,7 +28,7 @@ internal class JvmReceivedFile(
 
     fun commit(): Path {
         output.close()
-        val filename = name.trimEnd(' ', '.')
+        val filename = safeName.trimEnd(' ', '.')
         val dot = filename.lastIndexOf('.').takeIf { it > 0 } ?: filename.length
         val stem = filename.substring(0, dot)
         val extension = filename.substring(dot)
@@ -36,7 +37,7 @@ internal class JvmReceivedFile(
         var index = 0
         while (true) {
             val suffix = if (index == 0) "" else " ($index)"
-            val candidate = directory.resolve("$safeStem$suffix$extension")
+            val candidate = resolveInsideDirectory("$safeStem$suffix$extension")
             try {
                 Files.createFile(candidate)
             } catch (_: FileAlreadyExistsException) {
@@ -50,6 +51,14 @@ internal class JvmReceivedFile(
                 throw failure
             }
         }
+    }
+
+    /** Resolves a file name inside [directory] and fails closed if the result escapes it. */
+    private fun resolveInsideDirectory(fileName: String): Path {
+        val root = directory.toAbsolutePath().normalize()
+        val candidate = root.resolve(fileName).normalize()
+        require(candidate.startsWith(root)) { "Resolved path escapes the download directory" }
+        return candidate
     }
 
     override fun close() {

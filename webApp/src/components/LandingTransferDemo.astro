@@ -15,10 +15,10 @@
         <div class="demo-fill h-full rounded-full bg-[var(--sr-primary)]"></div>
       </div>
     </div>
-    <p data-status role="status" class="min-h-[3lh] text-sm text-[var(--sr-muted)]">Both devices confirm the same code before sending.</p>
+    <p data-status role="status" class="min-h-[3lh] text-sm text-[var(--sr-muted)]">Compare the 4-digit code before you accept a transfer.</p>
     <div class="min-h-11">
       <button hidden type="button" data-action class="min-h-11 cursor-pointer rounded-full bg-[var(--sr-primary)] px-4 text-sm font-semibold text-[var(--sr-on-primary)] transition-opacity hover:opacity-90 aria-disabled:cursor-wait">
-        Try demo
+        Start demo
       </button>
     </div>
   </div>
@@ -51,13 +51,13 @@
 
     const showConfirmation = () => {
       demo.dataset.stage = 'confirm';
-      status.textContent = 'Device found. Confirm that both devices show code 4829.';
+      status.textContent = 'Check that the other screen shows 4829, then confirm.';
       action.textContent = 'Confirm code';
     };
 
     const finish = () => {
       demo.dataset.stage = 'complete';
-      status.textContent = 'Transfer complete. design-handoff.zip was received.';
+      status.textContent = 'Pixel 9 Pro received design-handoff.zip.';
       action.textContent = 'Replay demo';
       action.removeAttribute('aria-disabled');
     };

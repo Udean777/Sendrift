@@ -105,6 +105,25 @@ sequenceDiagram
     end
 ```
 
+### Private relay
+
+Private invitations pair two participants for relay v2. The Worker creates one opaque
+admission token per participant and binds the sockets to one SQLite Durable Object.
+Admission tokens expire after 10 minutes and rotate to a separate resume credential
+when redeemed. The intentionally shared encryption key stays on the devices.
+
+Both participants prove possession of the key before either appears as a transfer
+target. HKDF derives separate AES-GCM keys for each direction and reconnect, using
+the participants' fresh connection IDs. The private room forwards authenticated,
+encrypted signaling frames. Two browser peers can then use a direct WebRTC data
+channel. Relayed transfer contents and control messages remain encrypted through
+the Worker. Recipient approval still precedes file, media, note, and link contents.
+
+The Worker's origin allowlist and the `X-Sendrift-Client: native` compatibility
+marker are transport policies, not authentication. Native apps cannot send an
+`Origin` header, so that marker only restores compatibility; any client can send
+it, and no authorization decision may depend on it.
+
 ### Optional Offline-First History Sync Sequence
 
 When `syncBaseUrl` is configured in `sendriftSharedModule`, `OfflineSyncEngine` synchronizes local SQLDelight history records with a remote sync API (disabled by default in local-first mode):
@@ -166,7 +185,7 @@ sendrift-kmp/
 │   ├── TransferActivity/               # iOS Live Activity & Dynamic Island Widget Extension
 │   └── TransferActivityShared/         # Shared ActivityAttributes for Live Activities
 ├── webApp/                             # Astro 5 site + React 19 /app workspace (WebRTC, IndexedDB, Vitest)
-├── webSignaling/                       # Cloudflare Worker + Durable Objects (SignalingRoom, DiscoveryMetrics)
+├── webSignaling/                       # Cloudflare Worker + Durable Objects (SignalingRoom, PrivateRelayRoom, DiscoveryMetrics)
 ├── Casks/sendrift-app.rb               # Homebrew Cask formula for macOS Apple Silicon DMG
 ├── docs/                               # ARCHITECTURE.md, INSTALL.md, SETUP.md, WEB_DEPLOYMENT.md
 ├── DESIGN.md                           # Warm Tactile Studio design system tokens & layout spec

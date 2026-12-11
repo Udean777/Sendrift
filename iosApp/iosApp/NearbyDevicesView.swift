@@ -124,7 +124,7 @@ struct NearbyDevicesView: View {
         .overlay {
             SendriftAlertModal(
                 isPresented: showRoomDialog,
-                title: "Join with a room code",
+                title: "Join with an invitation",
                 description: "Enter the 6-character code shown on the other device.",
                 confirmLabel: "Join room",
                 onDismiss: { showRoomDialog = false },
@@ -133,8 +133,8 @@ struct NearbyDevicesView: View {
                     onAction(SendriftActionSetRelayRoom(code: roomInput))
                 }
             ) {
-                TextField("6-character room code", text: $roomInput)
-                    .textInputAutocapitalization(.characters)
+                TextField("Invitation link or code", text: $roomInput)
+                    .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .font(.body.monospaced())
                     .padding(.horizontal, 14)
@@ -147,7 +147,7 @@ struct NearbyDevicesView: View {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .stroke(SendriftColors.outline, lineWidth: 1)
                     )
-                    .accessibilityLabel("6-character room code")
+                    .accessibilityLabel("Invitation link or code")
             }
         }
         .overlay(alignment: .bottom) {
@@ -202,11 +202,19 @@ struct NearbyDevicesView: View {
                         Text("Room \(room)").font(.caption)
                     }
                     if state.isRelayRoomChangePending {
-                        Text("Room will change after the current transfer.").font(.caption)
+                        Text("Sendrift will switch rooms when this transfer ends.").font(.caption)
                     }
-                    Button("Join with a room code") {
-                        roomInput = state.relayRoomCode ?? ""
+                    Button("Join with an invitation") {
+                        roomInput = state.relayRoomCode.flatMap { $0.count == 6 ? $0 : nil } ?? ""
                         showRoomDialog = true
+                    }
+                    if state.privateRelayEnabled {
+                        Button("Create private invitation") {
+                            onAction(SendriftActionCreateRelayInvite.shared)
+                        }
+                    }
+                    if let invite = state.relayInvite {
+                        ShareLink(item: invite) { Text("Share private invitation") }
                     }
                     if state.relayRoomCode != nil || state.isRelayRoomChangePending {
                         Button("Return to automatic discovery") {
@@ -218,7 +226,7 @@ struct NearbyDevicesView: View {
                 if isPreparingMedia {
                     HStack(spacing: 10) {
                         ProgressView()
-                        Text("Preparing selected photos & videos...")
+                        Text("Preparing photos and videos…")
                             .font(.caption.weight(.medium))
                             .foregroundStyle(SendriftColors.inkSecondary)
                     }
@@ -358,7 +366,7 @@ struct NearbyDevicesView: View {
                 sendTileButton(
                     systemImage: "folder",
                     label: "Files",
-                    description: "Docs, archives",
+                    description: "Documents and archives",
                     background: SendriftColors.terracottaContainer,
                     iconColor: SendriftColors.onTerracottaContainer,
                     labelColor: SendriftColors.onTerracottaContainer,
@@ -373,7 +381,7 @@ struct NearbyDevicesView: View {
                 sendTileButton(
                     systemImage: "photo.on.rectangle.angled",
                     label: viewport == .expanded ? "Photos & media" : "Photos",
-                    description: "Camera & video",
+                    description: "Photos and videos",
                     background: SendriftColors.tonalSurface,
                     iconColor: SendriftColors.sage,
                     horizontal: horizontalTile
@@ -386,7 +394,7 @@ struct NearbyDevicesView: View {
                 sendTileButton(
                     systemImage: "square.and.pencil",
                     label: "Quick note",
-                    description: "Short message",
+                    description: "Write a note",
                     background: SendriftColors.tonalSurface,
                     iconColor: SendriftColors.inkPrimary,
                     horizontal: horizontalTile
@@ -487,9 +495,9 @@ struct NearbyDevicesView: View {
         case .scanning, .idle:
             if isAutoDiscoveryPaused {
                 title = "Discovery paused"
-                subtitle = "Resume discovery to see available devices on your Wi-Fi."
+                subtitle = "Resume discovery to find other devices on your Wi-Fi."
             } else {
-                title = "Waiting for nearby devices"
+                title = "No devices found yet"
                 subtitle = "Open Sendrift on another device connected to the same Wi-Fi."
             }
         }
@@ -576,7 +584,7 @@ struct NearbyDevicesView: View {
 
         await MainActor.run {
             if resolved.isEmpty {
-                localNoticeMessage = "Unable to load selected media items."
+                localNoticeMessage = "Couldn’t open the selected photos or videos."
             } else {
                 onAction(SendriftActionPrepareSendFiles(peer: peer, items: resolved))
             }

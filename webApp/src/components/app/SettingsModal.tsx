@@ -8,7 +8,10 @@ export interface SettingsModalProps {
   networkLabel: string;
   roomMode: RoomMode;
   roomCodeInput: string;
-  activeRoomCode: string | null;
+  canCopyInvite: boolean;
+  inviteQr: string | null;
+  privateRelayEnabled: boolean;
+  onCopyInviteCode: () => void;
   inviteCopied: boolean;
   darkTheme: boolean;
   busy: boolean;
@@ -29,7 +32,10 @@ export function SettingsModal({
   networkLabel,
   roomMode,
   roomCodeInput,
-  activeRoomCode,
+  canCopyInvite,
+  inviteQr,
+  privateRelayEnabled,
+  onCopyInviteCode,
   inviteCopied,
   darkTheme,
   busy,
@@ -88,7 +94,7 @@ export function SettingsModal({
               Local network
             </button>
             <button type="button" className="sr-button" disabled={busy} onClick={onGenerateRoom}>
-              New room code
+              {privateRelayEnabled ? 'Create private invitation' : 'Create room code'}
             </button>
           </div>
           <form
@@ -98,19 +104,25 @@ export function SettingsModal({
               onJoinRoom(roomCodeInput);
             }}
           >
-            <label className="sr-text-label" htmlFor="workspace-room-code">Room code</label>
+            <label className="sr-text-label" htmlFor="workspace-room-code">Invitation link or code</label>
             <div className="sr-settings-row">
               <input
                 id="workspace-room-code"
                 value={roomCodeInput}
-                maxLength={6}
-                placeholder="6-character code"
-                onChange={(event) => onChangeRoomCodeInput(event.target.value.toUpperCase())}
+                maxLength={512}
+                placeholder="Paste an invitation"
+                onChange={(event) => onChangeRoomCodeInput(event.target.value)}
               />
-              <button className="sr-button" type="submit" disabled={busy}>Join</button>
+              <button className="sr-button" type="submit" disabled={busy}>Join room</button>
             </div>
           </form>
-          {activeRoomCode && (
+          {inviteQr && (
+            <div className="sr-section">
+              <img src={inviteQr} alt="One-time private invitation QR code" width={240} height={240} />
+              <button type="button" className="sr-button" onClick={onCopyInviteCode}>Copy invitation code</button>
+            </div>
+          )}
+          {canCopyInvite && (
             <button type="button" className="sr-button" onClick={onCopyInviteLink}>
               <Icon name="link" />{inviteCopied ? 'Invite link copied' : 'Copy invite link'}
             </button>
@@ -118,7 +130,7 @@ export function SettingsModal({
         </div>
         <div className="sr-between">
           <button type="button" className="sr-button" onClick={onToggleTheme}>
-            <Icon name={darkTheme ? 'light_mode' : 'dark_mode'} />{darkTheme ? 'Light theme' : 'Dark theme'}
+            <Icon name={darkTheme ? 'light_mode' : 'dark_mode'} />{darkTheme ? 'Switch to light theme' : 'Switch to dark theme'}
           </button>
           <a href="/" className="sr-text-button">Sendrift website <Icon name="arrow_outward" /></a>
         </div>

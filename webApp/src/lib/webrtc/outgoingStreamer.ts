@@ -28,6 +28,8 @@ export interface OutgoingStreamTransportHooks {
 
 export class OutgoingTransferStreamer {
   private readonly progressReporter = new ProgressReporter();
+  private readonly sentBytesByItem = new Map<string, number>();
+  private awaitingFinalAck = false;
   private readonly confirmedBytesByItem = new Map<string, number>();
   private totalSentBytes = 0;
   private totalConfirmedBytes = 0;
@@ -49,6 +51,8 @@ export class OutgoingTransferStreamer {
     const now = Date.now();
     this.progressReporter.reset(now);
     this.confirmedBytesByItem.clear();
+    this.sentBytesByItem.clear();
+    this.awaitingFinalAck = false;
     this.totalSentBytes = 0;
     this.totalConfirmedBytes = 0;
     this.lastFlowAckAtMs = now;
@@ -78,6 +82,7 @@ export class OutgoingTransferStreamer {
       }
 
       hooks.ensureWritable();
+      this.awaitingFinalAck = item.id === session.items.at(-1)?.id;
       hooks.sendControl(session.peer.peerId, {
         type: 'FILE_END',
         sessionId: session.sessionId,
@@ -107,7 +112,8 @@ export class OutgoingTransferStreamer {
     onProgress: (session: TransferSession, throughputBytesPerSecond: number) => void,
   ): void {
     const prev = this.confirmedBytesByItem.get(itemId) ?? 0;
-    const clamped = Math.max(prev, bytesReceived);
+    if (bytesReceived < prev || bytesReceived > (this.sentBytesByItem.get(itemId) ?? -1)) return;
+    const clamped = bytesReceived;
     const delta = clamped - prev;
     if (delta > 0) {
       this.confirmedBytesByItem.set(itemId, clamped);
@@ -139,6 +145,7 @@ export class OutgoingTransferStreamer {
   }
 
   handleSessionAck(): void {
+    if (!this.awaitingFinalAck) return;
     this.sessionAckReceived = true;
     this.lastFlowAckAtMs = Date.now();
     this.notifyFlowAckWaiter();
@@ -161,12 +168,20 @@ export class OutgoingTransferStreamer {
   reset(): void {
     this.peerSupportsFlowControl = false;
     this.confirmedBytesByItem.clear();
+    this.sentBytesByItem.clear();
+    this.awaitingFinalAck = false;
     this.totalSentBytes = 0;
     this.totalConfirmedBytes = 0;
     this.sessionAckReceived = false;
     this.outgoingSession = null;
     this.notifyFlowAckWaiter();
     this.waitingForAckResolve = null;
+  }
+
+  private sendChunk(session: TransferSession, itemId: string, chunk: Uint8Array, hooks: OutgoingStreamTransportHooks): void {
+    this.totalSentBytes += chunk.byteLength;
+    this.sentBytesByItem.set(itemId, (this.sentBytesByItem.get(itemId) ?? 0) + chunk.byteLength);
+    hooks.sendBinary(session.peer.peerId, encodeBinaryChunkFrame(itemId, chunk));
   }
 
   private async streamFileItem(
@@ -188,11 +203,10 @@ export class OutgoingTransferStreamer {
 
         const chunkEnd = Math.min(slabOffset + chunkSize, slab.byteLength);
         const chunk = slab.subarray(slabOffset, chunkEnd);
-        hooks.sendBinary(session.peer.peerId, encodeBinaryChunkFrame(item.id, chunk));
+        this.sendChunk(session, item.id, chunk, hooks);
 
         slabOffset = chunkEnd;
         offset += chunk.byteLength;
-        this.totalSentBytes += chunk.byteLength;
 
         if (!hooks.peerSupportsFlowControl) {
           this.reportUnackedProgress(session, item.id, offset, offset >= file.size, hooks.onProgress);
@@ -209,10 +223,10 @@ export class OutgoingTransferStreamer {
   ): Promise<void> {
     const textBytes = new TextEncoder().encode(item.textContent ?? '');
     for (let offset = 0; offset < textBytes.byteLength; offset += chunkSize) {
+      await this.awaitSendWindow(hooks);
       hooks.ensureWritable();
       const chunk = textBytes.subarray(offset, offset + chunkSize);
-      hooks.sendBinary(session.peer.peerId, encodeBinaryChunkFrame(item.id, chunk));
-      this.totalSentBytes += chunk.byteLength;
+      this.sendChunk(session, item.id, chunk, hooks);
     }
 
     if (!hooks.peerSupportsFlowControl) {
