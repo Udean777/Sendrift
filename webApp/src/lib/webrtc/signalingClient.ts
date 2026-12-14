@@ -8,6 +8,10 @@ import {
 export type RoomMode = 'lan' | 'code';
 export type SignalingConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
+const GENERIC_TRANSFER_ERROR = 'Unable to complete the transfer right now. Please try again.';
+export const RELAY_LIMIT_ERROR =
+  'Total file size is too large for relay transfer. Compress the files or send fewer at once.';
+
 export type SignalPayload =
   | { kind: 'offer'; sdp: string }
   | { kind: 'answer'; sdp: string }
@@ -35,7 +39,7 @@ export interface SignalingClientOptions {
   onSignal: (fromPeerId: string, payload: SignalPayload) => void;
   onRelayControl?: (fromPeerId: string, payload: unknown) => void;
   onRelayBinary?: (fromPeerId: string, payloadBuffer: ArrayBuffer) => void;
-  onError: (message: string) => void;
+  onError: (message: string, isLimitError?: boolean) => void;
 }
 
 export class SignalingClient {
@@ -215,7 +219,23 @@ export class SignalingClient {
       this.retrySocket(socket);
     };
 
-    socket.onclose = () => this.retrySocket(socket);
+    socket.onclose = (event) => {
+      if (event.code === 1008 || event.code === 1013) {
+        this.stopOnTerminalClose(socket);
+        return;
+      }
+      this.retrySocket(socket);
+    };
+  }
+
+  private stopOnTerminalClose(socket: WebSocket): void {
+    if (this.ws !== socket) return;
+    this.ws = null;
+    this.clearTimers();
+    this.peers = [];
+    this.options.onPeersChange([]);
+    this.options.onStatusChange('disconnected');
+    this.options.onError(RELAY_LIMIT_ERROR, true);
   }
 
   private retrySocket(socket: WebSocket): void {
@@ -295,7 +315,7 @@ export class SignalingClient {
         break;
 
       case 'error':
-        this.options.onError(msg.message);
+        this.options.onError(GENERIC_TRANSFER_ERROR);
         break;
 
       case 'pong':

@@ -9,18 +9,25 @@ import {
 } from '../../../lib/transfer/models';
 import { PeerTransferEngine } from '../../../lib/webrtc/peerTransferEngine';
 import {
+  RELAY_LIMIT_ERROR,
   type RoomMode,
   type SignalingConnectionStatus,
   SignalingClient,
 } from '../../../lib/webrtc/signalingClient';
-import type { ToastTone } from '../SendriftOverlays';
+import type { ToastAction, ToastTone } from '../SendriftOverlays';
+
+const MAX_RELAY_TRANSFER_BYTES = 63 * 1024 * 1024;
+const TRANSFER_LIMITS_ACTION: ToastAction = {
+  label: 'Learn more',
+  href: '/how-it-works#transfer-limits',
+};
 import { readInitialRoomFromUrl } from './useRoomNavigation';
 
 const DEVICE_NAME_STORAGE_KEY = 'sendrift-web-device-name';
 
 export interface UseSendriftWorkspaceOptions {
   signalingUrl: string;
-  showToast: (message: string, tone?: ToastTone) => void;
+  showToast: (message: string, tone?: ToastTone, action?: ToastAction) => void;
   onWelcomeRoomMode: (mode: RoomMode) => void;
   onAutoOpenTransferTab: () => void;
 }
@@ -150,7 +157,9 @@ export function useSendriftWorkspace({
       onRelayBinary: (fromPeerId, payloadBuffer) => {
         engine.handleRelayBinary(fromPeerId, payloadBuffer);
       },
-      onError: showToast,
+      onError: (message, isLimitError) => {
+        showToast(message, 'error', isLimitError ? TRANSFER_LIMITS_ACTION : undefined);
+      },
     });
     signalingRef.current = client;
     client.connect();
@@ -191,9 +200,19 @@ export function useSendriftWorkspace({
     });
   }, []);
 
-  const prepareSend = useCallback((peer: WebPeerDevice, items: TransferItem[]) => {
-    engineRef.current?.prepareSend(peer, items);
-  }, []);
+  const prepareSend = useCallback(
+    (peer: WebPeerDevice, items: TransferItem[]) => {
+      if (peer.transport === 'relay') {
+        const totalBytes = items.reduce((sum, item) => sum + item.sizeBytes, 0);
+        if (totalBytes > MAX_RELAY_TRANSFER_BYTES) {
+          showToast(RELAY_LIMIT_ERROR, 'error', TRANSFER_LIMITS_ACTION);
+          return;
+        }
+      }
+      engineRef.current?.prepareSend(peer, items);
+    },
+    [showToast],
+  );
 
   const confirmSend = useCallback(() => {
     void engineRef.current?.confirmSend();

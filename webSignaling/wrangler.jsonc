@@ -60,7 +60,7 @@
       "name": "WS_ADMISSION",
       "namespace_id": "1001",
       "simple": {
-        "limit": 60,
+        "limit": 20,
         "period": 10
       }
     },
@@ -68,7 +68,7 @@
       "name": "PAIR_CREATION",
       "namespace_id": "1003",
       "simple": {
-        "limit": 10,
+        "limit": 5,
         "period": 60
       }
     }
@@ -103,7 +103,7 @@
           "name": "WS_ADMISSION",
           "namespace_id": "1002",
           "simple": {
-            "limit": 60,
+            "limit": 20,
             "period": 10
           }
         },
@@ -111,7 +111,7 @@
           "name": "PAIR_CREATION",
           "namespace_id": "1004",
           "simple": {
-            "limit": 10,
+            "limit": 5,
             "period": 60
           }
         }

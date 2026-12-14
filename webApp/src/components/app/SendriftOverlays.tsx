@@ -4,10 +4,16 @@ import { Icon, type IconName } from './WorkspaceUI';
 
 export type ToastTone = 'info' | 'success' | 'warning' | 'error';
 
+export interface ToastAction {
+  label: string;
+  href: string;
+}
+
 export interface ToastItem {
   id: number;
   text: string;
   tone: ToastTone;
+  action?: ToastAction;
 }
 
 const FOCUSABLE_SELECTOR = [
@@ -210,7 +216,17 @@ export function SendriftToastViewport({
           <span className="sr-toast-icon">
             <Icon name={toastToneIcon[toast.tone]} size={16} />
           </span>
-          <span className="sr-toast-text">{toast.text}</span>
+          <span className="sr-toast-text">
+            {toast.text}
+            {toast.action && (
+              <>
+                {' '}
+                <a className="sr-toast-action" href={toast.action.href}>
+                  {toast.action.label}
+                </a>
+              </>
+            )}
+          </span>
           <button type="button" className="sr-icon-button sr-toast-close" aria-label="Dismiss message" onClick={onDismiss}>
             <Icon name="close" size={14} />
           </button>

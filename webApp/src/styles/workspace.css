@@ -1366,6 +1366,18 @@
   font-weight: 500;
 }
 
+.sr-toast-action {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+
+.sr-toast-action:hover {
+  opacity: 0.85;
+}
+
 .sr-toast-close {
   width: 36px;
   height: 36px;

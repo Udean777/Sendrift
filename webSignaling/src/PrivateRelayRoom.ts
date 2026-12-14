@@ -5,12 +5,16 @@ import { allowRoomMessage, allowSocketMessage, emptyUsage, type Usage } from './
 const INVITE_LIFETIME_MS = 10 * 60_000;
 const PAIR_LIFETIME_MS = 24 * 60 * 60_000;
 const RECONNECT_WINDOW_MS = 10 * 60_000;
+const MAX_RECONNECTS_PER_ROLE = 10;
+const CHECKPOINT_BYTES = 4 * 1024 ** 2;
+const CHECKPOINT_FRAMES = 100;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
 interface Member {
   inviteDigest: string | null;
   resumeDigest: string | null;
   disconnectedAt: number | null;
+  reconnectCount?: number;
 }
 
 interface Pair {
@@ -18,6 +22,8 @@ interface Pair {
   inviteExpiresAt: number;
   host: Member;
   guest: Member;
+  totalBytes?: number;
+  totalFrames?: number;
 }
 
 type Role = 'host' | 'guest';
@@ -46,6 +52,9 @@ function memberOf(socket: WebSocket): SocketMember | null {
 export class PrivateRelayRoom extends DurableObject {
   private readonly roomUsage = emptyUsage();
   private readonly usage = new WeakMap<WebSocket, Usage>();
+  private hydrated = false;
+  private lastCheckpointBytes = 0;
+  private lastCheckpointFrames = 0;
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
@@ -79,12 +88,17 @@ export class PrivateRelayRoom extends DurableObject {
 
       const validInvite = member.inviteDigest === tokenDigest && record.inviteExpiresAt > now;
       const validResume = member.resumeDigest === tokenDigest && member.disconnectedAt !== null &&
-        now - member.disconnectedAt <= RECONNECT_WINDOW_MS;
+        now - member.disconnectedAt <= RECONNECT_WINDOW_MS &&
+        (member.reconnectCount ?? 0) < MAX_RECONNECTS_PER_ROLE;
       if (!validInvite && !validResume) return new Response('Invitation expired or already used', { status: 403 });
 
+      if (validResume) {
+        member.reconnectCount = (member.reconnectCount ?? 0) + 1;
+      }
       member.inviteDigest = null;
       member.resumeDigest = resumeDigest;
       member.disconnectedAt = null;
+      this.hydrateFromRecord(record);
       await this.ctx.storage.put('pair', record);
 
       const sockets = new WebSocketPair();
@@ -105,16 +119,27 @@ export class PrivateRelayRoom extends DurableObject {
     });
   }
 
-  webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): void {
+  async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
     const peer = memberOf(socket);
     if (!peer) return;
+    await this.ensureHydrated();
     const now = Date.now();
     const bytes = typeof message === 'string' ? null : message.byteLength;
     const usage = this.usage.get(socket) ?? emptyUsage();
     this.usage.set(socket, usage);
     if (!allowSocketMessage(usage, now, bytes) || !allowRoomMessage(this.roomUsage, now, bytes)) {
+      this.ctx.waitUntil(this.persistUsage());
       socket.close(1008, 'Private room quota reached');
       return;
+    }
+    if (
+      bytes !== null &&
+      (this.roomUsage.totalBytes - this.lastCheckpointBytes >= CHECKPOINT_BYTES ||
+        this.roomUsage.totalFrames - this.lastCheckpointFrames >= CHECKPOINT_FRAMES)
+    ) {
+      this.lastCheckpointBytes = this.roomUsage.totalBytes;
+      this.lastCheckpointFrames = this.roomUsage.totalFrames;
+      this.ctx.waitUntil(this.persistUsage());
     }
     if (typeof message === 'string') {
       if (message === '{"type":"ping"}') socket.send('{"type":"pong"}');
@@ -144,6 +169,8 @@ export class PrivateRelayRoom extends DurableObject {
       const pair = await txn.get<Pair>('pair');
       if (pair) {
         pair[peer.role].disconnectedAt = Date.now();
+        pair.totalBytes = Math.max(pair.totalBytes ?? 0, this.roomUsage.totalBytes);
+        pair.totalFrames = Math.max(pair.totalFrames ?? 0, this.roomUsage.totalFrames);
         await txn.put('pair', pair);
       }
     });
@@ -173,9 +200,45 @@ export class PrivateRelayRoom extends DurableObject {
       if (await this.ctx.storage.get('pair')) return new Response('Pair already exists', { status: 409 });
       const expiresAt = Date.now() + PAIR_LIFETIME_MS;
       const inviteExpiresAt = Date.now() + INVITE_LIFETIME_MS;
-      await this.ctx.storage.put('pair', { host, guest, expiresAt, inviteExpiresAt } satisfies Pair);
+      await this.ctx.storage.put('pair', {
+        host,
+        guest,
+        expiresAt,
+        inviteExpiresAt,
+        totalBytes: 0,
+        totalFrames: 0,
+      } satisfies Pair);
+      this.hydrated = true;
       await this.ctx.storage.setAlarm(expiresAt);
       return Response.json({ hostToken, guestToken, inviteExpiresAt }, { headers: { 'Cache-Control': 'no-store' } });
+    });
+  }
+
+  private hydrateFromRecord(record: Pair): void {
+    this.roomUsage.totalBytes = Math.max(this.roomUsage.totalBytes, record.totalBytes ?? 0);
+    this.roomUsage.totalFrames = Math.max(this.roomUsage.totalFrames, record.totalFrames ?? 0);
+    this.lastCheckpointBytes = this.roomUsage.totalBytes;
+    this.lastCheckpointFrames = this.roomUsage.totalFrames;
+    this.hydrated = true;
+  }
+
+  private async ensureHydrated(): Promise<void> {
+    if (this.hydrated) return;
+    await this.ctx.blockConcurrencyWhile(async () => {
+      if (this.hydrated) return;
+      const record = await this.ctx.storage.get<Pair>('pair');
+      if (record) this.hydrateFromRecord(record);
+      else this.hydrated = true;
+    });
+  }
+
+  private async persistUsage(): Promise<void> {
+    await this.ctx.storage.transaction(async (txn) => {
+      const pair = await txn.get<Pair>('pair');
+      if (!pair) return;
+      pair.totalBytes = Math.max(pair.totalBytes ?? 0, this.roomUsage.totalBytes);
+      pair.totalFrames = Math.max(pair.totalFrames ?? 0, this.roomUsage.totalFrames);
+      await txn.put('pair', pair);
     });
   }
 }

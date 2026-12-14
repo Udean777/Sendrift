@@ -237,6 +237,7 @@ internal class RelayWebSocketClient(
                     } else {
                         privateUrl("/v2/ws", invite.pairId, cipher.localPeerId).buildString()
                     }
+                var terminalClose = false
                 httpClient.value.webSocket(
                     urlString = targetUrl,
                     request = {
@@ -275,9 +276,17 @@ internal class RelayWebSocketClient(
                         }
                     } finally {
                         heartbeatJob.cancel()
+                        val reason = withTimeoutOrNull(CLOSE_TIMEOUT_MS.milliseconds) { closeReason.await() }
+                        if (reason?.code == 1008.toShort() || reason?.code == 1013.toShort()) {
+                            terminalClose = true
+                        }
                         if (activeConnection === connection) activeConnection = null
                         withContext(NonCancellable) { onDisconnected() }
                     }
+                }
+                if (terminalClose) {
+                    status.value = RelayConnectionStatus.DISCONNECTED
+                    return
                 }
             } catch (ce: CancellationException) {
                 throw ce

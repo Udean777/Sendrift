@@ -150,6 +150,10 @@ async function handlePrivateRelay(request: Request, env: Env, url: URL): Promise
     return new Response('Too many connection attempts', { status: 429, headers: { 'Retry-After': '10' } });
   }
   if (request.method === 'POST' && url.pathname === '/v2/pairs') {
+    const contentLength = Number(request.headers.get('Content-Length') ?? '0');
+    if (request.body !== null || (Number.isFinite(contentLength) && contentLength > 0)) {
+      return new Response('Invalid request', { status: 400 });
+    }
     // Pair creation churns a Durable Object per request, so it needs a tighter budget than upgrades.
     if (env.LOCAL_LAN !== 'true' && (!ip || !(await env.PAIR_CREATION.limit({ key: ip })).success)) {
       return new Response('Too many room creations', { status: 429, headers: { 'Retry-After': '60' } });

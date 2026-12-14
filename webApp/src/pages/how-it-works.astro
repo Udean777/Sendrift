@@ -75,6 +75,21 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
         </p>
       </section>
 
+      <section id="transfer-limits" tabindex="-1" class="space-y-3 rounded-lg transition-colors target:bg-[var(--sr-surface-variant)]">
+        <h2 class="text-lg font-bold leading-snug text-[var(--sr-ink)] sm:text-xl">Transfer limits</h2>
+        <ul class="list-disc space-y-2 pl-5 text-sm leading-relaxed text-[var(--sr-muted)]">
+          <li>
+            <strong class="text-[var(--sr-ink)]">Native apps on the same Wi-Fi:</strong> Direct local transfer over TCP with no file size limit.
+          </li>
+          <li>
+            <strong class="text-[var(--sr-ink)]">Browser to browser:</strong> Direct peer-to-peer WebRTC transfer without a relay size limit on most networks.
+          </li>
+          <li>
+            <strong class="text-[var(--sr-ink)]">Web to native or restricted networks:</strong> Uses the encrypted relay, which supports up to ~64 MB (or 1,200 chunks) per room session. For larger transfers, compress your files, send fewer files per batch using a new room, or use the native apps on the same Wi-Fi.
+          </li>
+        </ul>
+      </section>
+
       <section class="rounded-[20px] border border-[var(--sr-border)] bg-[var(--sr-surface)] p-4 sm:p-6">
         <h2 class="text-lg font-bold text-[var(--sr-ink)]">Send a file</h2>
         <p class="mt-1 text-sm text-[var(--sr-muted)]">

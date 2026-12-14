@@ -110,15 +110,49 @@ describe('private relay Worker', () => {
     expect(response.status).toBe(403);
   });
 
-  it('caps pair creation per IP address', async () => {
+  it('caps pair creation per IP address and rejects non-empty POST bodies', async () => {
+    const badBody = await workerFetch(service + '/v2/pairs', {
+      method: 'POST',
+      headers,
+      body: '{"junk":true}',
+    });
+    expect(badBody.status).toBe(400);
+
     const creationHeaders = { ...headers, 'CF-Connecting-IP': '198.51.100.77' };
     const statuses: number[] = [];
-    for (let attempt = 0; attempt < 11; attempt += 1) {
+    for (let attempt = 0; attempt < 6; attempt += 1) {
       const response = await workerFetch(service + '/v2/pairs', { method: 'POST', headers: creationHeaders });
       statuses.push(response.status);
     }
 
-    expect(statuses.slice(0, 10).every((status) => status === 200)).toBe(true);
+    expect(statuses.slice(0, 5).every((status) => status === 200)).toBe(true);
     expect(statuses.at(-1)).toBe(429);
+  });
+
+  it('closes WebSocket with 1008 when relay quota is exceeded', async () => {
+    const { pair, hostToken, guestToken } = await createPair();
+    const host = (await connect(pair, hostId, hostToken)).webSocket!;
+    const guest = (await connect(pair, guestId, guestToken)).webSocket!;
+    host.accept();
+    guest.accept();
+
+    const closed = new Promise<number>((resolve) => {
+      host.addEventListener('close', (event) => resolve(event.code));
+    });
+
+    const packet = Uint8Array.from(
+      '02000000004cca9509899fc461fcfe5a1fb1bbfee4b6c4c3962363362958ff98'.match(/../g)!.map((hex) => parseInt(hex, 16)),
+    );
+    const frame = encodeRelayBinaryEnvelope(guestId, packet);
+    for (let i = 0; i < 50; i += 1) {
+      try {
+        host.send(frame);
+      } catch {
+        break;
+      }
+    }
+
+    expect(await closed).toBe(1008);
+    guest.close(1000);
   });
 });
