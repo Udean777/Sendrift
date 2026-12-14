@@ -54,11 +54,11 @@ export class SignalingRoom extends DurableObject<Env> {
       roomMode,
     };
 
-    await this.ensureExpiryAlarm(now + PEER_TIMEOUT_MS);
     const existingPeers = this.livePeers(now).map(toPeerSummary);
     if (existingPeers.length >= MAX_ROOM_CONNECTIONS) {
       return new Response('Room is full', { status: 429, headers: { 'Retry-After': '10' } });
     }
+    await this.ensureExpiryAlarm(now + PEER_TIMEOUT_MS);
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(peer);
     this.peerSockets.set(peer.peerId, server);
@@ -259,6 +259,9 @@ export class SignalingRoom extends DurableObject<Env> {
       type: 'peer-left',
       peerId: attachment.peerId,
     });
+    if (this.ctx.getWebSockets().every((socket) => socket === ws || socket.readyState !== WebSocket.OPEN)) {
+      this.ctx.waitUntil(this.ctx.storage.deleteAlarm().catch(() => undefined));
+    }
   }
 
   private getAttachment(ws: WebSocket): PeerAttachment | null {

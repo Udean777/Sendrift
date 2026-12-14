@@ -95,7 +95,9 @@ export function SendriftModal({
     const focusInitial = () => {
       const surface = surfaceRef.current;
       if (!surface) return;
-      const autoFocused = surface.querySelector<HTMLElement>('[autofocus]');
+      const autoFocused = surface.querySelector<HTMLElement>(
+        '[autofocus], [data-autofocus], input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled])',
+      );
       if (autoFocused) {
         autoFocused.focus();
         return;
@@ -212,6 +214,8 @@ export function SendriftToastViewport({
           data-closing={closing ? 'true' : undefined}
           onMouseEnter={onPauseAutoDismiss}
           onMouseLeave={onResumeAutoDismiss}
+          onFocus={onPauseAutoDismiss}
+          onBlur={onResumeAutoDismiss}
         >
           <span className="sr-toast-icon">
             <Icon name={toastToneIcon[toast.tone]} size={16} />

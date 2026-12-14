@@ -1,28 +1,22 @@
 import {
-  CHUNK_SIZE_BYTES,
-  RELAY_CHUNK_SIZE_BYTES,
   type TransferItem,
   type TransferSession,
 } from '../transfer/models';
 import { type WireControlMessage, encodeBinaryChunkFrame } from '../transfer/wireProtocol';
 import { ProgressReporter } from './progressReporter';
 
-const RELAY_BUFFERED_HIGH_WATER = 2 * 1024 * 1024;
-const RELAY_BUFFER_POLL_MS = 5;
 const FILE_READ_SLAB_BYTES = 1024 * 1024;
 const FLOW_WINDOW_BYTES = 2 * 1024 * 1024;
 const STALL_ACK_TIMEOUT_MS = 30_000;
 
 export interface OutgoingStreamTransportHooks {
-  mode: 'webrtc' | 'relay';
+  chunkSizeBytes: number;
   peerSupportsFlowControl: boolean;
   isCancelled: () => boolean;
   ensureWritable: () => void;
   sendControl: (targetPeerId: string, message: WireControlMessage) => void;
   sendBinary: (targetPeerId: string, frame: Uint8Array) => void;
-  getRelayBufferedAmount: () => number;
-  isWebRtcBufferedHigh: () => boolean;
-  waitForWebRtcBufferLow: () => Promise<void>;
+  waitForBackpressure: () => Promise<void>;
   onProgress: (session: TransferSession, throughputBytesPerSecond: number) => void;
 }
 
@@ -60,7 +54,7 @@ export class OutgoingTransferStreamer {
     this.peerSupportsFlowControl = hooks.peerSupportsFlowControl;
     this.outgoingSession = session;
 
-    const chunkSize = hooks.mode === 'relay' ? RELAY_CHUNK_SIZE_BYTES : CHUNK_SIZE_BYTES;
+    const chunkSize = hooks.chunkSizeBytes;
     hooks.onProgress(this.outgoingSession, 0);
 
     const ackPromise = new Promise<void>((resolve) => {
@@ -251,14 +245,8 @@ export class OutgoingTransferStreamer {
       }
     }
 
-    if (hooks.mode === 'relay') {
-      while (hooks.getRelayBufferedAmount() > RELAY_BUFFERED_HIGH_WATER) {
-        await new Promise((resolve) => globalThis.setTimeout(resolve, RELAY_BUFFER_POLL_MS));
-        hooks.ensureWritable();
-      }
-    } else if (hooks.isWebRtcBufferedHigh()) {
-      await hooks.waitForWebRtcBufferLow();
-    }
+    await hooks.waitForBackpressure();
+    hooks.ensureWritable();
   }
 
   private reportUnackedProgress(

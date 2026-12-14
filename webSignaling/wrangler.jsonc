@@ -47,13 +47,15 @@
       "head_sampling_rate": 0.1
     },
     "traces": {
-      "enabled": false
+      "enabled": true,
+      "head_sampling_rate": 0.1
     }
   },
   "vars": {
     "ALLOWED_ORIGINS": "https://sendrift.pages.dev",
     "LEGACY_RELAY_ENABLED": "true",
-    "PRIVATE_RELAY_ENABLED": "true"
+    "PRIVATE_RELAY_ENABLED": "true",
+    "LOCAL_LAN": "false"
   },
   "ratelimits": [
     {
@@ -79,7 +81,8 @@
       "vars": {
         "ALLOWED_ORIGINS": "https://sendrift-preview.pages.dev",
         "LEGACY_RELAY_ENABLED": "false",
-        "PRIVATE_RELAY_ENABLED": "true"
+        "PRIVATE_RELAY_ENABLED": "true",
+        "LOCAL_LAN": "false"
       },
       "preview_urls": false,
       "durable_objects": {

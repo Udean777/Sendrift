@@ -1,6 +1,8 @@
 import type { HistoryStore } from '../storage/historyDb';
 import {
+  CHUNK_SIZE_BYTES,
   DEFAULT_APPROVAL_TIMEOUT_MS,
+  RELAY_CHUNK_SIZE_BYTES,
   type TransferHistoryRecord,
   type TransferItem,
   type TransferRecordStatus,
@@ -35,6 +37,16 @@ export interface PeerTransferEngineOptions {
 }
 
 const MAX_QUEUED_BINARY_BYTES = 8 * 1024 ** 2;
+const RELAY_BUFFERED_HIGH_WATER = 2 * 1024 * 1024;
+const RELAY_BUFFER_POLL_MS = 5;
+
+interface TransferTransportAdapter {
+  readonly chunkSizeBytes: number;
+  ensureWritable: () => void;
+  sendControl: (targetPeerId: string, message: WireControlMessage) => boolean;
+  sendBinary: (targetPeerId: string, frame: Uint8Array) => void;
+  waitForBackpressure: () => Promise<void>;
+}
 
 export class PeerTransferEngine {
   private receiveQueue = Promise.resolve();
@@ -152,28 +164,28 @@ export class PeerTransferEngine {
         return;
       }
 
+      const transport = this.transportAdapter(this.activeTransportMode);
       const isCancelled = () => this.isCancelled || this.activeSessionId !== session.sessionId;
       const ensureWritable = () => {
         if (isCancelled()) throw new Error('Transfer cancelled');
-        this.ensureTransportWritable();
+        if (this.isCancelled) throw new Error('Transfer cancelled');
+        transport.ensureWritable();
       };
       const result = await this.outgoing.streamSession(session, {
-        mode: this.activeTransportMode,
+        chunkSizeBytes: transport.chunkSizeBytes,
         peerSupportsFlowControl:
           decision.streamWindowV2 === true || (this.activeTransportMode === 'relay' && decision.ackFlowControl === true),
         isCancelled,
         ensureWritable,
         sendControl: (peerId, msg) => {
           ensureWritable();
-          if (!this.sendSessionControl(peerId, msg)) throw new Error('Unable to send transfer control message.');
+          if (!transport.sendControl(peerId, msg)) throw new Error('Unable to send transfer control message.');
         },
         sendBinary: (peerId, frame) => {
           ensureWritable();
-          this.sendBinaryFrame(peerId, frame);
+          transport.sendBinary(peerId, frame);
         },
-        getRelayBufferedAmount: () => this.options.getRelayBufferedAmount(),
-        isWebRtcBufferedHigh: () => this.webRtc.isBufferedHigh(),
-        waitForWebRtcBufferLow: () => this.webRtc.waitForBufferLow(),
+        waitForBackpressure: () => transport.waitForBackpressure(),
         onProgress: (updatedSession, throughputBytesPerSecond) => {
           if (isCancelled()) return;
           this.setState({
@@ -572,31 +584,58 @@ export class PeerTransferEngine {
     this.outgoing.abort();
   }
 
-  private ensureTransportWritable(): void {
-    if (this.isCancelled) throw new Error('Transfer cancelled');
-    if (this.activeTransportMode === 'webrtc' && !this.webRtc.isOpen()) {
-      throw new Error('Peer connection closed');
+  private transportAdapter(mode: 'webrtc' | 'relay'): TransferTransportAdapter {
+    if (mode === 'relay') {
+      return {
+        chunkSizeBytes: RELAY_CHUNK_SIZE_BYTES,
+        ensureWritable: () => {
+          if (this.isCancelled) throw new Error('Transfer cancelled');
+        },
+        sendControl: (targetPeerId, message) => {
+          try {
+            return this.options.sendRelayControl(targetPeerId, message);
+          } catch {
+            return false;
+          }
+        },
+        sendBinary: (targetPeerId, frame) => {
+          if (!this.options.sendRelayBinary(targetPeerId, frame)) {
+            throw new Error('Relay connection lost');
+          }
+        },
+        waitForBackpressure: async () => {
+          while (this.options.getRelayBufferedAmount() > RELAY_BUFFERED_HIGH_WATER) {
+            await new Promise((resolve) => globalThis.setTimeout(resolve, RELAY_BUFFER_POLL_MS));
+          }
+        },
+      };
     }
-  }
-
-  private sendBinaryFrame(targetPeerId: string, frame: Uint8Array): void {
-    if (this.activeTransportMode === 'relay') {
-      if (!this.options.sendRelayBinary(targetPeerId, frame)) {
-        throw new Error('Relay connection lost');
-      }
-      return;
-    }
-    this.webRtc.sendBinary(frame);
+    return {
+      chunkSizeBytes: CHUNK_SIZE_BYTES,
+      ensureWritable: () => {
+        if (this.isCancelled) throw new Error('Transfer cancelled');
+        if (!this.webRtc.isOpen()) throw new Error('Peer connection closed');
+      },
+      sendControl: (_targetPeerId, message) => {
+        try {
+          return this.webRtc.sendControl(message);
+        } catch {
+          return false;
+        }
+      },
+      sendBinary: (_targetPeerId, frame) => {
+        this.webRtc.sendBinary(frame);
+      },
+      waitForBackpressure: async () => {
+        if (this.webRtc.isBufferedHigh()) {
+          await this.webRtc.waitForBufferLow();
+        }
+      },
+    };
   }
 
   private sendSessionControl(targetPeerId: string, message: WireControlMessage): boolean {
-    try {
-      return this.activeTransportMode === 'relay'
-        ? this.options.sendRelayControl(targetPeerId, message)
-        : this.webRtc.sendControl(message);
-    } catch {
-      return false;
-    }
+    return this.transportAdapter(this.activeTransportMode).sendControl(targetPeerId, message);
   }
 
   private waitForOfferResponse(): Promise<{

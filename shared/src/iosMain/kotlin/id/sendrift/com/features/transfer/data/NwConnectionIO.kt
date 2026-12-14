@@ -105,7 +105,7 @@ internal class NwFrameReader(
         if (count == 0) return ByteArray(0)
         while (bufferedBytes < count) {
             val chunk = receiveChunk() ?: return null
-            if (chunk.isEmpty()) return null
+            if (chunk.isEmpty()) continue
             chunks.addLast(chunk)
             bufferedBytes += chunk.size
         }
@@ -134,6 +134,9 @@ internal class NwFrameReader(
 
     private suspend fun receiveChunk(): ByteArray? =
         suspendCancellableCoroutine { cont ->
+            cont.invokeOnCancellation {
+                // Ensure cancelled waiters do not leak work; connection lifecycle handles teardown.
+            }
             nw_connection_receive(connection, 1u, 65_536u) { content, _, isComplete, error ->
                 if (!cont.isActive) return@nw_connection_receive
                 if (error != null) {

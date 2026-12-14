@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { historyStore } from '../../../lib/storage/historyDb';
 import {
+  MAX_RELAY_TRANSFER_BYTES,
   type TransferHistoryRecord,
   type TransferItem,
   type TransferState,
@@ -15,27 +16,24 @@ import {
   SignalingClient,
 } from '../../../lib/webrtc/signalingClient';
 import type { ToastAction, ToastTone } from '../SendriftOverlays';
+import { readInitialRoomFromUrl } from './useRoomNavigation';
 
-const MAX_RELAY_TRANSFER_BYTES = 63 * 1024 * 1024;
 const TRANSFER_LIMITS_ACTION: ToastAction = {
   label: 'Learn more',
   href: '/how-it-works#transfer-limits',
 };
-import { readInitialRoomFromUrl } from './useRoomNavigation';
 
 const DEVICE_NAME_STORAGE_KEY = 'sendrift-web-device-name';
 
 export interface UseSendriftWorkspaceOptions {
   signalingUrl: string;
   showToast: (message: string, tone?: ToastTone, action?: ToastAction) => void;
-  onWelcomeRoomMode: (mode: RoomMode) => void;
   onAutoOpenTransferTab: () => void;
 }
 
 export function useSendriftWorkspace({
   signalingUrl,
   showToast,
-  onWelcomeRoomMode,
   onAutoOpenTransferTab,
 }: UseSendriftWorkspaceOptions) {
   const [darkTheme, setDarkTheme] = useState(false);
@@ -44,6 +42,7 @@ export function useSendriftWorkspace({
   const [editingName, setEditingName] = useState('Web Browser');
   const [connectionStatus, setConnectionStatus] =
     useState<SignalingConnectionStatus>('connecting');
+  const [roomMode, setRoomMode] = useState<RoomMode>('lan');
   const [privateRelayEnabled, setPrivateRelayEnabled] = useState(false);
   const [peers, setPeers] = useState<WebPeerDevice[]>([]);
   const [transferState, setTransferState] = useState<TransferState>({ kind: 'Idle' });
@@ -54,7 +53,6 @@ export function useSendriftWorkspace({
   const identityRef = useRef({ name: 'Web Browser', os: 'WEB' });
   const signalingRef = useRef<SignalingClient | null>(null);
   const engineRef = useRef<PeerTransferEngine | null>(null);
-  const onWelcomeRoomModeRef = useRef(onWelcomeRoomMode);
   const onAutoOpenTransferTabRef = useRef(onAutoOpenTransferTab);
 
   useEffect(() => {
@@ -64,10 +62,6 @@ export function useSendriftWorkspace({
   useEffect(() => {
     identityRef.current = { name: deviceName, os: deviceOs };
   }, [deviceName, deviceOs]);
-
-  useEffect(() => {
-    onWelcomeRoomModeRef.current = onWelcomeRoomMode;
-  }, [onWelcomeRoomMode]);
 
   useEffect(() => {
     onAutoOpenTransferTabRef.current = onAutoOpenTransferTab;
@@ -135,7 +129,7 @@ export function useSendriftWorkspace({
       roomCode: initialRoom,
       onStatusChange: setConnectionStatus,
       onWelcome: (info) => {
-        onWelcomeRoomModeRef.current(info.roomMode);
+        setRoomMode(info.roomMode);
         setPrivateRelayEnabled(info.privateRelayEnabled);
       },
       onPeersChange: (nextPeers) => {
@@ -261,6 +255,7 @@ export function useSendriftWorkspace({
     setEditingName,
     saveDeviceName,
     connectionStatus,
+    roomMode,
     privateRelayEnabled,
     peers,
     transferState,

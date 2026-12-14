@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -54,13 +55,7 @@ internal class IosNwPeerSessionTransport(
             clockMs = { (NSDate().timeIntervalSince1970 * 1000.0).toLong() },
         )
 
-    private data class SessionHandle(
-        val transport: NwConnectionTransport,
-        val decisionDeferred: CompletableDeferred<WireOfferResponse>? = null,
-    )
-
-    private val connectionsLock = NSLock()
-    private val activeConnections = mutableMapOf<String, SessionHandle>()
+    private val sessions = PeerSessionRegistry<NwConnectionTransport>()
     private var activeListener: nw_listener_t = null
     private var stopping = false
 
@@ -94,7 +89,9 @@ internal class IosNwPeerSessionTransport(
                 }
 
                 nw_listener_state_failed -> {
-                    if (!readyDeferred.isCompleted) readyDeferred.complete(preferredPort)
+                    if (!readyDeferred.isCompleted) {
+                        readyDeferred.completeExceptionally(IllegalStateException("Local network listener failed"))
+                    }
                 }
 
                 else -> Unit
@@ -121,15 +118,12 @@ internal class IosNwPeerSessionTransport(
         activeListener?.let { nw_listener_cancel(it) }
         activeListener = null
         node.activeListener = null
-        withConnectionsLock {
-            val copy = activeConnections.values.toList()
-            activeConnections.clear()
-            copy
-        }.forEach { handle ->
+        sessions.drainAll().forEach { (_, handle) ->
             handle.transport.connection?.let { nw_connection_cancel(it) }
         }
-        transportJob?.cancel()
+        val job = transportJob
         transportJob = null
+        job?.cancelAndJoin()
     }
 
     override fun sendOfferAndStream(
@@ -163,16 +157,10 @@ internal class IosNwPeerSessionTransport(
                     )
                 },
                 onRegister = { id, frameTransport ->
-                    withConnectionsLock {
-                        activeConnections[id] = SessionHandle(frameTransport as NwConnectionTransport)
-                    }
+                    sessions.register(id, frameTransport as NwConnectionTransport, overwrite = true)
                 },
                 onUnregister = { id, frameTransport ->
-                    withConnectionsLock {
-                        if (activeConnections[id]?.transport === frameTransport) {
-                            activeConnections.remove(id)
-                        }
-                    }
+                    sessions.unregister(id, frameTransport as NwConnectionTransport)
                 },
             ).flowOn(Dispatchers.Default)
 
@@ -181,29 +169,12 @@ internal class IosNwPeerSessionTransport(
         accept: Boolean,
         busy: Boolean,
         reason: String?,
-    ) {
-        val decision =
-            when {
-                busy -> PeerWireProtocol.DECISION_BUSY
-                accept -> PeerWireProtocol.DECISION_ACCEPTED
-                else -> PeerWireProtocol.DECISION_DECLINED
-            }
-        withConnectionsLock { activeConnections[sessionId] }?.decisionDeferred?.complete(
-            WireOfferResponse(sessionId = sessionId, decision = decision, reason = reason),
-        )
-    }
+    ) = sessions.respondToOffer(sessionId, accept, busy, reason)
 
     override suspend fun cancelSession(
         sessionId: String,
         reason: String?,
-    ) {
-        val handle = withConnectionsLock { activeConnections.remove(sessionId) } ?: return
-        handle.decisionDeferred?.complete(
-            WireOfferResponse(sessionId = sessionId, decision = PeerWireProtocol.DECISION_DECLINED, reason = reason),
-        )
-        handle.transport.sendCancel(sessionId, reason)
-        handle.transport.close()
-    }
+    ) = sessions.cancelSession(sessionId, reason)
 
     private suspend fun handleIncomingConnection(connection: nw_connection_t) {
         if (!connectAndAwaitReady(connection, queue)) {
@@ -222,26 +193,10 @@ internal class IosNwPeerSessionTransport(
             approvalTimeoutMs = DEFAULT_APPROVAL_TIMEOUT_MS,
             isBusyOrStopping = { stopping },
             onRegisterSession = { id, decisionDeferred ->
-                withConnectionsLock {
-                    if (activeConnections.containsKey(id)) {
-                        false
-                    } else {
-                        activeConnections[id] = SessionHandle(frameTransport, decisionDeferred)
-                        true
-                    }
-                }
+                sessions.register(id, frameTransport, decisionDeferred)
             },
-            onUnregisterSession = { id -> withConnectionsLock { activeConnections.remove(id) } },
+            onUnregisterSession = { id -> sessions.unregister(id) },
             emitEvent = { incomingEvents.emit(it) },
         )
-    }
-
-    private inline fun <T> withConnectionsLock(block: () -> T): T {
-        connectionsLock.lock()
-        return try {
-            block()
-        } finally {
-            connectionsLock.unlock()
-        }
     }
 }

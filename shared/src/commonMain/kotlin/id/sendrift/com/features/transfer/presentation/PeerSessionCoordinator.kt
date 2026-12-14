@@ -20,6 +20,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -119,7 +120,7 @@ internal class PeerSessionCoordinator(
     }
 
     private fun sendTerminalResponse(send: suspend () -> Unit) {
-        pendingTransportWork.value++
+        pendingTransportWork.update { it + 1 }
         scope.launch {
             try {
                 withTimeoutOrNull(2_000L.milliseconds) { send() }
@@ -136,7 +137,7 @@ internal class PeerSessionCoordinator(
     private suspend fun transportWorkFinished() {
         withContext(NonCancellable) {
             host.stateMutex.withLock {
-                pendingTransportWork.value--
+                pendingTransportWork.update { (it - 1).coerceAtLeast(0) }
                 host.onTransportSettled()
             }
         }
@@ -273,7 +274,7 @@ internal class PeerSessionCoordinator(
             ),
         )
 
-        pendingTransportWork.value++
+        pendingTransportWork.update { it + 1 }
         return scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 yield()

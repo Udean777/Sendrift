@@ -1,4 +1,3 @@
-import { type ReactNode } from 'react';
 import {
   ArrowCircleDownIcon,
   ArrowDownIcon,
@@ -42,7 +41,6 @@ import {
   type IconWeight,
 } from '@phosphor-icons/react';
 import type { TransferItem, WebPeerDevice } from '../../lib/transfer/models';
-import { SendriftModal } from './SendriftOverlays';
 
 const iconMap = {
   arrow_back: { component: ArrowLeftIcon },
@@ -155,35 +153,4 @@ export function itemAppearance(item: TransferItem): { icon: IconName; label: str
   if (item.mimeType.startsWith('video/')) return { icon: 'movie', label: 'Video', tone: 'sage' };
   if (item.mimeType.startsWith('audio/')) return { icon: 'audio_file', label: 'Audio', tone: 'sage' };
   return { icon: item.mimeType === 'application/pdf' ? 'picture_as_pdf' : 'description', label: 'Document', tone: 'accent' };
-}
-
-export function WorkspaceDialog({
-  open = true,
-  titleId,
-  className = '',
-  variant = 'dialog',
-  closeOnBackdrop = false,
-  onClose,
-  children,
-}: {
-  open?: boolean;
-  titleId: string;
-  className?: string;
-  variant?: 'dialog' | 'sheet' | 'fullscreen-mobile';
-  closeOnBackdrop?: boolean;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <SendriftModal
-      open={open}
-      titleId={titleId}
-      className={className}
-      variant={variant}
-      closeOnBackdrop={closeOnBackdrop}
-      onClose={onClose}
-    >
-      {children}
-    </SendriftModal>
-  );
 }

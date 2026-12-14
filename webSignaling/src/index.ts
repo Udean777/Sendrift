@@ -12,7 +12,7 @@ import {
 export { DiscoveryMetrics, SignalingRoom, PrivateRelayRoom };
 
 export interface Env {
-  SIGNALING_ROOM: DurableObjectNamespace;
+  SIGNALING_ROOM: DurableObjectNamespace<SignalingRoom>;
   PRIVATE_RELAY_ROOM: DurableObjectNamespace<PrivateRelayRoom>;
   LEGACY_RELAY_ENABLED?: string;
   PRIVATE_RELAY_ENABLED?: string;
@@ -128,8 +128,12 @@ export default {
         const response = await stub.fetch(new Request(request.url, { method: request.method, headers }));
         record(response.status === 101 ? 'connected' : 'failed');
         return response;
-      } catch {
+      } catch (err) {
         record('failed');
+        console.error(JSON.stringify({
+          event: 'discovery_room_error',
+          error: err instanceof Error ? err.message : 'unknown',
+        }));
         return new Response('Discovery unavailable', { status: 503 });
       }
     }
@@ -145,32 +149,65 @@ async function handlePrivateRelay(request: Request, env: Env, url: URL): Promise
   if (!native && !isOriginAllowed(origin, env.ALLOWED_ORIGINS ?? '', env.LOCAL_LAN === 'true')) {
     return new Response('Forbidden origin', { status: 403 });
   }
+  const corsHeaders = (extra?: Record<string, string>): Headers => {
+    const headers = new Headers(extra);
+    if (origin && url.pathname === '/v2/pairs') {
+      headers.set('Vary', 'Origin');
+      headers.set('Access-Control-Allow-Origin', origin);
+    }
+    return headers;
+  };
+  if (request.method === 'OPTIONS' && url.pathname === '/v2/pairs') {
+    return new Response(null, {
+      status: 204,
+      headers: corsHeaders({
+        'Access-Control-Allow-Methods': 'POST, OPTIONS',
+        'Access-Control-Max-Age': '86400',
+      }),
+    });
+  }
   const ip = request.headers.get('CF-Connecting-IP');
   if (env.LOCAL_LAN !== 'true' && (!ip || !(await env.WS_ADMISSION.limit({ key: ip })).success)) {
-    return new Response('Too many connection attempts', { status: 429, headers: { 'Retry-After': '10' } });
+    return new Response('Too many connection attempts', { status: 429, headers: corsHeaders({ 'Retry-After': '10' }) });
   }
   if (request.method === 'POST' && url.pathname === '/v2/pairs') {
     const contentLength = Number(request.headers.get('Content-Length') ?? '0');
     if (request.body !== null || (Number.isFinite(contentLength) && contentLength > 0)) {
-      return new Response('Invalid request', { status: 400 });
+      return new Response('Invalid request', { status: 400, headers: corsHeaders() });
     }
     // Pair creation churns a Durable Object per request, so it needs a tighter budget than upgrades.
     if (env.LOCAL_LAN !== 'true' && (!ip || !(await env.PAIR_CREATION.limit({ key: ip })).success)) {
-      return new Response('Too many room creations', { status: 429, headers: { 'Retry-After': '60' } });
+      return new Response('Too many room creations', { status: 429, headers: corsHeaders({ 'Retry-After': '60' }) });
     }
     const pair = crypto.randomUUID();
     const stub = env.PRIVATE_RELAY_ROOM.getByName(pair);
-    const response = await stub.fetch(new Request(url.origin + '/v2/pairs', { method: 'POST' }));
-    if (!response.ok) return new Response('Unable to create private room', { status: 503 });
-    const tokens = await response.json<Record<string, unknown>>();
-    const headers = new Headers({ 'Cache-Control': 'no-store', Vary: 'Origin' });
-    if (origin) headers.set('Access-Control-Allow-Origin', origin);
-    return Response.json({ pair, ...tokens }, { headers });
+    try {
+      const tokens = await stub.initializePair();
+      if (!tokens) {
+        console.error(JSON.stringify({ event: 'private_pair_create_failed', status: 409 }));
+        return new Response('Unable to create private room', { status: 503, headers: corsHeaders() });
+      }
+      return Response.json({ pair, ...tokens }, { headers: corsHeaders({ 'Cache-Control': 'no-store' }) });
+    } catch (err) {
+      console.error(JSON.stringify({
+        event: 'private_pair_create_error',
+        error: err instanceof Error ? err.message : 'unknown',
+      }));
+      return new Response('Unable to create private room', { status: 503, headers: corsHeaders() });
+    }
   }
   if (request.method !== 'GET' || url.pathname !== '/v2/ws') return new Response('Not found', { status: 404 });
   const pair = url.searchParams.get('pair');
   if (!pair || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(pair)) {
     return new Response('Invalid private room', { status: 400 });
   }
-  return env.PRIVATE_RELAY_ROOM.getByName(pair).fetch(request);
+  try {
+    return await env.PRIVATE_RELAY_ROOM.getByName(pair).fetch(request);
+  } catch (err) {
+    console.error(JSON.stringify({
+      event: 'private_relay_ws_error',
+      error: err instanceof Error ? err.message : 'unknown',
+    }));
+    return new Response('Private relay unavailable', { status: 503 });
+  }
 }

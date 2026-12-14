@@ -8,6 +8,7 @@ import type { ToastTone } from '../SendriftOverlays';
 export interface RoomNavigationOptions {
   signalingUrl: string;
   privateRelayEnabled: boolean;
+  welcomeRoomMode: RoomMode;
   onSwitchRoom: (roomCode: string | null) => void;
   onToast: (message: string, tone?: ToastTone) => void;
 }
@@ -39,6 +40,7 @@ export function readInitialRoomFromUrl(): string | null {
 export function useRoomNavigation({
   signalingUrl,
   privateRelayEnabled,
+  welcomeRoomMode,
   onSwitchRoom,
   onToast,
 }: RoomNavigationOptions): RoomNavigationState {
@@ -50,6 +52,10 @@ export function useRoomNavigation({
   const [inviteQr, setInviteQr] = useState<string | null>(null);
   const revision = useRef(0);
   const privateRoom = parsePrivateInvite(activeRoomCode ?? '') !== null;
+
+  useEffect(() => {
+    setRoomMode(welcomeRoomMode);
+  }, [welcomeRoomMode]);
 
   useEffect(() => {
     const initialRoom = readInitialRoomFromUrl();

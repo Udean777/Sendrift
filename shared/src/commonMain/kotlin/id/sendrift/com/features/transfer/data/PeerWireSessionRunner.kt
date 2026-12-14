@@ -104,7 +104,7 @@ internal class PeerWireSessionRunner(
         listeningPortProvider: suspend () -> Int,
         openTransport: suspend () -> PeerFrameTransport,
         onRegister: suspend (String, PeerFrameTransport) -> Unit,
-        onUnregister: (String, PeerFrameTransport) -> Unit,
+        onUnregister: suspend (String, PeerFrameTransport) -> Unit,
     ): Flow<OutgoingTransferEvent> =
         flow {
             require(chunkSizeBytes in 1..(PeerWireProtocol.MAX_FRAME_BYTES - 1029)) {
@@ -195,8 +195,8 @@ internal class PeerWireSessionRunner(
         transport: PeerFrameTransport,
         approvalTimeoutMs: Long,
         isBusyOrStopping: () -> Boolean,
-        onRegisterSession: (String, CompletableDeferred<WireOfferResponse>) -> Boolean,
-        onUnregisterSession: (String) -> Unit,
+        onRegisterSession: suspend (String, CompletableDeferred<WireOfferResponse>) -> Boolean,
+        onUnregisterSession: suspend (String) -> Unit,
         emitEvent: suspend (IncomingServerEvent) -> Unit,
     ) = coroutineScope {
         var sessionId: String? = null
@@ -313,7 +313,7 @@ internal class PeerWireSessionRunner(
                 transport.close()
                 readerJob.cancelAndJoin()
                 frames.close()
-                sessionId?.let(onUnregisterSession)
+                sessionId?.let { onUnregisterSession(it) }
             }
         }
     }
