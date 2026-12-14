@@ -16,6 +16,8 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Allow local network access so Sendrift can find devices on your Wi-Fi and send files to them.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Allow camera access so Sendrift can scan QR invitations from other devices.</string>
 	<key>SendriftSignalingURL</key>
 	<string>$(SENDRIFT_SIGNALING_URL)</string>
 	<key>UIFileSharingEnabled</key>

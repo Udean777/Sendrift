@@ -1,4 +1,4 @@
-package id.sendrift.com.desktop.ui
+package id.sendrift.com.desktop.ui.transfer
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +17,11 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import id.sendrift.com.desktop.ui.DesktopIcons
+import id.sendrift.com.desktop.ui.DesktopMotion
+import id.sendrift.com.desktop.ui.DesktopThemeExtras
+import id.sendrift.com.desktop.ui.SendriftCard
+import id.sendrift.com.desktop.ui.StatusPill
 import id.sendrift.com.desktop.ui.transfer.PillButton
 import id.sendrift.com.desktop.ui.transfer.RecentTransfersPanel
 import id.sendrift.com.desktop.ui.transfer.TransferProgressCard

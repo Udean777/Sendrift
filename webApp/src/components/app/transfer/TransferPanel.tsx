@@ -5,8 +5,8 @@ import {
   type TransferState,
   computeItemProgress,
   formatBytes,
-} from '../../lib/transfer/models';
-import { deviceIcon, Icon, transportLabel } from './WorkspaceUI';
+} from '../../../lib/transfer/models';
+import { deviceIcon, Icon, transportLabel } from '../common/WorkspaceUI';
 
 interface TransferPanelProps {
   state: TransferState;

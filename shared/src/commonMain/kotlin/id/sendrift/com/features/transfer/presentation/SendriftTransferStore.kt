@@ -6,6 +6,7 @@ import id.sendrift.com.core.sync.SyncResult
 import id.sendrift.com.features.transfer.data.TransferHistoryRecord
 import id.sendrift.com.features.transfer.data.TransferHistoryRepository
 import id.sendrift.com.features.transfer.data.TransferRecordStatus
+import id.sendrift.com.features.transfer.data.groupHistoryRecords
 import id.sendrift.com.features.transfer.domain.DiscoveryStatus
 import id.sendrift.com.features.transfer.domain.PeerDevice
 import id.sendrift.com.features.transfer.domain.TransferIntent
@@ -138,6 +139,7 @@ class SendriftTransferStore(
                         snapshot.transferState is TransferState.Discovering,
                 isAutoDiscoveryPaused = snapshot.isPaused,
                 historyRecords = history.records,
+                groupedHistoryRecords = groupHistoryRecords(history.records),
                 searchQuery = history.query,
                 selectedStatusFilter = history.status,
                 pendingSyncCount = pendingCount,

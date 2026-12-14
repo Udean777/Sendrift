@@ -368,11 +368,13 @@ internal class PeerWireSessionRunner(
                 }
             }
 
+            val hasher = StreamingSha256()
             if (inlineText != null) {
                 val textBytes = inlineText.encodeToByteArray()
                 var offset = 0
                 while (offset < textBytes.size) {
                     val chunkLen = min(buffer.size, textBytes.size - offset)
+                    hasher.update(textBytes, offset, offset + chunkLen)
                     transport.sendFrame(
                         encodeChunkFrame(
                             itemId = item.id,
@@ -393,6 +395,7 @@ internal class PeerWireSessionRunner(
                         val toRead = min(buffer.size.toLong(), item.sizeBytes - sentForItem).toInt()
                         val read = reader.readChunk(buffer, toRead)
                         check(read > 0) { "${item.fileName} changed during transfer" }
+                        hasher.update(buffer, 0, read)
                         transport.sendFrame(encodeChunkFrame(item.id, buffer, read))
                         previewBuffer?.append(buffer, read)
                         sentForItem += read
@@ -411,7 +414,7 @@ internal class PeerWireSessionRunner(
             }
 
             transport.sendFrame(
-                controlFrame(PeerWireProtocol.TYPE_FILE_END, WireFileEnd(session.sessionId, item.id)),
+                controlFrame(PeerWireProtocol.TYPE_FILE_END, WireFileEnd(session.sessionId, item.id, hasher.digestHex())),
             )
 
             val ack =
@@ -491,6 +494,7 @@ internal class PeerWireSessionRunner(
 
             var receivedForItem = 0L
             var chunksSinceEmit = 0
+            val incomingHasher = StreamingSha256()
             try {
                 while (true) {
                     val frame = frames.nextFrame(session.sessionId, ioTimeoutMs)
@@ -502,6 +506,11 @@ internal class PeerWireSessionRunner(
                                 receivedForItem == item.sizeBytes,
                         ) {
                             "File ended before the expected bytes arrived"
+                        }
+                        if (end.sha256 != null) {
+                            check(incomingHasher.digestHex().equals(end.sha256, ignoreCase = true)) {
+                                "File integrity check failed for ${item.fileName}"
+                            }
                         }
                         break
                     }
@@ -515,6 +524,7 @@ internal class PeerWireSessionRunner(
                         "Invalid chunk for ${item.fileName}"
                     }
 
+                    incomingHasher.update(bytes)
                     if (inlineCollector != null) {
                         inlineCollector.append(bytes, bytes.size)
                     } else {

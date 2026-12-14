@@ -24,13 +24,20 @@ import id.sendrift.com.desktop.ui.DesktopTheme
 import id.sendrift.com.desktop.ui.DesktopWindow
 import id.sendrift.com.features.transfer.domain.TransferState
 import id.sendrift.com.features.transfer.presentation.SendriftAction
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import java.awt.Desktop
 import java.awt.Dimension
 import java.awt.FileDialog
 import java.awt.SystemTray
+import java.awt.datatransfer.DataFlavor
 import java.awt.desktop.AppReopenedListener
 import java.awt.desktop.QuitResponse
+import java.awt.dnd.DnDConstants
+import java.awt.dnd.DropTarget
+import java.awt.dnd.DropTargetAdapter
+import java.awt.dnd.DropTargetDropEvent
+import java.io.File
 import java.io.FilenameFilter
 import java.net.InetAddress
 import javax.imageio.ImageIO
@@ -137,8 +144,48 @@ fun main() {
                 if (canKeepRunning) windowVisible = false else quit()
             },
         ) {
+            val droppedFilesFlow = remember { MutableSharedFlow<List<Pair<File, String?>>>(extraBufferCapacity = 4) }
             LaunchedEffect(window) {
                 window.minimumSize = Dimension(360, 560)
+                DropTarget(
+                    window,
+                    object : DropTargetAdapter() {
+                        override fun drop(event: DropTargetDropEvent) {
+                            runCatching {
+                                event.acceptDrop(DnDConstants.ACTION_COPY)
+                                val transferable = event.transferable
+                                if (transferable.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {
+                                    @Suppress("UNCHECKED_CAST")
+                                    val dropped = transferable.getTransferData(DataFlavor.javaFileListFlavor) as? List<File>
+                                    val expanded =
+                                        dropped
+                                            ?.flatMap { root ->
+                                                if (root.isDirectory) {
+                                                    root
+                                                        .walkTopDown()
+                                                        .filter { it.isFile }
+                                                        .map { file ->
+                                                            val rel =
+                                                                "${root.name}/${file.relativeTo(root).path.replace(File.separatorChar, '/')}"
+                                                            file to rel
+                                                        }.toList()
+                                                } else {
+                                                    listOf(root to null)
+                                                }
+                                            }.orEmpty()
+                                    if (expanded.isNotEmpty()) {
+                                        droppedFilesFlow.tryEmit(expanded)
+                                    }
+                                    event.dropComplete(true)
+                                } else {
+                                    event.dropComplete(false)
+                                }
+                            }.onFailure {
+                                runCatching { event.dropComplete(false) }
+                            }
+                        }
+                    },
+                )
             }
             LaunchedEffect(windowVisible) {
                 if (windowVisible) window.toFront()
@@ -157,6 +204,7 @@ fun main() {
                             onOpenUpdateDialog = { updateDialogOpen = true },
                             onDismissUpdateDialog = { updateDialogOpen = false },
                             onToggleTheme = { darkTheme = !darkTheme },
+                            droppedFilesFlow = droppedFilesFlow,
                             chooseFiles = { photosOnly ->
                                 val title = if (photosOnly) "Choose photos or videos" else "Choose files to send"
                                 FileDialog(window, title, FileDialog.LOAD).let { picker ->

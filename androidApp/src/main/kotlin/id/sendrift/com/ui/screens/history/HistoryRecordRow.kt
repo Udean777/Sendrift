@@ -1,6 +1,7 @@
 package id.sendrift.com.ui.screens.history
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import id.sendrift.com.features.transfer.data.TransferHistoryRecord
+import id.sendrift.com.features.transfer.data.HistoryEntryGroup
 import id.sendrift.com.features.transfer.data.TransferRecordStatus
 import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.presentation.displayLabel
@@ -37,17 +38,22 @@ import java.util.Date
 
 @Composable
 internal fun HistoryRecordRow(
-    record: TransferHistoryRecord,
+    group: HistoryEntryGroup,
+    onClick: () -> Unit,
     onCopyText: (String) -> Unit,
     onOpenLink: (String) -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val record = group.primaryItem
     val palette = SendriftThemeExtras.palette
     val (avatarBg, avatarFg, avatarIcon) =
         when {
-            record.status == TransferRecordStatus.FAILED ->
+            group.status == TransferRecordStatus.FAILED ->
                 Triple(palette.dangerContainer, palette.onDangerContainer, SendriftIcons.Warning)
+
+            group.isFolder ->
+                Triple(palette.terracottaContainer, palette.onTerracottaContainer, SendriftIcons.File)
 
             record.itemKind == TransferItemKind.LINK ->
                 Triple(palette.tonalSurface, MaterialTheme.colorScheme.onSurfaceVariant, SendriftIcons.Link)
@@ -58,17 +64,17 @@ internal fun HistoryRecordRow(
             record.itemKind == TransferItemKind.FILE || record.itemKind == TransferItemKind.MEDIA ->
                 Triple(palette.tonalSurface, MaterialTheme.colorScheme.onSurfaceVariant, SendriftIcons.File)
 
-            record.isIncoming && record.status == TransferRecordStatus.COMPLETED ->
+            group.isIncoming && group.status == TransferRecordStatus.COMPLETED ->
                 Triple(palette.terracottaContainer, palette.onTerracottaContainer, SendriftIcons.ReceiveArrow)
 
-            record.isIncoming ->
+            group.isIncoming ->
                 Triple(palette.tonalSurface, MaterialTheme.colorScheme.onSurfaceVariant, SendriftIcons.ReceiveArrow)
 
             else ->
                 Triple(palette.tonalSurface, MaterialTheme.colorScheme.onSurface, SendriftIcons.SendArrow)
         }
     val (statusLabel, statusBg, statusFg) =
-        when (record.status) {
+        when (group.status) {
             TransferRecordStatus.COMPLETED ->
                 Triple("Completed", palette.sageContainer, palette.onSageContainer)
 
@@ -79,7 +85,10 @@ internal fun HistoryRecordRow(
                 Triple("Cancelled", palette.tonalSurface, MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
-    SendriftCard(modifier = modifier.fillMaxWidth(), contentPadding = 12.dp) {
+    SendriftCard(
+        modifier = modifier.fillMaxWidth().clickable(onClick = onClick),
+        contentPadding = 12.dp,
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -108,7 +117,7 @@ internal fun HistoryRecordRow(
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = record.fileName,
+                            text = group.title,
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
@@ -116,8 +125,8 @@ internal fun HistoryRecordRow(
                         )
                         Text(
                             text =
-                                "${if (record.isIncoming) "From" else "To"} ${record.peerName} · " +
-                                    record.peerOs.displayLabel(),
+                                "${if (group.isIncoming) "From" else "To"} ${group.peerName} · " +
+                                    group.peerOs.displayLabel(),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -133,16 +142,18 @@ internal fun HistoryRecordRow(
                 )
             }
 
-            val textContent = record.textContent?.takeIf { it.isNotBlank() }
-            if (textContent != null) {
-                InlineTextContentCard(
-                    text = textContent,
-                    isLink = record.itemKind == TransferItemKind.LINK,
-                    onCopy = { onCopyText(textContent) },
-                    onOpenLink = { onOpenLink(textContent) },
-                    maxLines = 4,
-                    textStyle = MaterialTheme.typography.bodySmall,
-                )
+            if (!group.isFolder) {
+                val textContent = record.textContent?.takeIf { it.isNotBlank() }
+                if (textContent != null) {
+                    InlineTextContentCard(
+                        text = textContent,
+                        isLink = record.itemKind == TransferItemKind.LINK,
+                        onCopy = { onCopyText(textContent) },
+                        onOpenLink = { onOpenLink(textContent) },
+                        maxLines = 4,
+                        textStyle = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
 
             HorizontalDivider(color = palette.border)
@@ -152,8 +163,9 @@ internal fun HistoryRecordRow(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val countLabel = if (group.isFolder) "${group.items.size} items · " else ""
                 Text(
-                    text = "${formatBytes(record.sizeBytes)} · LAN",
+                    text = "$countLabel${formatBytes(group.totalBytes)} · LAN",
                     style = SendriftThemeExtras.monoDigitStyle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -162,8 +174,8 @@ internal fun HistoryRecordRow(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     val formattedDate =
-                        remember(record.createdAt) {
-                            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(record.createdAt))
+                        remember(group.createdAt) {
+                            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(group.createdAt))
                         }
                     Text(
                         text = formattedDate,

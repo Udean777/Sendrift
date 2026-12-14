@@ -3,7 +3,7 @@ import { generateRoomCode, normalizeRoomCode } from '../../../lib/transfer/model
 import { createPrivateInvite, parsePrivateInvite, formatPrivateInvite } from '../../../lib/webrtc/privateRelay';
 import QRCode from 'qrcode';
 import type { RoomMode } from '../../../lib/webrtc/signalingClient';
-import type { ToastTone } from '../SendriftOverlays';
+import type { ToastTone } from '../shell/SendriftOverlays';
 
 export interface RoomNavigationOptions {
   signalingUrl: string;
@@ -107,6 +107,14 @@ export function useRoomNavigation({
       else url.searchParams.set('room', normalized);
       url.hash = '';
       window.history.replaceState({}, '', url.toString());
+      if (!invite) {
+        const requested = ++revision.current;
+        void QRCode.toDataURL(url.toString(), { width: 240, margin: 2 })
+          .then((qr) => {
+            if (requested === revision.current) setInviteQr(qr);
+          })
+          .catch(() => undefined);
+      }
     },
     [onSwitchRoom, onToast],
   );

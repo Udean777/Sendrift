@@ -23,6 +23,7 @@ export interface TransferItem {
   sizeBytes: number;
   bytesTransferred: number;
   kind: TransferItemKind;
+  relativePath?: string;
   textContent?: string;
   blobUrl?: string;
   file?: File;
@@ -66,6 +67,17 @@ export type TransferState =
       retryable: boolean;
     };
 
+export interface TransferHistoryItemSnapshot {
+  id: string;
+  fileName: string;
+  relativePath?: string;
+  mimeType: string;
+  sizeBytes: number;
+  kind: TransferItemKind;
+  textContent?: string;
+  previewDataUrl?: string;
+}
+
 export interface TransferHistoryRecord {
   id: string;
   sessionId: string;
@@ -76,6 +88,8 @@ export interface TransferHistoryRecord {
   totalBytes: number;
   itemCount: number;
   summary: string;
+  folderName?: string;
+  items?: TransferHistoryItemSnapshot[];
   timestampMs: number;
   durationMs: number;
 }
@@ -139,12 +153,42 @@ export function createTextTransferItem(id: string, rawText: string): TransferIte
   };
 }
 
+export function sanitizeRelativePath(raw: string | null | undefined): string | undefined {
+  if (!raw) return undefined;
+  const parts = raw
+    .replaceAll('\\', '/')
+    .split('/')
+    .map((segment) =>
+      segment
+        .trim()
+        .replace(/[\u0000-\u001F:*?"<>|]/g, '')
+        .replace(/^\.+|\.+$/g, ''),
+    )
+    .filter((segment) => segment.length > 0 && segment !== '.' && segment !== '..');
+  if (parts.length < 2) return undefined;
+  return parts.join('/').slice(0, 512);
+}
+
+export function extractRootFolderName(items: Array<{ relativePath?: string }>): string | undefined {
+  if (items.length === 0) return undefined;
+  const roots = new Set<string>();
+  for (const item of items) {
+    const clean = sanitizeRelativePath(item.relativePath);
+    if (!clean) return undefined;
+    const root = clean.split('/')[0];
+    if (!root) return undefined;
+    roots.add(root);
+  }
+  return roots.size === 1 ? [...roots][0] : undefined;
+}
+
 export function createFileTransferItem(id: string, file: File): TransferItem {
   const mime = (file.type || 'application/octet-stream').toLowerCase();
   const kind: TransferItemKind =
     mime.startsWith('image/') || mime.startsWith('video/') || mime.startsWith('audio/')
       ? 'MEDIA'
       : 'FILE';
+  const rawRelative = (file as File & { webkitRelativePath?: string }).webkitRelativePath;
 
   return {
     id,
@@ -153,6 +197,7 @@ export function createFileTransferItem(id: string, file: File): TransferItem {
     sizeBytes: file.size,
     bytesTransferred: 0,
     kind,
+    relativePath: sanitizeRelativePath(rawRelative),
     file,
   };
 }

@@ -1,17 +1,21 @@
-import type { HistoryStore } from '../storage/historyDb';
+import { MAX_HISTORY_BLOB_BYTES, type HistoryStore } from '../storage/historyDb';
 import {
   CHUNK_SIZE_BYTES,
   DEFAULT_APPROVAL_TIMEOUT_MS,
+  MAX_RELAY_TRANSFER_BYTES,
   RELAY_CHUNK_SIZE_BYTES,
+  type TransferHistoryItemSnapshot,
   type TransferHistoryRecord,
   type TransferItem,
   type TransferRecordStatus,
   type TransferSession,
   type TransferState,
   type WebPeerDevice,
+  extractRootFolderName,
   generateId,
   generateVerificationCode,
   isTransferBusy,
+  sanitizeRelativePath,
   summarizeSessionItems,
 } from '../transfer/models';
 import {
@@ -102,6 +106,17 @@ export class PeerTransferEngine {
     this.setState({ kind: 'ConfirmingSend', session });
   }
 
+  updateConfirmingItems(items: TransferItem[]): void {
+    if (this.state.kind !== 'ConfirmingSend' || items.length === 0) return;
+    this.setState({
+      kind: 'ConfirmingSend',
+      session: {
+        ...this.state.session,
+        items,
+      },
+    });
+  }
+
   cancelConfirmingSend(): void {
     if (this.state.kind === 'ConfirmingSend') {
       this.setState({ kind: 'Idle' });
@@ -130,7 +145,19 @@ export class PeerTransferEngine {
 
     try {
       if (transportMode === 'webrtc') {
-        await this.webRtc.openOutgoing(session.peer.peerId, expiresAtMs);
+        try {
+          await this.webRtc.openOutgoing(session.peer.peerId, expiresAtMs);
+        } catch {
+          if (this.isCancelled || this.activeSessionId !== session.sessionId) return;
+          const totalBytes = session.items.reduce((sum, item) => sum + item.sizeBytes, 0);
+          if (totalBytes <= MAX_RELAY_TRANSFER_BYTES) {
+            this.webRtc.close();
+            this.activeTransportMode = 'relay';
+            this.options.onToast('Direct connection unavailable. Using encrypted relay instead.');
+          } else {
+            throw new Error('Couldn’t establish a direct connection and the files exceed the relay limit.');
+          }
+        }
         if (this.isCancelled || this.activeSessionId !== session.sessionId) return;
       }
 
@@ -421,7 +448,15 @@ export class PeerTransferEngine {
         const session: TransferSession = {
           sessionId: msg.sessionId,
           peer: { ...peer, name: msg.senderName || peer.name, os: msg.senderOs || peer.os },
-          items: msg.items.map(({ id, fileName, mimeType, sizeBytes, kind }) => ({ id, fileName, mimeType, sizeBytes, kind, bytesTransferred: 0 })),
+          items: msg.items.map(({ id, fileName, mimeType, sizeBytes, kind, relativePath }) => ({
+            id,
+            fileName,
+            mimeType,
+            sizeBytes,
+            kind,
+            relativePath: sanitizeRelativePath(relativePath),
+            bytesTransferred: 0,
+          })),
           isIncoming: true,
         };
         const expiresAtMs = Date.now() + DEFAULT_APPROVAL_TIMEOUT_MS;
@@ -704,6 +739,22 @@ export class PeerTransferEngine {
     durationMs: number,
   ): Promise<void> {
     const totalBytes = session.items.reduce((sum, item) => sum + item.sizeBytes, 0);
+    const folderName = extractRootFolderName(session.items);
+    const itemSnapshots: TransferHistoryItemSnapshot[] = await Promise.all(
+      session.items.slice(0, 200).map(async (item) => ({
+        id: item.id,
+        fileName: item.fileName,
+        relativePath: item.relativePath,
+        mimeType: item.mimeType,
+        sizeBytes: item.sizeBytes,
+        kind: item.kind,
+        textContent: item.textContent?.slice(0, 16_384),
+        previewDataUrl:
+          status === 'COMPLETED' && item.mimeType.startsWith('image/')
+            ? await buildImageThumbnailDataUrl(item)
+            : undefined,
+      })),
+    );
     const record: TransferHistoryRecord = {
       id: `${session.sessionId}-${Date.now()}`,
       sessionId: session.sessionId,
@@ -713,12 +764,29 @@ export class PeerTransferEngine {
       status,
       totalBytes,
       itemCount: session.items.length,
-      summary: summarizeSessionItems(session.items),
+      summary: folderName ?? summarizeSessionItems(session.items),
+      folderName,
+      items: itemSnapshots,
       timestampMs: Date.now(),
       durationMs: Math.max(0, durationMs),
     };
     try {
       await this.options.historyStore.addRecord(record);
+      if (status === 'COMPLETED' && this.options.historyStore.saveItemBlob) {
+        for (const item of session.items) {
+          if (item.sizeBytes <= 0 || item.sizeBytes > MAX_HISTORY_BLOB_BYTES) continue;
+          try {
+            const blob =
+              item.file ??
+              (item.blobUrl ? await fetch(item.blobUrl).then((res) => res.blob()) : null);
+            if (blob) {
+              await this.options.historyStore.saveItemBlob(record.id, item.id, blob, record.timestampMs);
+            }
+          } catch {
+            // Ignore per-item blob caching failures
+          }
+        }
+      }
       this.options.onHistoryUpdated();
     } catch {
       this.options.onToast('Couldn’t save this transfer in history.');
@@ -731,6 +799,37 @@ export class PeerTransferEngine {
   }
 }
 
+async function buildImageThumbnailDataUrl(item: TransferItem): Promise<string | undefined> {
+  if (typeof document === 'undefined') return undefined;
+  const sourceUrl = item.blobUrl ?? (item.file ? URL.createObjectURL(item.file) : null);
+  if (!sourceUrl) return undefined;
+  const shouldRevoke = !item.blobUrl;
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Image load failed'));
+      el.src = sourceUrl;
+    });
+    const maxDim = 320;
+    const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+    const width = Math.max(1, Math.round((img.naturalWidth || maxDim) * scale));
+    const height = Math.max(1, Math.round((img.naturalHeight || maxDim) * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return undefined;
+    ctx.drawImage(img, 0, 0, width, height);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+    return dataUrl.length <= 220_000 ? dataUrl : undefined;
+  } catch {
+    return undefined;
+  } finally {
+    if (shouldRevoke) URL.revokeObjectURL(sourceUrl);
+  }
+}
+
 function toWireItemMeta(item: TransferItem): WireTransferItemMeta {
   return {
     id: item.id,
@@ -738,5 +837,7 @@ function toWireItemMeta(item: TransferItem): WireTransferItemMeta {
     mimeType: item.mimeType,
     sizeBytes: item.sizeBytes,
     kind: item.kind,
+    relativePath: item.relativePath,
+    textContent: item.textContent,
   };
 }

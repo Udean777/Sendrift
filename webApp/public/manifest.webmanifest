@@ -6,6 +6,19 @@
   "display": "standalone",
   "background_color": "#1A201E",
   "theme_color": "#B83A21",
+  "share_target": {
+    "action": "/app?shared=1",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [
+        {
+          "name": "files",
+          "accept": ["*/*"]
+        }
+      ]
+    }
+  },
   "icons": [
     {
       "src": "/favicon.svg",

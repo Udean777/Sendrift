@@ -40,6 +40,7 @@ data class TransferItem(
     val localUri: String? = null,
     val kind: TransferItemKind = TransferItemKind.FILE,
     val textContent: String? = null,
+    val relativePath: String? = null,
 ) {
     val progress: Float
         get() =
@@ -70,6 +71,38 @@ fun detectTextTransferKind(rawText: String): TransferItemKind {
         TransferItemKind.LINK
     } else {
         TransferItemKind.TEXT
+    }
+}
+
+fun sanitizeRelativePath(raw: String?): String? {
+    if (raw.isNullOrBlank()) return null
+    val parts =
+        raw
+            .replace('\\', '/')
+            .split('/')
+            .map { segment ->
+                buildString(segment.length) {
+                    for (ch in segment.trim()) {
+                        if (ch != '\u0000' && ch.code >= 32 && ch !in setOf(':', '*', '?', '"', '<', '>', '|')) {
+                            append(ch)
+                        }
+                    }
+                }.trim('.')
+            }.filter { it.isNotBlank() && it != "." && it != ".." }
+    if (parts.size < 2) return null
+    return parts.joinToString("/").take(512)
+}
+
+fun extractRootFolderName(items: List<TransferItem>): String? {
+    if (items.isEmpty()) return null
+    val roots =
+        items.mapNotNull { item ->
+            sanitizeRelativePath(item.relativePath)?.substringBefore('/')?.takeIf { it.isNotBlank() }
+        }.toSet()
+    return if (roots.size == 1 && items.all { sanitizeRelativePath(it.relativePath) != null }) {
+        roots.first()
+    } else {
+        null
     }
 }
 

@@ -1787,6 +1787,74 @@
   overflow-wrap: anywhere;
 }
 
+.sr-detail-screen {
+  gap: 16px;
+}
+
+.sr-detail-card {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sr-detail-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.sr-detail-meta-tile {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--sr-surface-variant);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sr-detail-file-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.sr-detail-file-row {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: background var(--sr-dur-fast) ease, border-color var(--sr-dur-fast) ease;
+}
+
+.sr-detail-file-row:hover {
+  background: var(--sr-inset-hover);
+}
+
+.sr-detail-file-row[aria-current="true"] {
+  border-color: var(--sr-primary);
+  background: var(--sr-surface-variant);
+}
+
+.sr-detail-pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 360px;
+  overflow: auto;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--sr-border);
+  background: var(--sr-surface-variant);
+  margin: 0;
+}
+
 /* ==========================================================================
    Tablet Layout (768px - 1023px)
    Hideable left sidebar (224px) + adaptive workspace:

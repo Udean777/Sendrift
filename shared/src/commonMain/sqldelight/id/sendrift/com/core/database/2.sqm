@@ -1,0 +1,3 @@
+ALTER TABLE transfer_history ADD COLUMN relative_path TEXT;
+ALTER TABLE transfer_history ADD COLUMN folder_name TEXT;
+ALTER TABLE transfer_history ADD COLUMN saved_uri TEXT;

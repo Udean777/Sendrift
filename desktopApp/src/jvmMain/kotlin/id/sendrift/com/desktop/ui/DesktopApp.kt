@@ -1,5 +1,7 @@
 package id.sendrift.com.desktop.ui
 
+import id.sendrift.com.desktop.ui.devices.WorkspaceModals
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -84,6 +86,7 @@ internal fun DesktopWindow(
     onOpenUpdateDialog: () -> Unit,
     onDismissUpdateDialog: () -> Unit,
     onToggleTheme: () -> Unit,
+    droppedFilesFlow: kotlinx.coroutines.flow.Flow<List<Pair<File, String?>>>,
     chooseFiles: (photosOnly: Boolean) -> List<File>,
 ) {
     val state by store.uiState.collectAsState()
@@ -100,6 +103,23 @@ internal fun DesktopWindow(
                 is SendriftUiEvent.Message -> {
                     toastController.show(event.text, DesktopToastTone.INFO)
                 }
+            }
+        }
+    }
+
+    LaunchedEffect(droppedFilesFlow) {
+        droppedFilesFlow.collect { files ->
+            val targetPeer = state.discoveredPeers.firstOrNull()
+            if (targetPeer == null) {
+                toastController.show("Choose or discover a nearby device first.", DesktopToastTone.INFO)
+                return@collect
+            }
+            val items =
+                withContext(Dispatchers.IO) {
+                    files.map { (file, relativePath) -> file.toTransferItem(relativePath) }
+                }
+            if (items.isNotEmpty()) {
+                store.dispatch(SendriftAction.PrepareSendFiles(targetPeer, items))
             }
         }
     }
@@ -326,7 +346,7 @@ internal fun NavCountBadge(count: String) {
     }
 }
 
-private fun File.toTransferItem(): TransferItem {
+private fun File.toTransferItem(relativePath: String? = null): TransferItem {
     val path = toPath()
     require(Files.isRegularFile(path) && Files.isReadable(path)) { "Unable to read $name" }
     return TransferItem(
@@ -335,5 +355,6 @@ private fun File.toTransferItem(): TransferItem {
         mimeType = Files.probeContentType(path) ?: "application/octet-stream",
         sizeBytes = Files.size(path),
         localUri = path.toUri().toString(),
+        relativePath = id.sendrift.com.features.transfer.domain.sanitizeRelativePath(relativePath),
     )
 }

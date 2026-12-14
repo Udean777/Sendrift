@@ -3,20 +3,20 @@ import {
   getLiveTransferMetrics,
   isTransferApprovalPending,
   isTransferBusy,
-} from '../../lib/transfer/models';
-import { ApprovalModal } from './ApprovalModal';
-import { DevicesPanel } from './DevicesPanel';
-import { HistoryPanel } from './HistoryPanel';
+} from '../../../lib/transfer/models';
+import { ApprovalModal } from '../modals/ApprovalModal';
+import { DevicesPanel } from '../devices/DevicesPanel';
+import { HistoryPanel } from '../history/HistoryPanel';
 import { SendriftToastViewport } from './SendriftOverlays';
-import { SettingsModal } from './SettingsModal';
-import { TransferPanel, TransferStrip } from './TransferPanel';
+import { SettingsModal } from '../modals/SettingsModal';
+import { TransferPanel, TransferStrip } from '../transfer/TransferPanel';
 import { WorkspaceErrorBoundary } from './WorkspaceErrorBoundary';
 import { WorkspaceHeader } from './WorkspaceHeader';
 import { type AppTab, WORKSPACE_TABS, WorkspaceSidebar } from './WorkspaceSidebar';
-import { Icon } from './WorkspaceUI';
-import { useRoomNavigation } from './hooks/useRoomNavigation';
-import { useSendriftWorkspace } from './hooks/useSendriftWorkspace';
-import { useToastQueue } from './hooks/useToastQueue';
+import { Icon } from '../common/WorkspaceUI';
+import { useRoomNavigation } from '../hooks/useRoomNavigation';
+import { useSendriftWorkspace } from '../hooks/useSendriftWorkspace';
+import { useToastQueue } from '../hooks/useToastQueue';
 
 export interface SendriftWebAppProps {
   signalingUrl: string;
@@ -286,6 +286,8 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
           workspace.confirmSend();
         }}
         onCancelConfirmingSend={workspace.cancelConfirmingSend}
+        onRemoveStagedItem={workspace.removeStagedItem}
+        onCompressStagedItems={workspace.compressStagedItems}
         onAcceptIncoming={() => {
           setSettingsOpen(false);
           workspace.acceptIncoming();

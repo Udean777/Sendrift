@@ -1,5 +1,5 @@
 import type { RefObject } from 'react';
-import { Icon, SendriftLogo } from './WorkspaceUI';
+import { Icon, SendriftLogo } from '../common/WorkspaceUI';
 
 export type AppTab = 'devices' | 'transfer' | 'history';
 

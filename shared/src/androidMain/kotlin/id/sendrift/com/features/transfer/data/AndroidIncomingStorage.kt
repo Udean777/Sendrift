@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import id.sendrift.com.features.transfer.domain.TransferItem
+import id.sendrift.com.features.transfer.domain.sanitizeRelativePath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.BufferedOutputStream
@@ -41,21 +42,24 @@ internal class AndroidIncomingStorage(
 
     override suspend fun openIncomingTarget(item: TransferItem): IncomingItemTarget =
         withContext(Dispatchers.IO) {
-            val safeName = sanitizeReceivedFileName(item.fileName)
+            val cleanRel = sanitizeRelativePath(item.relativePath)
+            val subDir = cleanRel?.substringBeforeLast('/', "")?.takeIf { it.isNotBlank() }
+            val safeName = sanitizeReceivedFileName(cleanRel?.substringAfterLast('/') ?: item.fileName)
             val normalizedMime = item.mimeType.ifBlank { "application/octet-stream" }.lowercase()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                openMediaStoreTarget(safeName, normalizedMime)
+                openMediaStoreTarget(safeName, normalizedMime, subDir)
             } else {
-                openLegacyFileTarget(safeName)
+                openLegacyFileTarget(safeName, subDir)
             }
         }
 
     private fun openMediaStoreTarget(
         safeName: String,
         normalizedMime: String,
+        subDir: String?,
     ): IncomingItemTarget {
         val resolver = context.contentResolver
-        val (collectionUri, relativeDir) =
+        val (collectionUri, baseDir) =
             when {
                 normalizedMime in GALLERY_IMAGE_MIMES ->
                     MediaStore.Images.Media.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_PICTURES}/Sendrift"
@@ -65,6 +69,13 @@ internal class AndroidIncomingStorage(
 
                 else ->
                     MediaStore.Downloads.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_DOWNLOADS}/Sendrift"
+            }
+        val relativeDir = if (subDir != null) "$baseDir/$subDir" else baseDir
+        val fallbackDir =
+            if (subDir != null) {
+                "${Environment.DIRECTORY_DOWNLOADS}/Sendrift/$subDir"
+            } else {
+                "${Environment.DIRECTORY_DOWNLOADS}/Sendrift"
             }
 
         val insertedUri =
@@ -83,7 +94,7 @@ internal class AndroidIncomingStorage(
                         ContentValues().apply {
                             put(MediaStore.MediaColumns.DISPLAY_NAME, safeName)
                             put(MediaStore.MediaColumns.MIME_TYPE, normalizedMime)
-                            put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Sendrift")
+                            put(MediaStore.MediaColumns.RELATIVE_PATH, fallbackDir)
                             put(MediaStore.MediaColumns.IS_PENDING, 1)
                         }
                     resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, fallbackValues)
@@ -123,11 +134,15 @@ internal class AndroidIncomingStorage(
         }
     }
 
-    private fun openLegacyFileTarget(safeName: String): IncomingItemTarget {
+    private fun openLegacyFileTarget(
+        safeName: String,
+        subDir: String?,
+    ): IncomingItemTarget {
+        val folderPath = if (subDir != null) "Sendrift/$subDir" else "Sendrift"
         val dir =
             File(
                 context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir,
-                "Sendrift",
+                folderPath,
             )
         dir.mkdirs()
         val destFile = resolveUniqueFile(dir, safeName)

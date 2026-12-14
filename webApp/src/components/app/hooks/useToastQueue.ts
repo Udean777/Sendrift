@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ToastAction, ToastItem, ToastTone } from '../SendriftOverlays';
+import type { ToastAction, ToastItem, ToastTone } from '../shell/SendriftOverlays';
 
 export interface ToastQueueController {
   toast: ToastItem | null;

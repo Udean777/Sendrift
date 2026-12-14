@@ -153,11 +153,10 @@ describe('private relay Worker', () => {
       return msg.type === 'peer-left' ? msg.peerId : undefined;
     });
 
-    const packet = Uint8Array.from(
-      '02000000004cca9509899fc461fcfe5a1fb1bbfee4b6c4c3962363362958ff98'.match(/../g)!.map((hex) => parseInt(hex, 16)),
-    );
+    const packet = new Uint8Array(100_000);
+    packet[0] = 2;
     const frame = encodeRelayBinaryEnvelope(guestId, packet);
-    for (let i = 0; i < 50; i += 1) {
+    for (let i = 0; i < 180; i += 1) {
       try {
         host.send(frame);
       } catch {

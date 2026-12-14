@@ -1,6 +1,7 @@
 package id.sendrift.com.features.transfer.data
 
 import id.sendrift.com.features.transfer.domain.TransferItem
+import id.sendrift.com.features.transfer.domain.sanitizeRelativePath
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
@@ -67,7 +68,9 @@ internal class IosIncomingStorage : PlatformTransferStorage {
     }
 
     override suspend fun openIncomingTarget(item: TransferItem): IncomingItemTarget {
-        val safeName = sanitizeReceivedFileName(item.fileName)
+        val cleanRel = sanitizeRelativePath(item.relativePath)
+        val subDir = cleanRel?.substringBeforeLast('/', "")?.takeIf { it.isNotBlank() }
+        val safeName = sanitizeReceivedFileName(cleanRel?.substringAfterLast('/') ?: item.fileName)
         val manager = NSFileManager.defaultManager
         val docs =
             manager.URLsForDirectory(NSDocumentDirectory, NSUserDomainMask).firstOrNull() as? NSURL
@@ -76,15 +79,23 @@ internal class IosIncomingStorage : PlatformTransferStorage {
             checkNotNull(docs.URLByAppendingPathComponent("Sendrift", isDirectory = true)) {
                 "Unable to resolve Sendrift directory"
             }
+        val targetDir =
+            if (subDir != null) {
+                checkNotNull(sendriftDir.URLByAppendingPathComponent(subDir, isDirectory = true)) {
+                    "Unable to resolve folder directory"
+                }
+            } else {
+                sendriftDir
+            }
         check(
             manager.createDirectoryAtURL(
-                sendriftDir,
+                targetDir,
                 withIntermediateDirectories = true,
                 attributes = null,
                 error = null,
             ),
         ) { "Unable to create Sendrift directory" }
-        val destUrl = resolveUniqueUrl(manager, sendriftDir, safeName)
+        val destUrl = resolveUniqueUrl(manager, targetDir, safeName)
         val destPath = checkNotNull(destUrl.path) { "Resolved destination path unavailable for $safeName" }
         check(manager.createFileAtPath(destPath, contents = null, attributes = null)) {
             "Unable to create destination file: $safeName"

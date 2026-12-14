@@ -6,6 +6,7 @@ import id.sendrift.com.features.transfer.domain.PeerDevice
 import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.domain.TransferSession
+import id.sendrift.com.features.transfer.domain.sanitizeRelativePath
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -142,6 +143,7 @@ internal data class WebWireItemMeta(
     val sizeBytes: Long,
     val kind: TransferItemKind = TransferItemKind.FILE,
     val textContent: String? = null,
+    val relativePath: String? = null,
 )
 
 @Serializable
@@ -209,6 +211,7 @@ internal fun TransferItem.toWebWireMeta(): WebWireItemMeta =
         mimeType = mimeType,
         sizeBytes = sizeBytes,
         kind = kind,
+        relativePath = sanitizeRelativePath(relativePath),
     )
 
 internal fun WebWireOffer.toIncomingTransferSession(fromPeerId: String): TransferSession =
@@ -232,6 +235,7 @@ internal fun WebWireOffer.toIncomingTransferSession(fromPeerId: String): Transfe
                     sizeBytes = item.sizeBytes,
                     bytesTransferred = 0L,
                     kind = item.kind,
+                    relativePath = sanitizeRelativePath(item.relativePath),
                 )
             },
         isIncoming = true,

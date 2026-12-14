@@ -43,12 +43,12 @@ import id.sendrift.com.desktop.ui.DesktopPage
 import id.sendrift.com.desktop.ui.DesktopThemeExtras
 import id.sendrift.com.desktop.ui.DesktopTooltip
 import id.sendrift.com.desktop.ui.DesktopViewport
-import id.sendrift.com.desktop.ui.DevicesPane
-import id.sendrift.com.desktop.ui.HistoryPane
+import id.sendrift.com.desktop.ui.devices.DevicesPane
+import id.sendrift.com.desktop.ui.history.HistoryPane
 import id.sendrift.com.desktop.ui.SendriftLogoMark
 import id.sendrift.com.desktop.ui.StatusPill
-import id.sendrift.com.desktop.ui.TransferPane
-import id.sendrift.com.desktop.ui.WorkspaceModals
+import id.sendrift.com.desktop.ui.transfer.TransferPane
+import id.sendrift.com.desktop.ui.devices.WorkspaceModals
 import id.sendrift.com.desktop.ui.desktopInteractive
 import id.sendrift.com.desktop.ui.transfer.TransferStrip
 import id.sendrift.com.features.transfer.data.TransferHistoryRecord

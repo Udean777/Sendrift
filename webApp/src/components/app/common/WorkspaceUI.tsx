@@ -40,7 +40,7 @@ import {
   type Icon as PhosphorIcon,
   type IconWeight,
 } from '@phosphor-icons/react';
-import type { TransferItem, WebPeerDevice } from '../../lib/transfer/models';
+import type { TransferItem, WebPeerDevice } from '../../../lib/transfer/models';
 
 const iconMap = {
   arrow_back: { component: ArrowLeftIcon },

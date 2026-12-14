@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { type TransferHistoryRecord, type TransferRecordStatus, formatBytes } from '../../lib/transfer/models';
-import { SendriftConfirmModal } from './SendriftOverlays';
-import { Icon } from './WorkspaceUI';
+import { type TransferHistoryRecord, type TransferRecordStatus, formatBytes } from '../../../lib/transfer/models';
+import { HistoryDetailScreen } from './HistoryDetailScreen';
+import { SendriftConfirmModal } from '../shell/SendriftOverlays';
+import { Icon } from '../common/WorkspaceUI';
 
 interface HistoryPanelProps {
   records: TransferHistoryRecord[];
@@ -35,7 +36,19 @@ export function HistoryPanel({ records, loading = false, onDeleteRecord, onClear
   const [filter, setFilter] = useState<TransferRecordStatus | 'ALL'>('ALL');
   const [direction, setDirection] = useState<'ALL' | 'SENT' | 'RECEIVED'>('ALL');
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [selectedRecord, setSelectedRecord] = useState<TransferHistoryRecord | null>(null);
   const search = query.trim().toLowerCase();
+
+  if (selectedRecord) {
+    return (
+      <HistoryDetailScreen
+        record={selectedRecord}
+        onBack={() => setSelectedRecord(null)}
+        onDelete={onDeleteRecord}
+      />
+    );
+  }
+
   const filtered = records.filter((record) =>
     (filter === 'ALL' || filter === record.status)
     && (direction === 'ALL' || direction === record.direction)
@@ -109,18 +122,36 @@ export function HistoryPanel({ records, loading = false, onDeleteRecord, onClear
             const summary = record.summary.toLowerCase();
             const isLink = summary.startsWith('link (') || /^https?:\/\//.test(summary);
             const isImage = /\.(png|jpe?g|gif|webp|avif|heic|bmp)(?:\s|$)/i.test(summary);
-            const icon = record.status === 'FAILED' ? 'error' : isLink ? 'link' : isImage ? 'image' : incoming ? 'download' : 'upload';
+            const icon =
+              record.status === 'FAILED'
+                ? 'error'
+                : record.folderName
+                  ? 'folder_open'
+                  : isLink
+                    ? 'link'
+                    : isImage
+                      ? 'image'
+                      : incoming
+                        ? 'download'
+                        : 'upload';
             const tone = record.status === 'FAILED' ? 'sr-danger' : icon === 'image' ? 'sr-good' : icon === 'download' && record.status === 'COMPLETED' ? 'sr-accent-fill' : 'sr-badge-neutral';
             return (
               <li key={record.id} className="sr-card sr-history-record">
                 <div className="sr-history-heading">
-                  <div className="sr-inline sr-gap-md">
+                  <button
+                    type="button"
+                    className="sr-inline sr-gap-md"
+                    style={{ background: 'transparent', border: 0, padding: 0, textAlign: 'left', color: 'inherit', cursor: 'pointer', flex: 1, minWidth: 0 }}
+                    onClick={() => setSelectedRecord(record)}
+                  >
                     <span className={`sr-avatar ${tone}`}><Icon name={icon} /></span>
                     <div className="sr-column">
-                      <h3 className="sr-heading-label sr-truncate" title={record.summary}>{record.summary}</h3>
+                      <h3 className="sr-heading-label sr-truncate" title={record.summary}>
+                        {record.folderName ?? record.summary}
+                      </h3>
                       <p className="sr-label sr-muted sr-truncate">{incoming ? 'From' : 'To'} {record.peerName} · {record.peerOs}</p>
                     </div>
-                  </div>
+                  </button>
                   <span className={`sr-badge ${status?.tone ?? 'sr-badge-neutral'}`}>{status?.label ?? record.status}</span>
                 </div>
                 <div className="sr-between sr-history-meta sr-metric sr-muted">

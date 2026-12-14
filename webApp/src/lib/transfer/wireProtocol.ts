@@ -8,6 +8,7 @@ export interface WireTransferItemMeta {
   mimeType: string;
   sizeBytes: number;
   kind: TransferItemKind;
+  relativePath?: string;
   textContent?: string;
 }
 
@@ -34,11 +35,13 @@ export type WireControlMessage =
       type: 'FILE_START';
       sessionId: string;
       itemId: string;
+      resumeOffset?: number;
     }
   | {
       type: 'FILE_END';
       sessionId: string;
       itemId: string;
+      sha256?: string;
     }
   | {
       type: 'PROGRESS_ACK';
@@ -93,8 +96,24 @@ export function parseWireControlMessage(raw: string): WireControlMessage | null 
         return parsed as WireControlMessage;
 
       case 'FILE_START':
+        if (typeof parsed.itemId !== 'string' || !parsed.itemId) {
+          return null;
+        }
+        if (
+          parsed.resumeOffset !== undefined &&
+          (typeof parsed.resumeOffset !== 'number' ||
+            !Number.isSafeInteger(parsed.resumeOffset) ||
+            parsed.resumeOffset < 0)
+        ) {
+          return null;
+        }
+        return parsed as WireControlMessage;
+
       case 'FILE_END':
         if (typeof parsed.itemId !== 'string' || !parsed.itemId) {
+          return null;
+        }
+        if (parsed.sha256 !== undefined && (typeof parsed.sha256 !== 'string' || parsed.sha256.length > 128)) {
           return null;
         }
         return parsed as WireControlMessage;

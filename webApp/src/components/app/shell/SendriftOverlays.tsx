@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Icon, type IconName } from './WorkspaceUI';
+import { Icon, type IconName } from '../common/WorkspaceUI';
 
 export type ToastTone = 'info' | 'success' | 'warning' | 'error';
 

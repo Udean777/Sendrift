@@ -1,6 +1,7 @@
 package id.sendrift.com.features.transfer.data
 
 import id.sendrift.com.features.transfer.domain.TransferItem
+import id.sendrift.com.features.transfer.domain.sanitizeRelativePath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
@@ -29,7 +30,18 @@ internal class JvmIncomingStorage(
     }
 
     override suspend fun openIncomingTarget(item: TransferItem): IncomingItemTarget {
-        val file = JvmReceivedFile(downloadsDirectory, item.fileName)
+        val cleanRel = sanitizeRelativePath(item.relativePath)
+        val subDir = cleanRel?.substringBeforeLast('/', "")?.takeIf { it.isNotBlank() }
+        val targetDir =
+            if (subDir != null) {
+                downloadsDirectory.resolve(subDir).also { dir ->
+                    withContext(Dispatchers.IO) { Files.createDirectories(dir) }
+                }
+            } else {
+                downloadsDirectory
+            }
+        val leafName = cleanRel?.substringAfterLast('/') ?: item.fileName
+        val file = JvmReceivedFile(targetDir, leafName)
         return object : IncomingItemTarget {
             override suspend fun writeChunk(bytes: ByteArray) {
                 runInterruptible { file.output.write(bytes) }

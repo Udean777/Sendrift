@@ -39,11 +39,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import id.sendrift.com.features.transfer.data.HistoryEntryGroup
 import id.sendrift.com.features.transfer.data.TransferHistoryRecord
 import id.sendrift.com.features.transfer.data.TransferRecordStatus
+import id.sendrift.com.features.transfer.data.groupHistoryRecords
 import id.sendrift.com.features.transfer.domain.DeviceOS
 import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.presentation.SendriftAction
@@ -110,7 +113,29 @@ internal fun HistoryContent(
     modifier: Modifier = Modifier,
 ) {
     val palette = SendriftThemeExtras.palette
+    val groupedRecords = remember(historyRecords) { groupHistoryRecords(historyRecords) }
     var showClearAllConfirm by remember { mutableStateOf(false) }
+    var selectedGroup by remember { mutableStateOf<HistoryEntryGroup?>(null) }
+
+    val activeGroup = selectedGroup
+    if (activeGroup != null) {
+        AndroidHistoryDetailScreen(
+            group = activeGroup,
+            onBack = { selectedGroup = null },
+            onDelete = {
+                activeGroup.items.forEach { item ->
+                    onAction(SendriftAction.DeleteHistoryRecord(item.id))
+                }
+                selectedGroup = null
+            },
+            onCopyText = onCopyText,
+            onOpenLink = onOpenLink,
+            horizontalPadding = horizontalPadding,
+            bottomPadding = bottomPadding,
+            modifier = modifier,
+        )
+        return
+    }
 
     Column(
         modifier =
@@ -200,7 +225,7 @@ internal fun HistoryContent(
         }
 
         LocalHistorySummaryRow(
-            recordCount = historyRecords.size,
+            recordCount = groupedRecords.size,
             onClearAll = { showClearAllConfirm = true },
         )
 
@@ -213,7 +238,7 @@ internal fun HistoryContent(
             contentPadding = PaddingValues(bottom = bottomPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (historyRecords.isEmpty()) {
+            if (groupedRecords.isEmpty()) {
                 item {
                     EmptyHistoryCard(
                         isFiltered = searchQuery.isNotBlank() || selectedStatusFilter != null,
@@ -225,12 +250,17 @@ internal fun HistoryContent(
                     )
                 }
             } else {
-                items(historyRecords, key = { it.id }, contentType = { "history_record" }) { record ->
+                items(groupedRecords, key = { it.id }, contentType = { "history_record" }) { group ->
                     HistoryRecordRow(
-                        record = record,
+                        group = group,
+                        onClick = { selectedGroup = group },
                         onCopyText = onCopyText,
                         onOpenLink = onOpenLink,
-                        onDelete = { onAction(SendriftAction.DeleteHistoryRecord(record.id)) },
+                        onDelete = {
+                            group.items.forEach { item ->
+                                onAction(SendriftAction.DeleteHistoryRecord(item.id))
+                            }
+                        },
                         modifier = Modifier.animateItem(),
                     )
                 }

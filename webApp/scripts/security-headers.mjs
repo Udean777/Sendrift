@@ -34,6 +34,8 @@ const policy = [
   "font-src 'self'",
   "img-src 'self' data: blob:",
   "media-src 'self' blob:",
+  "frame-src 'self' blob:",
+  "object-src 'self' blob:",
   "manifest-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   `script-src 'self' ${[...scriptHashes].sort().join(' ')}`,
