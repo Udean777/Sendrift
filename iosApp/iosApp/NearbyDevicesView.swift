@@ -19,15 +19,11 @@ struct NearbyDevicesView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectedPeerId: String? = nil
     @State private var pickerTargetPeer: PeerDevice?
-    @State private var composerTarget: IosComposerTarget?
-    @State private var lastComposerTarget: IosComposerTarget?
     @State private var showFileImporter = false
     @State private var showPhotosPicker = false
     @State private var selectedPhotoItems: [PhotosPickerItem] = []
     @State private var isPreparingMedia = false
     @State private var localNoticeMessage: String?
-    @State private var showRoomDialog = false
-    @State private var roomInput = ""
 
     private var peers: [PeerDevice] { state.discoveredPeers }
     private var discoveryStatus: DiscoveryStatus { state.discoveryStatus }
@@ -50,6 +46,8 @@ struct NearbyDevicesView: View {
             return false
         }
     }
+
+    @Environment(WorkspaceModals.self) private var modals
 
     var body: some View {
         Group {
@@ -88,66 +86,6 @@ struct NearbyDevicesView: View {
             let items = buildTransferItems(from: urls)
             if !items.isEmpty {
                 onAction(SendriftActionPrepareSendFiles(peer: targetPeer, items: items))
-            }
-        }
-        .onChange(of: composerTarget?.id) { _, _ in
-            if let composerTarget {
-                lastComposerTarget = composerTarget
-            }
-        }
-        .overlay {
-            let currentComposer = composerTarget ?? lastComposerTarget
-            SendriftModalOverlay(
-                isPresented: composerTarget != nil,
-                presentation: .adaptive,
-                dismissible: true,
-                onDismiss: { composerTarget = nil }
-            ) {
-                if let target = currentComposer {
-                    TextComposerSheetView(
-                        peer: target.peer,
-                        mode: target.mode,
-                        onCancel: { composerTarget = nil },
-                        onSend: { rawText in
-                            composerTarget = nil
-                            let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
-                            let item = TransferModelsKt.createTextTransferItem(
-                                id: "text-\(nowMs)",
-                                rawText: rawText
-                            )
-                            onAction(SendriftActionPrepareSendFiles(peer: target.peer, items: [item]))
-                        }
-                    )
-                }
-            }
-        }
-        .overlay {
-            SendriftAlertModal(
-                isPresented: showRoomDialog,
-                title: "Join with an invitation",
-                description: "Enter the 6-character code shown on the other device.",
-                confirmLabel: "Join room",
-                onDismiss: { showRoomDialog = false },
-                onConfirm: {
-                    showRoomDialog = false
-                    onAction(SendriftActionSetRelayRoom(code: roomInput))
-                }
-            ) {
-                TextField("Invitation link or code", text: $roomInput)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .font(.body.monospaced())
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 44)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(SendriftColors.canvas)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .stroke(SendriftColors.outline, lineWidth: 1)
-                    )
-                    .accessibilityLabel("Invitation link or code")
             }
         }
         .overlay(alignment: .bottom) {
@@ -205,8 +143,8 @@ struct NearbyDevicesView: View {
                         Text("Sendrift will switch rooms when this transfer ends.").font(.caption)
                     }
                     Button("Join with an invitation") {
-                        roomInput = state.relayRoomCode.flatMap { $0.count == 6 ? $0 : nil } ?? ""
-                        showRoomDialog = true
+                        modals.roomInput = state.relayRoomCode.flatMap { $0.count == 6 ? $0 : nil } ?? ""
+                        modals.showRoomDialog = true
                     }
                     if state.privateRelayEnabled {
                         Button("Create private invitation") {
@@ -400,7 +338,7 @@ struct NearbyDevicesView: View {
                     horizontal: horizontalTile
                 ) {
                     guard let peer = selectedPeer else { return }
-                    composerTarget = IosComposerTarget(id: "\(peer.id)-note", peer: peer, mode: .note)
+                    modals.composerTarget = IosComposerTarget(id: "\(peer.id)-note", peer: peer, mode: .note)
                 }
 
                 sendTileButton(
@@ -412,7 +350,7 @@ struct NearbyDevicesView: View {
                     horizontal: horizontalTile
                 ) {
                     guard let peer = selectedPeer else { return }
-                    composerTarget = IosComposerTarget(id: "\(peer.id)-link", peer: peer, mode: .link)
+                    modals.composerTarget = IosComposerTarget(id: "\(peer.id)-link", peer: peer, mode: .link)
                 }
             }
         }

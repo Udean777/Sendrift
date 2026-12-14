@@ -124,8 +124,6 @@ struct TextComposerSheetView: View {
                     .foregroundStyle(SendriftColors.sage)
             }
 
-            Spacer(minLength: 8)
-
             HStack(spacing: 12) {
                 Button(action: onCancel) {
                     Text("Cancel")
@@ -158,7 +156,6 @@ struct TextComposerSheetView: View {
             }
         }
         .padding(20)
-        .background(SendriftColors.canvas.ignoresSafeArea())
         .task(id: pasteFeedback) {
             guard pasteFeedback != nil else { return }
             try? await Task.sleep(for: .seconds(1.8))

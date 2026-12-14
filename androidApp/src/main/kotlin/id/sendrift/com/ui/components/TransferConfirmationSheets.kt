@@ -112,11 +112,7 @@ private fun ConfirmationTransferPrompt(
         }
 
     Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .imePadding(),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         // Contextual Task Header
         Row(

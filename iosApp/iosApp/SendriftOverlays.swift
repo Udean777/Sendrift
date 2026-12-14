@@ -124,11 +124,11 @@ struct SendriftModalOverlay<ModalContent: View>: View {
         GeometryReader { proxy in
             let useDialog: Bool = {
                 switch presentation {
-                case .dialog: return true
+                case .dialog, .adaptive: return true
                 case .sheet: return false
-                case .adaptive: return proxy.size.width >= 600
                 }
             }()
+            let dialogOuterPadding: CGFloat = proxy.size.width >= 600 ? 20 : 16
 
             if isPresented {
                 ZStack(alignment: useDialog ? .center : .bottom) {
@@ -146,6 +146,8 @@ struct SendriftModalOverlay<ModalContent: View>: View {
                     if useDialog {
                         content()
                             .frame(maxWidth: 420)
+                            .frame(maxHeight: proxy.size.height * 0.88)
+                            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                             .background(
                                 RoundedRectangle(cornerRadius: 20, style: .continuous)
                                     .fill(SendriftColors.surface)
@@ -155,7 +157,7 @@ struct SendriftModalOverlay<ModalContent: View>: View {
                                     .stroke(SendriftColors.border, lineWidth: 1)
                             )
                             .shadow(color: Color.black.opacity(0.24), radius: 24, x: 0, y: 12)
-                            .padding(20)
+                            .padding(dialogOuterPadding)
                             .transition(
                                 reduceMotion
                                     ? .opacity

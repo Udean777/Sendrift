@@ -34,7 +34,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,12 +59,12 @@ import java.util.Date
 @Composable
 internal fun HistoryPane(
     state: SendriftUiState,
+    modals: WorkspaceModals,
     dispatch: (SendriftAction) -> Unit,
     modifier: Modifier = Modifier,
     viewport: DesktopViewport = DesktopViewport.EXPANDED,
 ) {
     val palette = DesktopThemeExtras.palette
-    var showClearAllConfirm by remember { mutableStateOf(false) }
     val query = state.searchQuery.trim().lowercase()
     val filtered =
         state.historyRecords.filter { record ->
@@ -144,7 +143,7 @@ internal fun HistoryPane(
                                     interactionSource = clearInteraction,
                                     indication = androidx.compose.material3.ripple(),
                                     role = Role.Button,
-                                    onClick = { showClearAllConfirm = true },
+                                    onClick = { modals.showClearAllConfirm = true },
                                 ),
                         shape = CircleShape,
                         color = if (clearHovered) palette.danger else palette.dangerContainer,
@@ -221,19 +220,6 @@ internal fun HistoryPane(
             }
         }
     }
-
-    DesktopAlertModal(
-        visible = showClearAllConfirm,
-        title = "Clear transfer history?",
-        description = "This permanently clears the transfer list. Files you saved stay where they are.",
-        confirmLabel = "Clear all",
-        destructive = true,
-        onDismiss = { showClearAllConfirm = false },
-        onConfirm = {
-            showClearAllConfirm = false
-            dispatch(SendriftAction.ClearAllHistory)
-        },
-    )
 }
 
 @Composable
@@ -243,7 +229,6 @@ private fun HistorySearchField(
     modifier: Modifier = Modifier,
 ) {
     val palette = DesktopThemeExtras.palette
-    var showClearAllConfirm by remember { mutableStateOf(false) }
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,

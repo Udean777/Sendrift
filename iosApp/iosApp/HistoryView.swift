@@ -14,7 +14,6 @@ struct HistoryView: View {
 
     @Environment(\.openURL) private var openURL
     @State private var copiedRecordId: String?
-    @State private var showClearAllConfirm = false
 
     private static let dateFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -22,6 +21,8 @@ struct HistoryView: View {
         formatter.timeStyle = .short
         return formatter
     }()
+
+    @Environment(WorkspaceModals.self) private var modals
 
     var body: some View {
         ScrollView {
@@ -117,22 +118,6 @@ struct HistoryView: View {
             .padding(.top, 4)
             .padding(.bottom, bottomPadding)
         }
-        .overlay {
-            SendriftAlertModal(
-                isPresented: showClearAllConfirm,
-                title: "Clear transfer history?",
-                description: "This permanently clears the transfer list. Files you saved stay where they are.",
-                confirmLabel: "Clear all",
-                destructive: true,
-                onDismiss: { showClearAllConfirm = false },
-                onConfirm: {
-                    showClearAllConfirm = false
-                    onAction(SendriftActionClearAllHistory.shared)
-                }
-            ) {
-                EmptyView()
-            }
-        }
     }
 
     private func filterChip(title: String, status: TransferRecordStatus?) -> some View {
@@ -174,7 +159,7 @@ struct HistoryView: View {
             if !historyRecords.isEmpty {
                 Button {
                     SendriftHaptics.selection()
-                    showClearAllConfirm = true
+                    modals.showClearAllConfirm = true
                 } label: {
                     Text("Clear all")
                         .font(.caption.weight(.semibold))

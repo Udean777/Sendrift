@@ -12,6 +12,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -46,7 +47,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -218,16 +221,17 @@ fun DesktopModalOverlay(
 ) {
     val focusRequester = remember { FocusRequester() }
 
-    LaunchedEffect(visible) {
-        if (visible) {
-            runCatching { focusRequester.requestFocus() }
-        }
-    }
-
     Box(
         modifier =
             Modifier
                 .fillMaxSize()
+                .focusProperties {
+                    onExit = {
+                        if (visible && requestedFocusDirection in listOf(FocusDirection.Next, FocusDirection.Previous)) {
+                            cancelFocusChange()
+                        }
+                    }
+                }.focusGroup()
                 .onPreviewKeyEvent { event ->
                     if (visible && dismissible && event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
                         onDismiss()
@@ -271,6 +275,9 @@ fun DesktopModalOverlay(
                     ),
             modifier = Modifier.align(Alignment.Center).padding(24.dp),
         ) {
+            LaunchedEffect(visible) {
+                if (visible) focusRequester.requestFocus()
+            }
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.background,

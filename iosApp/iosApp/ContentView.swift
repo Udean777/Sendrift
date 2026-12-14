@@ -40,7 +40,17 @@ private struct ConfirmationSheetItem: Identifiable {
     let expiresAtMs: Int64
 }
 
+@Observable
+final class WorkspaceModals {
+    var composerTarget: IosComposerTarget?
+    var lastComposerTarget: IosComposerTarget?
+    var showRoomDialog = false
+    var roomInput = ""
+    var showClearAllConfirm = false
+}
+
 struct ContentView: View {
+    @State private var modals = WorkspaceModals()
     let dispatch: (SendriftAction) -> Void
     @Environment(\.colorScheme) private var systemColorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -149,47 +159,11 @@ struct ContentView: View {
                     .transition(SendriftMotion.toastTransition(reduceMotion: reduceMotion))
                 }
             }
-            .overlay {
-                let currentPrompt = confirmationItem ?? lastConfirmationItem
-                SendriftModalOverlay(
-                    isPresented: confirmationItem != nil,
-                    presentation: .adaptive,
-                    dismissible: currentPrompt?.isIncoming == false,
-                    onDismiss: {
-                        if let current = confirmationItem {
-                            if current.isIncoming {
-                                dispatch(SendriftActionDeclineTransfer(sessionId: current.session.sessionId))
-                            } else {
-                                dispatch(SendriftActionCancelSendConfirmation(sessionId: current.session.sessionId))
-                            }
-                        }
-                    }
-                ) {
-                    if let item = currentPrompt {
-                        ConfirmationTransferSheetView(
-                            session: item.session,
-                            localDeviceName: localDeviceName,
-                            isIncoming: item.isIncoming,
-                            verificationCode: item.verificationCode,
-                            expiresAtMs: item.expiresAtMs,
-                            onPrimary: {
-                                if item.isIncoming {
-                                    dispatch(SendriftActionAcceptTransfer(sessionId: item.session.sessionId))
-                                } else {
-                                    dispatch(SendriftActionConfirmSend(sessionId: item.session.sessionId))
-                                }
-                            },
-                            onSecondary: {
-                                if item.isIncoming {
-                                    dispatch(SendriftActionDeclineTransfer(sessionId: item.session.sessionId))
-                                } else {
-                                    dispatch(SendriftActionCancelSendConfirmation(sessionId: item.session.sessionId))
-                                }
-                            }
-                        )
-                    }
-                }
-            }
+            .environment(modals)
+            .allowsHitTesting(!workspaceModalActive && confirmationItem == nil)
+            .accessibilityHidden(workspaceModalActive || confirmationItem != nil)
+            .overlay { workspaceOverlays }
+            .overlay { if !updateSheetPresented { transferOverlay } }
             .onChange(of: confirmationItem?.id) { _, _ in
                 if let confirmationItem {
                     lastConfirmationItem = confirmationItem
@@ -221,11 +195,149 @@ struct ContentView: View {
             }
         }
         .tint(SendriftColors.terracotta)
-        .sheet(isPresented: $updateSheetPresented) {
-            UpdateSheetView()
+        .overlay {
+            SendriftModalOverlay(
+                isPresented: updateSheetPresented,
+                presentation: .dialog,
+                dismissible: confirmationItem == nil,
+                onDismiss: { updateSheetPresented = false }
+            ) {
+                UpdateSheetView(onClose: { updateSheetPresented = false })
+            }
+            .overlay { transferOverlay }
         }
         .task {
             await observableStore.observeLifecycle()
+        }
+    }
+
+    private var workspaceModalActive: Bool {
+        modals.composerTarget != nil || modals.showRoomDialog || modals.showClearAllConfirm
+    }
+
+    private var workspaceOverlays: some View {
+        @Bindable var modals = modals
+        return Color.clear
+            .allowsHitTesting(false)
+            .onChange(of: modals.composerTarget?.id) { _, _ in
+                if let target = modals.composerTarget {
+                    modals.lastComposerTarget = target
+                }
+            }
+            .overlay {
+                let currentComposer = modals.composerTarget ?? modals.lastComposerTarget
+                SendriftModalOverlay(
+                    isPresented: modals.composerTarget != nil,
+                    presentation: .adaptive,
+                    dismissible: true,
+                    onDismiss: { modals.composerTarget = nil }
+                ) {
+                    if let target = currentComposer {
+                        TextComposerSheetView(
+                            peer: target.peer,
+                            mode: target.mode,
+                            onCancel: { modals.composerTarget = nil },
+                            onSend: { rawText in
+                                modals.composerTarget = nil
+                                let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+                                let item = TransferModelsKt.createTextTransferItem(
+                                    id: "text-\(nowMs)",
+                                    rawText: rawText
+                                )
+                                dispatch(SendriftActionPrepareSendFiles(peer: target.peer, items: [item]))
+                            }
+                        )
+                    }
+                }
+            }
+            .overlay {
+                SendriftAlertModal(
+                    isPresented: modals.showRoomDialog,
+                    title: "Join with an invitation",
+                    description: "Enter the 6-character code shown on the other device.",
+                    confirmLabel: "Join room",
+                    onDismiss: { modals.showRoomDialog = false },
+                    onConfirm: {
+                        modals.showRoomDialog = false
+                        dispatch(SendriftActionSetRelayRoom(code: modals.roomInput))
+                    }
+                ) {
+                    TextField("Invitation link or code", text: $modals.roomInput)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .font(.body.monospaced())
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 44)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(SendriftColors.canvas)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(SendriftColors.outline, lineWidth: 1)
+                        )
+                        .accessibilityLabel("Invitation link or code")
+                }
+            }
+            .overlay {
+                SendriftAlertModal(
+                    isPresented: modals.showClearAllConfirm,
+                    title: "Clear transfer history?",
+                    description: "This permanently clears the transfer list. Files you saved stay where they are.",
+                    confirmLabel: "Clear all",
+                    destructive: true,
+                    onDismiss: { modals.showClearAllConfirm = false },
+                    onConfirm: {
+                        modals.showClearAllConfirm = false
+                        dispatch(SendriftActionClearAllHistory.shared)
+                    }
+                ) {
+                    EmptyView()
+                }
+            }
+            .disabled(confirmationItem != nil)
+            .accessibilityHidden(confirmationItem != nil)
+    }
+
+    @ViewBuilder private var transferOverlay: some View {
+        let currentPrompt = confirmationItem ?? lastConfirmationItem
+        SendriftModalOverlay(
+            isPresented: confirmationItem != nil,
+            presentation: .adaptive,
+            dismissible: currentPrompt?.isIncoming == false,
+            onDismiss: {
+                if let current = confirmationItem {
+                    if current.isIncoming {
+                        dispatch(SendriftActionDeclineTransfer(sessionId: current.session.sessionId))
+                    } else {
+                        dispatch(SendriftActionCancelSendConfirmation(sessionId: current.session.sessionId))
+                    }
+                }
+            }
+        ) {
+            if let item = currentPrompt {
+                ConfirmationTransferSheetView(
+                    session: item.session,
+                    localDeviceName: localDeviceName,
+                    isIncoming: item.isIncoming,
+                    verificationCode: item.verificationCode,
+                    expiresAtMs: item.expiresAtMs,
+                    onPrimary: {
+                        if item.isIncoming {
+                            dispatch(SendriftActionAcceptTransfer(sessionId: item.session.sessionId))
+                        } else {
+                            dispatch(SendriftActionConfirmSend(sessionId: item.session.sessionId))
+                        }
+                    },
+                    onSecondary: {
+                        if item.isIncoming {
+                            dispatch(SendriftActionDeclineTransfer(sessionId: item.session.sessionId))
+                        } else {
+                            dispatch(SendriftActionCancelSendConfirmation(sessionId: item.session.sessionId))
+                        }
+                    }
+                )
+            }
         }
     }
 }
