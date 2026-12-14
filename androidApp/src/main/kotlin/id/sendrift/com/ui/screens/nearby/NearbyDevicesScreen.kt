@@ -48,12 +48,12 @@ import id.sendrift.com.ui.AndroidViewport
 import id.sendrift.com.ui.SendriftAlertModal
 import id.sendrift.com.ui.SendriftCard
 import id.sendrift.com.ui.SendriftIcons
-import id.sendrift.com.ui.components.QrCodeImage
-import id.sendrift.com.ui.components.QrScannerDialog
 import id.sendrift.com.ui.SendriftMessage
 import id.sendrift.com.ui.SendriftMessageTone
 import id.sendrift.com.ui.SendriftModalOverlay
 import id.sendrift.com.ui.SendriftThemeExtras
+import id.sendrift.com.ui.components.QrCodeImage
+import id.sendrift.com.ui.components.QrScannerDialog
 import id.sendrift.com.ui.readClipboardPlainText
 import id.sendrift.com.ui.resolveTransferItems
 import id.sendrift.com.ui.screens.transfer.TransferStrip

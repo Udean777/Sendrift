@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { generateRoomCode, normalizeRoomCode } from '../../../lib/transfer/models';
-import { createPrivateInvite, parsePrivateInvite, formatPrivateInvite } from '../../../lib/webrtc/privateRelay';
+import { createPrivateInvite, parsePrivateInvite, formatPrivateInvite, isPrivateRelaySupported } from '../../../lib/webrtc/privateRelay';
 import QRCode from 'qrcode';
 import type { RoomMode } from '../../../lib/webrtc/signalingClient';
 import type { ToastTone } from '../shell/SendriftOverlays';
@@ -120,7 +120,7 @@ export function useRoomNavigation({
   );
 
   const generateRoom = useCallback(() => {
-    if (!privateRelayEnabled) {
+    if (!privateRelayEnabled || !isPrivateRelaySupported(signalingUrl)) {
       joinRoom(generateRoomCode());
       return;
     }
@@ -142,8 +142,11 @@ export function useRoomNavigation({
         onSwitchRoom(invite.host);
         url.hash = '';
         window.history.replaceState({}, '', url.toString());
-      } catch {
-        if (requested === revision.current) onToast('Couldn’t create a private invitation.', 'error');
+      } catch (error) {
+        if (requested === revision.current) {
+          const message = error instanceof Error && error.message ? error.message : 'Couldn’t create a private invitation.';
+          onToast(message, 'error');
+        }
       }
     })();
   }, [signalingUrl, privateRelayEnabled, joinRoom, onSwitchRoom, onToast]);

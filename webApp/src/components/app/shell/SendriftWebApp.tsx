@@ -7,6 +7,7 @@ import {
 import { ApprovalModal } from '../modals/ApprovalModal';
 import { DevicesPanel } from '../devices/DevicesPanel';
 import { HistoryPanel } from '../history/HistoryPanel';
+import { isPrivateRelaySupported } from '../../../lib/webrtc/privateRelay';
 import { SendriftToastViewport } from './SendriftOverlays';
 import { SettingsModal } from '../modals/SettingsModal';
 import { TransferPanel, TransferStrip } from '../transfer/TransferPanel';
@@ -261,7 +262,7 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
         roomCodeInput={room.roomCodeInput}
         canCopyInvite={Boolean(room.inviteQr || (room.activeRoomCode && !room.privateRoom))}
         inviteQr={room.inviteQr}
-        privateRelayEnabled={workspace.privateRelayEnabled}
+        privateRelayEnabled={workspace.privateRelayEnabled && isPrivateRelaySupported(signalingUrl)}
         onCopyInviteCode={room.copyInviteCode}
         inviteCopied={room.inviteCopied}
         darkTheme={workspace.darkTheme}

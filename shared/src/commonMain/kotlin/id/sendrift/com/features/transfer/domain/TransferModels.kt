@@ -96,9 +96,10 @@ fun sanitizeRelativePath(raw: String?): String? {
 fun extractRootFolderName(items: List<TransferItem>): String? {
     if (items.isEmpty()) return null
     val roots =
-        items.mapNotNull { item ->
-            sanitizeRelativePath(item.relativePath)?.substringBefore('/')?.takeIf { it.isNotBlank() }
-        }.toSet()
+        items
+            .mapNotNull { item ->
+                sanitizeRelativePath(item.relativePath)?.substringBefore('/')?.takeIf { it.isNotBlank() }
+            }.toSet()
     return if (roots.size == 1 && items.all { sanitizeRelativePath(it.relativePath) != null }) {
         roots.first()
     } else {

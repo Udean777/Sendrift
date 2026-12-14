@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import platform.Foundation.NSDate
-import platform.Foundation.NSLock
 import platform.Foundation.timeIntervalSince1970
 import platform.Network.nw_connection_cancel
 import platform.Network.nw_connection_create

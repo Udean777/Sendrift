@@ -1,5 +1,5 @@
 import type { WebPeerDevice } from '../transfer/models';
-import { isPrivateRelayPeer, parsePrivateInvite, privatePayload, PrivateRelayCipher } from './privateRelay';
+import { isPrivateRelayPeer, parsePrivateInvite, privatePayload, PrivateRelayCipher, resolveLocalSignalingUrl } from './privateRelay';
 import {
   decodeRelayBinaryEnvelope,
   encodeRelayBinaryEnvelope,
@@ -143,7 +143,7 @@ export class SignalingClient {
   }
 
   private buildSocketUrl(): string {
-    const base = new URL(this.options.signalingUrl, window.location.href);
+    const base = new URL(resolveLocalSignalingUrl(this.options.signalingUrl), window.location.href);
     const invite = parsePrivateInvite(this.roomCode ?? '');
     if (invite && this.privateCipher) {
       if (base.protocol !== 'wss:' && !['localhost', '127.0.0.1'].includes(base.hostname)) {

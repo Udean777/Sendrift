@@ -89,8 +89,9 @@ internal fun DesktopHistoryDetailScreen(
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
+                val directionLabel = if (group.isIncoming) "Received from" else "Sent to"
                 Text(
-                    text = "${if (group.isIncoming) "Received from" else "Sent to"} ${group.peerName} (${group.peerOs.name}) · ${group.status.name}",
+                    text = "$directionLabel ${group.peerName} (${group.peerOs.name}) · ${group.status.name}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -293,7 +294,9 @@ private fun loadDesktopImagePreview(
         val file = File(URI.create(savedUri))
         if (!file.exists()) return null
         runCatching {
-            org.jetbrains.skia.Image.makeFromEncoded(file.readBytes()).toComposeImageBitmap()
+            org.jetbrains.skia.Image
+                .makeFromEncoded(file.readBytes())
+                .toComposeImageBitmap()
         }.getOrNull() ?: ImageIO.read(file)?.toComposeImageBitmap()
     }.getOrNull()
 }

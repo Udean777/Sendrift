@@ -1,7 +1,5 @@
 package id.sendrift.com.desktop.ui
 
-import id.sendrift.com.desktop.ui.devices.WorkspaceModals
-
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -37,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import id.sendrift.com.desktop.BuildVersion
+import id.sendrift.com.desktop.ui.devices.WorkspaceModals
 import id.sendrift.com.desktop.ui.shell.CompactWorkspaceShell
 import id.sendrift.com.desktop.ui.shell.WideWorkspaceShell
 import id.sendrift.com.desktop.ui.transfer.ApprovalDialog
@@ -355,6 +354,8 @@ private fun File.toTransferItem(relativePath: String? = null): TransferItem {
         mimeType = Files.probeContentType(path) ?: "application/octet-stream",
         sizeBytes = Files.size(path),
         localUri = path.toUri().toString(),
-        relativePath = id.sendrift.com.features.transfer.domain.sanitizeRelativePath(relativePath),
+        relativePath =
+            id.sendrift.com.features.transfer.domain
+                .sanitizeRelativePath(relativePath),
     )
 }

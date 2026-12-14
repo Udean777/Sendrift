@@ -171,8 +171,7 @@ async function handlePrivateRelay(request: Request, env: Env, url: URL): Promise
     return new Response('Too many connection attempts', { status: 429, headers: corsHeaders({ 'Retry-After': '10' }) });
   }
   if (request.method === 'POST' && url.pathname === '/v2/pairs') {
-    const contentLength = Number(request.headers.get('Content-Length') ?? '0');
-    if (request.body !== null || (Number.isFinite(contentLength) && contentLength > 0)) {
+    if (await hasNonEmptyBody(request)) {
       return new Response('Invalid request', { status: 400, headers: corsHeaders() });
     }
     // Pair creation churns a Durable Object per request, so it needs a tighter budget than upgrades.
@@ -209,5 +208,24 @@ async function handlePrivateRelay(request: Request, env: Env, url: URL): Promise
       error: err instanceof Error ? err.message : 'unknown',
     }));
     return new Response('Private relay unavailable', { status: 503 });
+  }
+}
+
+async function hasNonEmptyBody(request: Request): Promise<boolean> {
+  const contentLength = Number(request.headers.get('Content-Length') ?? '0');
+  if (Number.isFinite(contentLength) && contentLength > 0) return true;
+  if (request.body === null) return false;
+  const reader = request.body.getReader();
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return false;
+      if (value && value.byteLength > 0) {
+        await reader.cancel();
+        return true;
+      }
+    }
+  } finally {
+    reader.releaseLock();
   }
 }

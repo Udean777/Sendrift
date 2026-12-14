@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import id.sendrift.com.features.transfer.data.HistoryEntryGroup
 import id.sendrift.com.features.transfer.data.TransferRecordStatus
 import id.sendrift.com.features.transfer.domain.TransferItemKind
@@ -62,7 +63,8 @@ internal fun AndroidHistoryDetailScreen(
     val activeItem = group.items.firstOrNull { it.id == selectedItemId } ?: group.items.firstOrNull()
     val dateStr =
         remember(group.createdAt) {
-            java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+            java.text.DateFormat
+                .getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
                 .format(java.util.Date(group.createdAt))
         }
 
@@ -251,7 +253,9 @@ internal fun AndroidHistoryDetailScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = "${activeItem.mimeType.ifBlank { "application/octet-stream" }} · ${formatBytes(activeItem.sizeBytes)}",
+                                text = "${activeItem.mimeType.ifBlank { "application/octet-stream" }} · ${formatBytes(
+                                    activeItem.sizeBytes,
+                                )}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -350,7 +354,10 @@ private fun formatDurationMs(durationMs: Long): String {
     return if (minutes > 0L) "${minutes}m ${seconds}s" else "${seconds}s"
 }
 
-private fun formatAverageSpeed(totalBytes: Long, durationMs: Long): String {
+private fun formatAverageSpeed(
+    totalBytes: Long,
+    durationMs: Long,
+): String {
     if (totalBytes <= 0L || durationMs <= 0L) return "—"
     val bytesPerSec = (totalBytes.toDouble() * 1000.0 / durationMs.toDouble()).toLong().coerceAtLeast(1L)
     return "${formatBytes(bytesPerSec)}/s"
@@ -369,16 +376,24 @@ private fun loadAndroidImagePreview(
     val isImage = mimeType.startsWith("image/", ignoreCase = true) || ext in androidImageExtensions
     if (savedUri.isNullOrBlank() || !isImage) return null
     return runCatching {
-        val uri = android.net.Uri.parse(savedUri)
-        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        val uri = savedUri.toUri()
+        val bounds =
+            android.graphics.BitmapFactory
+                .Options()
+                .apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use { stream ->
             android.graphics.BitmapFactory.decodeStream(stream, null, bounds)
         }
         val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
         val sample = if (maxDim > 640) (maxDim / 320).coerceAtLeast(1) else 1
-        val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+        val opts =
+            android.graphics.BitmapFactory
+                .Options()
+                .apply { inSampleSize = sample }
         context.contentResolver.openInputStream(uri)?.use { stream ->
-            android.graphics.BitmapFactory.decodeStream(stream, null, opts)?.asImageBitmap()
+            android.graphics.BitmapFactory
+                .decodeStream(stream, null, opts)
+                ?.asImageBitmap()
         }
     }.getOrNull()
 }

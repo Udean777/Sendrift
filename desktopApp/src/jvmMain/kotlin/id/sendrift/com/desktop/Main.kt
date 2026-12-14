@@ -166,7 +166,9 @@ fun main() {
                                                         .filter { it.isFile }
                                                         .map { file ->
                                                             val rel =
-                                                                "${root.name}/${file.relativeTo(root).path.replace(File.separatorChar, '/')}"
+                                                                "${root.name}/${file.relativeTo(
+                                                                    root,
+                                                                ).path.replace(File.separatorChar, '/')}"
                                                             file to rel
                                                         }.toList()
                                                 } else {

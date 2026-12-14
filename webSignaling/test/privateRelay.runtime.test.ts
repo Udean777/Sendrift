@@ -119,6 +119,13 @@ describe('private relay Worker', () => {
   });
 
   it('caps pair creation per IP address and rejects non-empty POST bodies', async () => {
+    const emptyBody = await workerFetch(service + '/v2/pairs', {
+      method: 'POST',
+      headers: { ...headers, 'CF-Connecting-IP': '198.51.100.78' },
+      body: new ReadableStream({ start(controller) { controller.close(); } }),
+    });
+    expect(emptyBody.status).toBe(200);
+
     const badBody = await workerFetch(service + '/v2/pairs', {
       method: 'POST',
       headers,

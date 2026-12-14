@@ -1,13 +1,13 @@
 package id.sendrift.com.features.transfer.data
 
-import id.sendrift.com.features.transfer.domain.DeviceOS
 import dev.whyoleg.cryptography.CryptographyProvider
 import dev.whyoleg.cryptography.algorithms.SHA256
+import id.sendrift.com.features.transfer.domain.DeviceOS
 import id.sendrift.com.features.transfer.domain.PeerDevice
-import id.sendrift.com.features.transfer.domain.sanitizeRelativePath
 import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.domain.TransferSession
+import id.sendrift.com.features.transfer.domain.sanitizeRelativePath
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -167,7 +167,11 @@ internal data class WireFileEnd(
 )
 
 internal class StreamingSha256 {
-    private val hashFunction = CryptographyProvider.Default.get(SHA256).hasher().createHashFunction()
+    private val hashFunction =
+        CryptographyProvider.Default
+            .get(SHA256)
+            .hasher()
+            .createHashFunction()
 
     fun update(
         bytes: ByteArray,

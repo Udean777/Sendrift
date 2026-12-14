@@ -42,12 +42,9 @@ import androidx.compose.ui.unit.dp
 import id.sendrift.com.desktop.ui.DesktopAlertModal
 import id.sendrift.com.desktop.ui.DesktopIcons
 import id.sendrift.com.desktop.ui.DesktopThemeExtras
-import id.sendrift.com.desktop.ui.DesktopTooltip
 import id.sendrift.com.desktop.ui.DesktopViewport
 import id.sendrift.com.desktop.ui.QrCodeImage
 import id.sendrift.com.desktop.ui.SendriftCard
-import id.sendrift.com.desktop.ui.StatusPill
-import id.sendrift.com.desktop.ui.desktopInteractive
 import id.sendrift.com.desktop.ui.devices.ComposerKind
 import id.sendrift.com.desktop.ui.devices.DiscoveryFailureBanner
 import id.sendrift.com.desktop.ui.devices.PeerDeviceTile
