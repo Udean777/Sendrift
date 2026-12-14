@@ -33,7 +33,7 @@ flowchart LR
     subgraph Web["Web & Signaling"]
         WebUI["webApp (/app)<br/>Astro 5 + React 19 + IndexedDB"]
         WebRTC["PeerTransferEngine<br/>WebRTC DataChannels + Relay"]
-        Signal["webSignaling<br/>Cloudflare Worker + Durable Objects"]
+        Signal["webSignaling<br/>Cloudflare Worker + SignalingRoom / PrivateRelayRoom"]
     end
 
     AndroidUI --> Store
@@ -88,29 +88,33 @@ sequenceDiagram
     participant Signal as webSignaling (Worker + SignalingRoom DO)
     actor PeerB as Browser / Native App B
 
-    Note over PeerA,PeerB: Connect to /ws (auto-LAN IP hash or ?room=XXXXXX)
-    PeerA->>Signal: WebSocket register (deviceId, name, os)
-    PeerB->>Signal: WebSocket register (deviceId, name, os)
-    Signal-->>PeerA: room-state / peer-joined
-    Signal-->>PeerB: room-state / peer-joined
+    Note over PeerA,PeerB: Automatic discovery by public IP hash or legacy 6-character room
+    PeerA->>Signal: Upgrade /ws with device metadata in query parameters
+    Signal-->>PeerA: welcome, peers
+    PeerB->>Signal: Upgrade /ws with device metadata in query parameters
+    Signal-->>PeerB: welcome, peers
+    Signal-->>PeerA: peer-joined
     alt Browser <-> Browser (WebRTC)
         PeerA->>Signal: SDP offer / ICE candidates
         Signal->>PeerB: Forward SDP / ICE
-        PeerA<<-->>PeerB: Encrypted WebRTC DataChannel (64 KB chunks)
+        PeerA<<-->>PeerB: Encrypted WebRTC DataChannel (16 KiB chunks)
     else Native <-> Web or Restricted Network (WebSocket Relay)
         PeerA->>Signal: Binary relay envelope (peerId + offer/chunk)
         Signal->>PeerB: Forward binary relay envelope
-        PeerB->>Signal: Flow-control ACK (every 512 KB, 2 MB window)
+        PeerB->>Signal: Flow-control ACK (every 512 KiB, 2 MiB window)
         Signal->>PeerA: Forward flow-control ACK
     end
 ```
+
+WebSocket relay streams use chunks up to 64 KiB. The Worker applies cumulative room quotas of 64 MiB and 2,048 frames alongside per-window quotas. Automatic discovery and legacy code rooms use separate TLS connections to the Worker.
 
 ### Private relay
 
 Private invitations pair two participants for relay v2. The Worker creates one opaque
 admission token per participant and binds the sockets to one SQLite Durable Object.
 Admission tokens expire after 10 minutes and rotate to a separate resume credential
-when redeemed. The intentionally shared encryption key stays on the devices.
+when redeemed. Clients can share the private invitation as a link or invitation code.
+The web app also supports displaying and scanning the invitation QR code. The intentionally shared encryption key stays on the devices.
 
 Both participants prove possession of the key before either appears as a transfer
 target. HKDF derives separate AES-GCM keys for each direction and reconnect, using

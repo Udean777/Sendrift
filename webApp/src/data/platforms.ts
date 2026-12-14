@@ -37,7 +37,7 @@ export const PLATFORMS: PlatformEntry[] = [
     },
     commands: [],
     notes: [
-      'Find devices on the same network or use a 6-character room code across networks.',
+      'Find devices on the same network or share a private invitation across networks.',
       'Your transfer history stays in this browser.',
     ],
   },
@@ -140,7 +140,7 @@ export const PLATFORMS: PlatformEntry[] = [
     badge: 'Build from source',
     summary:
       'Build Sendrift in Xcode to run it on your iPhone or iPad.',
-    requirements: 'macOS with Xcode 16+ · iOS 16+',
+    requirements: 'macOS with Xcode 16.2+ · iOS 18.2+',
     primaryAction: {
       label: 'View iOS source on GitHub',
       href: 'https://github.com/Udean777/Sendrift',
@@ -188,7 +188,7 @@ export const LANDING_FAQS: FaqEntry[] = [
   {
     question: 'Can I send files without installing the app?',
     answer:
-      'Yes. Open Sendrift Web in your browser. If the other device is on a different network, join the same room on both devices with a 6-character room code.',
+      'Yes. Open Sendrift Web in your browser. If the other device is on a different network, create a private invitation and share it with the other device. Legacy deployments may also support 6-character room codes.',
   },
   {
     question: 'Do I need an account?',

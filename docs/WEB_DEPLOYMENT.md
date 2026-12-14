@@ -7,9 +7,10 @@ This guide covers running **Sendrift Web** (`webApp/` + `webSignaling/`) locally
 ## Architecture Summary
 
 - **`webApp/`**: Astro 5 + Tailwind CSS v4 static site (`/`, `/download`, `/how-it-works`, `/privacy`) with a React 19 island strictly isolated to `/app`.
-- **`webSignaling/`**: Cloudflare Worker + Durable Object (`SignalingRoom` with WebSocket Hibernation API) providing:
+- **`webSignaling/`**: Cloudflare Worker and Durable Objects providing:
   - **Automatic discovery** uses a daily hash of the public IPv4 address or IPv6 /64 prefix from `CF-Connecting-IP` to find potential peers. Keep Cloudflare Pseudo IPv4 header overwriting disabled so the Worker receives the IPv6 address.
-  - **Room codes** let browsers and native apps discover each other across networks. Codes contain six letters or digits.
+  - **Private invitations** use `PrivateRelayRoom` to pair two participants across networks with expiring admission tokens and end-to-end encryption for relayed contents.
+  - **Automatic discovery and legacy rooms** use `SignalingRoom`. Legacy deployments can accept six-letter-or-digit room codes when `LEGACY_RELAY_ENABLED` is enabled.
   - **Transfer paths** include browser-to-browser WebRTC, native-to-native LAN TCP, and WebSocket relay through the Worker. The recipient approves the transfer before data is sent.
 
 ---
@@ -93,7 +94,7 @@ Add these under **Settings -> Secrets and variables -> Actions -> Variables** (o
 
 ---
 
-## 3. Deploy `webApp` to Cloudflare Pages
+### Deploy `webApp` to Cloudflare Pages
 
 Create a Cloudflare Pages project connected to this repository with the following build settings:
 
@@ -120,7 +121,7 @@ Deploy the Worker first and check its `/health` endpoint. On the same Wi-Fi, ope
 
 Use physical devices to verify browser ↔ Android, browser ↔ iOS, browser ↔ desktop, and browser ↔ browser. Send a file, text, and a link in both directions for each pair. Confirm recipient approval and the verification code, and compare file contents. Repeat with two native apps over LAN TCP.
 
-On different networks, create a private invitation. Join with the copied code, link, or QR and test both directions. Try the original invitation after joining, then reconnect through the existing session. Test an expired invitation and verify that a separate room has no access to those participants. Use the built-in STUN path for direct WebRTC. Restrictive networks may need TURN with temporary credentials.
+On different networks, create a private invitation. Join with the copied private invitation code or link, or scan the invitation QR code in Sendrift Web. Test both directions. A private invitation code is distinct from the legacy 6-character room code. Try the original invitation after joining, then reconnect through the existing session. Test an expired invitation and verify that a separate room has no access to those participants. The WebRTC client includes STUN servers. When those cannot establish a direct channel, check that the transfer falls back to the WebSocket relay.
 
 The current discovery counters sample 10% of upgrades by IP family and outcome. Set the optional `DISCOVERY_METRICS_TOKEN` Worker secret to enable durable counters and read them at `GET /metrics/discovery` with an `Authorization: Bearer <token>` header. Invocation logging and automatic tracing are disabled while legacy requests carry identifying query parameters. Use sampled structured logs to inspect upgrade outcomes. Confirm log exports exclude request URLs and headers before enabling any automatic tracing.
 
@@ -128,7 +129,7 @@ The current discovery counters sample 10% of upgrades by IP family and outcome. 
 
 1. Deploy `webSignaling` with `--env preview` and use a separately provisioned `sendrift-preview` Pages project. Verify its Wrangler bindings resolve to the preview Worker and its own Durable Object namespaces. Restrict preview access in the dashboard and use the exact staging Pages origin.
 2. Build staging Pages against its secure signaling URL with CSP in report-only mode. Check the browser console during discovery, private invitations, QR display, approval, media/file save, and text/link receipt. After the staging check succeeds, enable CSP enforcement via `SENDRIFT_ENFORCE_CSP`.
-3. Review the crypto implementation independently. Run the web and Kotlin protocol-vector tests and record physical device results for all four platforms before enabling relay v2 in production by setting `PRIVATE_RELAY_ENABLED` to `true`. Leave `LEGACY_RELAY_ENABLED` enabled during the transition. Verify quotas under simultaneous clients and check rejection, connection, and transfer errors before promoting production settings. The shipped `wrangler.jsonc` already enables private relay in production while legacy stays available, so the cutoff in step 5 is a separate one-line deploy. Pair creation is capped by the `PAIR_CREATION` rate limit (10 per minute per IP) on top of the `WS_ADMISSION` upgrade budget. If the Worker uses an administered zone, verify its WAF rules apply to the signaling hostname and upgrade path.
+3. Review the crypto implementation independently. Run the web and Kotlin protocol-vector tests and record physical device results for all four platforms before promoting production settings. The production configuration in `wrangler.jsonc` enables both `PRIVATE_RELAY_ENABLED` and `LEGACY_RELAY_ENABLED`. Preview enables private relay and disables legacy relay. Verify quotas under simultaneous clients and check rejection, connection, and transfer errors. Pair creation is capped by the `PAIR_CREATION` rate limit (10 per minute per IP) on top of the `WS_ADMISSION` upgrade budget. If the Worker uses an administered zone, verify its WAF rules apply to the signaling hostname and upgrade path.
 4. Publish the hardened clients and announce the legacy sunset **30 days after all four platforms are available**. Track legacy usage and connection errors over the transition.
 5. At the authorized cutoff, set production `LEGACY_RELAY_ENABLED` to `false` and deploy. Check that old code rooms return 410, existing legacy connections can no longer relay, and automatic discovery and local native TCP still work. If a rollback is required after cutoff, select a verified v2 configuration that keeps legacy relay disabled.
 

@@ -24,7 +24,7 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
         How a Sendrift transfer works
       </h1>
       <p class="text-base leading-relaxed text-[var(--sr-muted)]">
-        Open Sendrift on both devices. If you’re on different networks, use a room code to find each other.
+        Open Sendrift on both devices. If you’re on different networks, share a private invitation when your signaling server supports it.
       </p>
     </header>
 
@@ -47,7 +47,7 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
           <div class="min-w-0 rounded-[20px] border border-[var(--sr-border)] bg-[var(--sr-surface)] p-4 sm:p-5">
             <h3 class="text-sm font-bold text-[var(--sr-ink)]">Sendrift Web</h3>
             <p class="mt-2 text-sm leading-relaxed text-[var(--sr-muted)]">
-              Sendrift Web uses a discovery service to find devices. It can group devices on the same network using a daily hash of their public IP information. To connect across networks, enter the same 6-character room code on both devices.
+              Sendrift Web uses a discovery service to find devices. It can group devices on the same network using a daily hash of their public IP information. To connect across networks, create a private invitation in connection settings and share its link, invitation code, or QR code. Deployments with legacy rooms enabled also accept 6-character room codes.
             </p>
           </div>
         </div>
@@ -71,7 +71,7 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
       <section id="streaming" tabindex="-1" class="space-y-3 rounded-lg transition-colors target:bg-[var(--sr-surface-variant)]">
         <h2 class="text-lg font-bold leading-snug text-[var(--sr-ink)] sm:text-xl">3. Follow the transfer</h2>
         <p class="text-sm leading-relaxed text-[var(--sr-muted)]">
-          Once the recipient accepts, both devices can see the progress or cancel the transfer. Native apps can send directly over the local network using TCP. Two browsers can connect over an encrypted WebRTC data channel. Transfers between a browser and an installed app use a WebSocket relay. The relay forwards the contents without saving a copy.
+          Once the recipient accepts, both devices can see the progress or cancel the transfer. Native apps can send directly over the local network using TCP. Two browsers can connect over an encrypted WebRTC data channel. Transfers between a browser and an installed app use a WebSocket relay. The relay forwards the contents without saving a copy. Private invitations protect relayed contents with end-to-end encryption. Legacy rooms use separate TLS connections to the relay.
         </p>
       </section>
 
@@ -85,7 +85,7 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
             <strong class="text-[var(--sr-ink)]">Browser to browser:</strong> Direct peer-to-peer WebRTC transfer without a relay size limit on most networks.
           </li>
           <li>
-            <strong class="text-[var(--sr-ink)]">Web to native or restricted networks:</strong> Uses the encrypted relay, which supports up to ~64 MB (or 1,200 chunks) per room session. For larger transfers, compress your files, send fewer files per batch using a new room, or use the native apps on the same Wi-Fi.
+            <strong class="text-[var(--sr-ink)]">Web to native or restricted networks:</strong> The relay allows up to 64 MiB and 2,048 frames per room, including protocol overhead. Additional rate limits apply. For larger transfers, use a direct connection between native apps on the same Wi-Fi or between two browsers.
           </li>
         </ul>
       </section>

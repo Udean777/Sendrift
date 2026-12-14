@@ -8,7 +8,7 @@
 
 **Send files, notes, and links between your phone, computer, and browser.**
 
-Find nearby devices or connect across networks with a room code. No account required.
+Find nearby devices or connect across networks with a private invitation. No account required.
 
 [![Latest release](https://img.shields.io/github/v/release/Udean777/Sendrift?style=flat-square&label=Latest%20release&logo=github)](https://github.com/Udean777/Sendrift/releases/latest)
 
@@ -30,7 +30,7 @@ Find nearby devices or connect across networks with a room code. No account requ
 | Platform | How to get Sendrift |
 | --- | --- |
 | Android | [Download the APK](https://github.com/Udean777/Sendrift/releases) or follow the [Android guide](docs/INSTALL.md#android). |
-| iOS | [Build from source in Xcode](docs/INSTALL.md#ios-build-from-source-via-xcode). |
+| iOS | [Build from source in Xcode](docs/INSTALL.md#ios-build-from-source-via-xcode) for iOS 18.2 or later. |
 | macOS | [Install on Apple Silicon](docs/INSTALL.md#macos-apple-silicon-arm64-macos-13) with Homebrew, the installer script, or a DMG. |
 | Windows | [Install with the x64 EXE](docs/INSTALL.md#windows-x64). |
 | Linux | [Install on Debian or Ubuntu](docs/INSTALL.md#linux-debian--ubuntu-x86_64) with the x64 DEB or installer script. |
@@ -38,7 +38,7 @@ Find nearby devices or connect across networks with a room code. No account requ
 
 ## Send your first file
 
-1. Open Sendrift on both devices. Pick a nearby device on the same network, or join the same room with a 6-character code or invite link.
+1. Open Sendrift on both devices. Pick a nearby device on the same network, or create a private invitation and share it with the other device.
 2. Select the files you want to send. You can also send notes and links.
 3. Compare the 4-digit verification code on both screens. The recipient has 45 seconds to accept.
 
@@ -47,12 +47,13 @@ Find nearby devices or connect across networks with a room code. No account requ
 ### Connect and send
 
 - **Nearby discovery.** Find devices on the same network, refresh the list, or pause discovery.
+- **Private invitations.** Pair two devices across networks when the signaling server supports private relay. Invitations expire after 10 minutes. Deployments with legacy rooms enabled also accept 6-character room codes.
 - **Flexible sharing.** Send several files together, drop them into the desktop or web app, or share from the Android share menu.
-- **Direct transfers.** Sendrift connects devices directly when possible. If a relay is needed, it forwards files without keeping a copy.
+- **Direct transfers.** Sendrift connects devices directly when possible. If a relay is needed, it forwards files without keeping a copy. Private invitations provide end-to-end encryption for relayed contents.
 
 ### Track and revisit
 
-- **Live progress.** See each file’s progress and transfer speed. Follow transfers through Android notifications or iOS Live Activities.
+- **Live progress.** See each file’s progress and transfer speed. Follow transfers through Android notifications or iOS Live Activities when enabled.
 - **Local history.** Search and filter past transfers, copy a note, reopen a link, or clear the list.
 - **Native controls.** Reopen Sendrift from the macOS menu bar or Dock. Use light or dark mode, reduced motion, keyboard controls, and screen readers.
 

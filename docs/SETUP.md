@@ -6,7 +6,7 @@ This guide covers building, running, signing, and releasing Sendrift locally and
 
 - **JDK 17+** (required for Android, Desktop, and shared KMP builds)
 - **Android SDK** (`compileSdk 37`, `minSdk 24`) for Android builds
-- **macOS with Xcode 16+** for iOS builds and simulator tests
+- **macOS with Xcode 16.2+** for iOS builds and simulator tests targeting iOS 18.2 or later
 - **Bun 1.4.5+** for `webApp` and `webSignaling`
 
 ## 1. Clone and Verify
@@ -15,7 +15,7 @@ This guide covers building, running, signing, and releasing Sendrift locally and
 git clone https://github.com/Udean777/Sendrift.git
 cd Sendrift
 
-# Run all automated checks (Web Signaling, Web App + SEO, KMP, Android, Desktop)
+# Run the standard local checks for Web, KMP, Android, and Desktop
 make check
 
 # Or run the KMP/Android/iOS pre-push gate
@@ -80,6 +80,8 @@ On macOS, closing the window hides it when Dock reopen or menu bar integration i
 - **Web:** Check the homepage demo with keyboard and reduced motion, then run the [404 and workspace checks](WEB_DEPLOYMENT.md#4-discovery-and-transfer-verification).
 
 ## 4. iOS
+
+Use an iOS 18.2 or later simulator runtime or a physical device running iOS 18.2 or later.
 
 1. For physical device signing, create `iosApp/Configuration/Local.xcconfig` (ignored by Git) or set `TEAM_ID` locally in `iosApp/Configuration/Config.xcconfig`.
 2. Open `iosApp/iosApp.xcodeproj` in Xcode and run the `iosApp` scheme, or build for the Simulator from the CLI:
