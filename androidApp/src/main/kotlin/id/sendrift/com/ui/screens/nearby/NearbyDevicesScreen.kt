@@ -52,6 +52,8 @@ import id.sendrift.com.ui.SendriftMessage
 import id.sendrift.com.ui.SendriftMessageTone
 import id.sendrift.com.ui.SendriftModalOverlay
 import id.sendrift.com.ui.SendriftThemeExtras
+import id.sendrift.com.ui.components.QrCodeImage
+import id.sendrift.com.ui.components.QrScannerDialog
 import id.sendrift.com.ui.readClipboardPlainText
 import id.sendrift.com.ui.resolveTransferItems
 import id.sendrift.com.ui.screens.transfer.TransferStrip
@@ -203,7 +205,9 @@ private fun RelayRoomControls(
     onAction: (SendriftAction) -> Unit,
 ) {
     val status = state.relayStatusText ?: return
+    val context = LocalContext.current
     var showRoomDialog by rememberSaveable { mutableStateOf(false) }
+    var showQrScanner by rememberSaveable { mutableStateOf(false) }
     var roomInput by remember { mutableStateOf("") }
 
     Column {
@@ -216,11 +220,16 @@ private fun RelayRoomControls(
         if (state.isRelayRoomChangePending) {
             Text("Sendrift will switch rooms when this transfer ends.", style = MaterialTheme.typography.labelMedium)
         }
-        TextButton(onClick = {
-            roomInput = state.relayRoomCode?.takeIf { it.length == 6 }.orEmpty()
-            showRoomDialog = true
-        }) {
-            Text("Join with an invitation")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = {
+                roomInput = state.relayRoomCode?.takeIf { it.length == 6 }.orEmpty()
+                showRoomDialog = true
+            }) {
+                Text("Join with an invitation")
+            }
+            TextButton(onClick = { showQrScanner = true }) {
+                Text("Scan QR")
+            }
         }
         if (state.privateRelayEnabled) {
             TextButton(onClick = { onAction(SendriftAction.CreateRelayInvite) }) {
@@ -228,14 +237,24 @@ private fun RelayRoomControls(
             }
         }
         state.relayInvite?.let { invite ->
+            val inviteLink = "https://sendrift.pages.dev/app#invite=$invite"
+            QrCodeImage(content = inviteLink, modifier = Modifier.padding(vertical = 8.dp))
             OutlinedTextField(
                 value = invite,
                 onValueChange = {},
                 readOnly = true,
-                label = { Text("Copy invitation code") },
+                label = { Text("Invitation code") },
                 maxLines = 3,
                 modifier = Modifier.fillMaxWidth(),
             )
+            TextButton(
+                onClick = {
+                    val manager = context.getSystemService(android.content.ClipboardManager::class.java)
+                    manager?.setPrimaryClip(android.content.ClipData.newPlainText("Sendrift invite", inviteLink))
+                },
+            ) {
+                Text("Copy invite link")
+            }
         }
         if (state.relayRoomCode != null || state.isRelayRoomChangePending) {
             TextButton(onClick = { onAction(SendriftAction.SetRelayRoom(null)) }) {
@@ -262,6 +281,12 @@ private fun RelayRoomControls(
             modifier = Modifier.fillMaxWidth(),
         )
     }
+
+    QrScannerDialog(
+        visible = showQrScanner,
+        onDismiss = { showQrScanner = false },
+        onScanned = { scanned -> onAction(SendriftAction.SetRelayRoom(scanned)) },
+    )
 }
 
 @Composable

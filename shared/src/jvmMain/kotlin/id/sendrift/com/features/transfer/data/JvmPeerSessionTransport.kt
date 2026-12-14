@@ -6,7 +6,6 @@ import id.sendrift.com.features.transfer.domain.LocalDeviceIdentity
 import id.sendrift.com.features.transfer.domain.OutgoingTransferEvent
 import id.sendrift.com.features.transfer.domain.PeerSessionTransport
 import id.sendrift.com.features.transfer.domain.TransferSession
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +35,6 @@ import java.nio.channels.ClosedChannelException
 import java.nio.channels.ServerSocketChannel
 import java.nio.channels.SocketChannel
 import java.nio.file.Path
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
 
 internal class JvmPeerSessionTransport(
@@ -44,7 +42,7 @@ internal class JvmPeerSessionTransport(
     downloadsDirectory: Path,
 ) : PeerSessionTransport {
     private val lifecycle = Mutex()
-    private val connections = ConcurrentHashMap<String, SessionHandle>()
+    private val sessions = PeerSessionRegistry<SocketChannelFrameTransport>()
     private val events = MutableSharedFlow<IncomingServerEvent>()
     private var server: ServerSocketChannel? = null
     private var serverJob: Job? = null
@@ -58,11 +56,6 @@ internal class JvmPeerSessionTransport(
             storage = JvmIncomingStorage(downloadsDirectory),
             progressEmitIntervalChunks = 1,
         )
-
-    private data class SessionHandle(
-        val transport: SocketChannelFrameTransport,
-        val decision: CompletableDeferred<WireOfferResponse>? = null,
-    )
 
     override fun observeIncomingEvents(): Flow<IncomingServerEvent> = events.asSharedFlow()
 
@@ -97,12 +90,9 @@ internal class JvmPeerSessionTransport(
                                     approvalTimeoutMs = DEFAULT_APPROVAL_TIMEOUT_MS,
                                     isBusyOrStopping = { stopping },
                                     onRegisterSession = { id, deferred ->
-                                        connections.putIfAbsent(
-                                            id,
-                                            SessionHandle(frameTransport, deferred),
-                                        ) == null
+                                        sessions.register(id, frameTransport, deferred)
                                     },
-                                    onUnregisterSession = { id -> connections.remove(id) },
+                                    onUnregisterSession = { id -> sessions.unregister(id) },
                                     emitEvent = { events.emit(it) },
                                 )
                             }
@@ -118,7 +108,7 @@ internal class JvmPeerSessionTransport(
             lifecycle.withLock {
                 stopping = true
                 try {
-                    connections.forEach { (id, handle) ->
+                    sessions.drainAll().forEach { (id, handle) ->
                         handle.transport.sendCancel(id, "Sendrift closed")
                         handle.transport.close()
                     }
@@ -164,15 +154,13 @@ internal class JvmPeerSessionTransport(
                     val jvmTransport = frameTransport as SocketChannelFrameTransport
                     lifecycle.withLock {
                         check(!stopping) { "The desktop listener is closing" }
-                        check(connections.putIfAbsent(id, SessionHandle(jvmTransport)) == null) {
+                        check(sessions.register(id, jvmTransport)) {
                             "Session already exists"
                         }
                     }
                 },
                 onUnregister = { id, frameTransport ->
-                    connections.entries.removeIf { (key, value) ->
-                        key == id && value.transport === frameTransport
-                    }
+                    sessions.unregister(id, frameTransport as SocketChannelFrameTransport)
                 },
             ).flowOn(Dispatchers.IO)
 
@@ -181,28 +169,12 @@ internal class JvmPeerSessionTransport(
         accept: Boolean,
         busy: Boolean,
         reason: String?,
-    ) {
-        val decision =
-            when {
-                busy -> PeerWireProtocol.DECISION_BUSY
-                accept -> PeerWireProtocol.DECISION_ACCEPTED
-                else -> PeerWireProtocol.DECISION_DECLINED
-            }
-        connections[sessionId]?.decision?.complete(WireOfferResponse(sessionId, decision, reason))
-    }
+    ) = sessions.respondToOffer(sessionId, accept, busy, reason)
 
     override suspend fun cancelSession(
         sessionId: String,
         reason: String?,
-    ) {
-        val handle = connections[sessionId] ?: return
-        handle.decision?.complete(WireOfferResponse(sessionId, PeerWireProtocol.DECISION_DECLINED, reason))
-        try {
-            handle.transport.sendCancel(sessionId, reason)
-        } finally {
-            handle.transport.close()
-        }
-    }
+    ) = sessions.cancelSession(sessionId, reason)
 
     private class SocketChannelFrameTransport(
         private val channel: SocketChannel,

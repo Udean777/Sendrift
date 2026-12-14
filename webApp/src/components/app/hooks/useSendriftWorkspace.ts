@@ -1,34 +1,40 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { historyStore } from '../../../lib/storage/historyDb';
 import {
+  MAX_RELAY_TRANSFER_BYTES,
   type TransferHistoryRecord,
   type TransferItem,
   type TransferState,
   type WebPeerDevice,
   detectBrowserOs,
 } from '../../../lib/transfer/models';
+import { zipTransferItems } from '../../../lib/transfer/zipBundle';
 import { PeerTransferEngine } from '../../../lib/webrtc/peerTransferEngine';
 import {
+  RELAY_LIMIT_ERROR,
   type RoomMode,
   type SignalingConnectionStatus,
   SignalingClient,
 } from '../../../lib/webrtc/signalingClient';
-import type { ToastTone } from '../SendriftOverlays';
+import type { ToastAction, ToastTone } from '../shell/SendriftOverlays';
 import { readInitialRoomFromUrl } from './useRoomNavigation';
+
+const TRANSFER_LIMITS_ACTION: ToastAction = {
+  label: 'Learn more',
+  href: '/how-it-works#transfer-limits',
+};
 
 const DEVICE_NAME_STORAGE_KEY = 'sendrift-web-device-name';
 
 export interface UseSendriftWorkspaceOptions {
   signalingUrl: string;
-  showToast: (message: string, tone?: ToastTone) => void;
-  onWelcomeRoomMode: (mode: RoomMode) => void;
+  showToast: (message: string, tone?: ToastTone, action?: ToastAction) => void;
   onAutoOpenTransferTab: () => void;
 }
 
 export function useSendriftWorkspace({
   signalingUrl,
   showToast,
-  onWelcomeRoomMode,
   onAutoOpenTransferTab,
 }: UseSendriftWorkspaceOptions) {
   const [darkTheme, setDarkTheme] = useState(false);
@@ -37,6 +43,7 @@ export function useSendriftWorkspace({
   const [editingName, setEditingName] = useState('Web Browser');
   const [connectionStatus, setConnectionStatus] =
     useState<SignalingConnectionStatus>('connecting');
+  const [roomMode, setRoomMode] = useState<RoomMode>('lan');
   const [privateRelayEnabled, setPrivateRelayEnabled] = useState(false);
   const [peers, setPeers] = useState<WebPeerDevice[]>([]);
   const [transferState, setTransferState] = useState<TransferState>({ kind: 'Idle' });
@@ -47,7 +54,6 @@ export function useSendriftWorkspace({
   const identityRef = useRef({ name: 'Web Browser', os: 'WEB' });
   const signalingRef = useRef<SignalingClient | null>(null);
   const engineRef = useRef<PeerTransferEngine | null>(null);
-  const onWelcomeRoomModeRef = useRef(onWelcomeRoomMode);
   const onAutoOpenTransferTabRef = useRef(onAutoOpenTransferTab);
 
   useEffect(() => {
@@ -57,10 +63,6 @@ export function useSendriftWorkspace({
   useEffect(() => {
     identityRef.current = { name: deviceName, os: deviceOs };
   }, [deviceName, deviceOs]);
-
-  useEffect(() => {
-    onWelcomeRoomModeRef.current = onWelcomeRoomMode;
-  }, [onWelcomeRoomMode]);
 
   useEffect(() => {
     onAutoOpenTransferTabRef.current = onAutoOpenTransferTab;
@@ -78,6 +80,30 @@ export function useSendriftWorkspace({
   useEffect(() => {
     void refreshHistory();
     setDarkTheme(document.documentElement.classList.contains('dark'));
+    if ('serviceWorker' in navigator) {
+      void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+    }
+    if (window.location.search.includes('shared=1') && 'caches' in window) {
+      void (async () => {
+        try {
+          const cache = await caches.open('sendrift-share-v1');
+          const metaResp = await cache.match('/_shared/meta');
+          if (metaResp) {
+            const { count } = (await metaResp.json()) as { count?: number };
+            if (typeof count === 'number' && count > 0) {
+              showToast(`Ready to send ${count} shared ${count === 1 ? 'file' : 'files'}. Pick a device.`, 'info');
+            }
+          }
+          await caches.delete('sendrift-share-v1');
+        } catch {
+          // Ignore unavailable share cache
+        } finally {
+          const url = new URL(window.location.href);
+          url.searchParams.delete('shared');
+          window.history.replaceState({}, '', url.toString());
+        }
+      })();
+    }
 
     const resolvedOs = detectBrowserOs();
     let resolvedName = `Web (${resolvedOs})`;
@@ -128,7 +154,7 @@ export function useSendriftWorkspace({
       roomCode: initialRoom,
       onStatusChange: setConnectionStatus,
       onWelcome: (info) => {
-        onWelcomeRoomModeRef.current(info.roomMode);
+        setRoomMode(info.roomMode);
         setPrivateRelayEnabled(info.privateRelayEnabled);
       },
       onPeersChange: (nextPeers) => {
@@ -150,7 +176,9 @@ export function useSendriftWorkspace({
       onRelayBinary: (fromPeerId, payloadBuffer) => {
         engine.handleRelayBinary(fromPeerId, payloadBuffer);
       },
-      onError: showToast,
+      onError: (message, isLimitError) => {
+        showToast(message, 'error', isLimitError ? TRANSFER_LIMITS_ACTION : undefined);
+      },
     });
     signalingRef.current = client;
     client.connect();
@@ -195,9 +223,38 @@ export function useSendriftWorkspace({
     engineRef.current?.prepareSend(peer, items);
   }, []);
 
-  const confirmSend = useCallback(() => {
-    void engineRef.current?.confirmSend();
+  const removeStagedItem = useCallback((itemId: string) => {
+    const current = engineRef.current?.getState();
+    if (current?.kind !== 'ConfirmingSend') return;
+    const next = current.session.items.filter((item) => item.id !== itemId);
+    if (next.length > 0) {
+      engineRef.current?.updateConfirmingItems(next);
+    }
   }, []);
+
+  const compressStagedItems = useCallback(async () => {
+    const current = engineRef.current?.getState();
+    if (current?.kind !== 'ConfirmingSend') return;
+    try {
+      const zipped = await zipTransferItems(current.session.items);
+      const nonFiles = current.session.items.filter((item) => !item.file);
+      engineRef.current?.updateConfirmingItems([zipped, ...nonFiles]);
+    } catch {
+      showToast('Couldn’t compress those files.', 'error');
+    }
+  }, [showToast]);
+
+  const confirmSend = useCallback(() => {
+    const current = engineRef.current?.getState();
+    if (current?.kind === 'ConfirmingSend' && current.session.peer.transport === 'relay') {
+      const totalBytes = current.session.items.reduce((sum, item) => sum + item.sizeBytes, 0);
+      if (totalBytes > MAX_RELAY_TRANSFER_BYTES) {
+        showToast(RELAY_LIMIT_ERROR, 'error', TRANSFER_LIMITS_ACTION);
+        return;
+      }
+    }
+    void engineRef.current?.confirmSend();
+  }, [showToast]);
 
   const cancelConfirmingSend = useCallback(() => {
     engineRef.current?.cancelConfirmingSend();
@@ -242,6 +299,7 @@ export function useSendriftWorkspace({
     setEditingName,
     saveDeviceName,
     connectionStatus,
+    roomMode,
     privateRelayEnabled,
     peers,
     transferState,
@@ -249,6 +307,8 @@ export function useSendriftWorkspace({
     historyLoading,
     switchRoom,
     prepareSend,
+    removeStagedItem,
+    compressStagedItems,
     confirmSend,
     cancelConfirmingSend,
     acceptIncoming,

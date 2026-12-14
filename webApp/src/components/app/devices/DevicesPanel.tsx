@@ -1,4 +1,4 @@
-import type { SignalingConnectionStatus } from '../../lib/webrtc/signalingClient';
+import type { SignalingConnectionStatus } from '../../../lib/webrtc/signalingClient';
 import { useRef, useState, type DragEvent } from 'react';
 import {
   MAX_INLINE_TEXT_BYTES,
@@ -7,9 +7,10 @@ import {
   createFileTransferItem,
   createTextTransferItem,
   generateId,
-} from '../../lib/transfer/models';
-import { deviceIcon, Icon, transportLabel } from './WorkspaceUI';
-import { SendriftModal } from './SendriftOverlays';
+} from '../../../lib/transfer/models';
+import { readDroppedTransferFiles } from '../../../lib/transfer/zipBundle';
+import { deviceIcon, Icon, transportLabel } from '../common/WorkspaceUI';
+import { SendriftModal } from '../shell/SendriftOverlays';
 
 interface DevicesPanelProps {
   peers: WebPeerDevice[];
@@ -32,6 +33,7 @@ export function DevicesPanel({
   peers, paused, connectionStatus, roomCode, busy, onOpenSettings, onSendItems,
 }: DevicesPanelProps) {
   const fileInput = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
   const pickerPeerId = useRef<string | null>(null);
   const [selectedPeerId, setSelectedPeerId] = useState<string | null>(null);
   const [composer, setComposer] = useState<{ kind: 'note' | 'link'; peerId: string } | null>(null);
@@ -45,9 +47,14 @@ export function DevicesPanel({
   const composerPeer = peers.find((peer) => peer.peerId === composer?.peerId);
   const canSend = !paused && !busy && connectionStatus === 'connected';
 
+  const sendFileArray = (peer: WebPeerDevice, files: File[]) => {
+    if (!canSend || files.length === 0) return;
+    onSendItems(peer, files.map((file) => createFileTransferItem(generateId(), file)));
+  };
+
   const sendFiles = (peer: WebPeerDevice, files: FileList | null) => {
-    if (!canSend || !files?.length) return;
-    onSendItems(peer, Array.from(files, (file) => createFileTransferItem(generateId(), file)));
+    if (!files?.length) return;
+    sendFileArray(peer, Array.from(files));
   };
 
   const handleDrop = (event: DragEvent<HTMLDivElement>, peer: WebPeerDevice) => {
@@ -55,7 +62,9 @@ export function DevicesPanel({
     setDragTarget(null);
     if (!canSend) return;
     setSelectedPeerId(peer.peerId);
-    sendFiles(peer, event.dataTransfer.files);
+    void readDroppedTransferFiles(event.dataTransfer).then((files) => {
+      sendFileArray(peer, files);
+    });
   };
 
   const handlePick = (option: typeof sendOptions[number]['id']) => {
@@ -127,6 +136,23 @@ export function DevicesPanel({
         if (peer) sendFiles(peer, event.currentTarget.files);
         pickerPeerId.current = null;
       }} />
+      <input
+        ref={(node) => {
+          folderInput.current = node;
+          if (node) {
+            node.setAttribute('webkitdirectory', '');
+            node.setAttribute('directory', '');
+          }
+        }}
+        type="file"
+        multiple
+        hidden
+        onChange={(event) => {
+          const peer = peers.find((candidate) => candidate.peerId === pickerPeerId.current);
+          if (peer) sendFiles(peer, event.currentTarget.files);
+          pickerPeerId.current = null;
+        }}
+      />
       <section className="sr-section sr-peers-section" aria-labelledby="peers-label">
         <div className="sr-between">
           <h2 id="peers-label" className="sr-section-heading">1. Pick a nearby device</h2>
@@ -232,15 +258,30 @@ export function DevicesPanel({
                 </span>
               </div>
             </div>
-            <button
-              type="button"
-              className="sr-button sr-drop-browse"
-              disabled={!selectedPeer || !canSend}
-              onClick={() => handlePick('files')}
-            >
-              <Icon name="folder_open" size={16} />
-              Browse files
-            </button>
+            <div className="sr-inline">
+              <button
+                type="button"
+                className="sr-button sr-drop-browse"
+                disabled={!selectedPeer || !canSend}
+                onClick={() => handlePick('files')}
+              >
+                <Icon name="folder_open" size={16} />
+                Browse files
+              </button>
+              <button
+                type="button"
+                className="sr-button"
+                disabled={!selectedPeer || !canSend}
+                onClick={() => {
+                  if (!selectedPeer || !canSend || !folderInput.current) return;
+                  pickerPeerId.current = selectedPeer.peerId;
+                  folderInput.current.value = '';
+                  folderInput.current.click();
+                }}
+              >
+                Folder
+              </button>
+            </div>
           </div>
 
           <form

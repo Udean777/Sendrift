@@ -59,6 +59,7 @@ sqldelight-sqlite = { module = "app.cash.sqldelight:sqlite-driver", version.ref 
 kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutines" }
 jmdns = { module = "org.jmdns:jmdns", version = "3.6.3" }
 phosphor-icons = { module = "com.adamglin:phosphor-icon", version.ref = "phosphorIcons" }
+zxing-core = { module = "com.google.zxing:core", version = "3.5.3" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

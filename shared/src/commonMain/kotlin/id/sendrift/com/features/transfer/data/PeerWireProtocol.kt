@@ -1,10 +1,13 @@
 package id.sendrift.com.features.transfer.data
 
+import dev.whyoleg.cryptography.CryptographyProvider
+import dev.whyoleg.cryptography.algorithms.SHA256
 import id.sendrift.com.features.transfer.domain.DeviceOS
 import id.sendrift.com.features.transfer.domain.PeerDevice
 import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.domain.TransferSession
+import id.sendrift.com.features.transfer.domain.sanitizeRelativePath
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -129,6 +132,7 @@ internal data class WireTransferItem(
     val mimeType: String,
     val sizeBytes: Long,
     val kind: TransferItemKind = TransferItemKind.FILE,
+    val relativePath: String? = null,
 )
 
 @Serializable
@@ -152,13 +156,39 @@ internal data class WireFileStart(
     val mimeType: String,
     val sizeBytes: Long,
     val kind: TransferItemKind = TransferItemKind.FILE,
+    val resumeOffset: Long = 0L,
 )
 
 @Serializable
 internal data class WireFileEnd(
     val sessionId: String,
     val itemId: String,
+    val sha256: String? = null,
 )
+
+internal class StreamingSha256 {
+    private val hashFunction =
+        CryptographyProvider.Default
+            .get(SHA256)
+            .hasher()
+            .createHashFunction()
+
+    fun update(
+        bytes: ByteArray,
+        startIndex: Int = 0,
+        endIndex: Int = bytes.size,
+    ) {
+        if (endIndex > startIndex) {
+            hashFunction.update(bytes, startIndex, endIndex)
+        }
+    }
+
+    fun digestHex(): String =
+        hashFunction.hashToByteArray().joinToString(separator = "") { byte ->
+            val value = byte.toInt() and 0xFF
+            value.toString(16).padStart(2, '0')
+        }
+}
 
 @Serializable
 internal data class WireSessionAck(
@@ -208,6 +238,7 @@ internal fun WireTransferOffer.toIncomingSession(remoteHost: String): TransferSe
                     sizeBytes = item.sizeBytes,
                     bytesTransferred = 0L,
                     kind = item.kind,
+                    relativePath = sanitizeRelativePath(item.relativePath),
                 )
             },
         isIncoming = true,
@@ -235,6 +266,7 @@ internal fun TransferSession.toWireOffer(
                     mimeType = item.mimeType,
                     sizeBytes = item.sizeBytes,
                     kind = item.kind,
+                    relativePath = sanitizeRelativePath(item.relativePath),
                 )
             },
     )

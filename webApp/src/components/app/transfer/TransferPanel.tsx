@@ -5,8 +5,8 @@ import {
   type TransferState,
   computeItemProgress,
   formatBytes,
-} from '../../lib/transfer/models';
-import { deviceIcon, Icon, transportLabel } from './WorkspaceUI';
+} from '../../../lib/transfer/models';
+import { deviceIcon, Icon, transportLabel } from '../common/WorkspaceUI';
 
 interface TransferPanelProps {
   state: TransferState;
@@ -168,12 +168,7 @@ export function TransferPanel({
             </div>
             <footer className="sr-transfer-actions">
               {transferring ? (
-                <>
-                  <button type="button" className="sr-button" disabled title="This transfer cannot be paused">
-                    <Icon name="pause" />Pause
-                  </button>
-                  <button type="button" className="sr-button sr-danger" onClick={onCancel}><Icon name="close" />Cancel</button>
-                </>
+                <button type="button" className="sr-button sr-danger" onClick={onCancel}><Icon name="close" />Cancel</button>
               ) : <button type="button" className="sr-button sr-primary" onClick={onReset}>Done</button>}
             </footer>
           </article>
@@ -186,7 +181,9 @@ export function TransferPanel({
                   Transfer interrupted
                 </p>
                 <p className="sr-small sr-muted">{state.message}</p>
-                <button type="button" className="sr-button" onClick={onReset}>Dismiss</button>
+                <button type="button" className="sr-button" onClick={onReset}>
+                  {state.retryable ? 'Try again' : 'Dismiss'}
+                </button>
               </div>
             ) : <>
               <p className="sr-heading-label">No active transfer</p>

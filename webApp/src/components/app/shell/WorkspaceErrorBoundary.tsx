@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from 'react';
-import { Icon } from './WorkspaceUI';
+import { Icon } from '../common/WorkspaceUI';
 
 export class WorkspaceErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };

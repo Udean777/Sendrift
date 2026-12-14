@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { type TransferState, formatBytes } from '../../lib/transfer/models';
-import { deviceIcon, Icon, itemAppearance } from './WorkspaceUI';
-import { SendriftModal } from './SendriftOverlays';
+import { MAX_RELAY_TRANSFER_BYTES, type TransferState, formatBytes } from '../../../lib/transfer/models';
+import { deviceIcon, Icon, itemAppearance } from '../common/WorkspaceUI';
+import { SendriftModal } from '../shell/SendriftOverlays';
 
 interface ApprovalModalProps {
   state: TransferState;
@@ -9,15 +9,27 @@ interface ApprovalModalProps {
   deviceOs: string;
   onConfirmSend: () => void;
   onCancelConfirmingSend: () => void;
+  onRemoveStagedItem?: (itemId: string) => void;
+  onCompressStagedItems?: () => Promise<void> | void;
   onAcceptIncoming: () => void;
   onDeclineIncoming: () => void;
   onCancelActive: () => void;
 }
 
 export function ApprovalModal({
-  state, deviceName, deviceOs, onConfirmSend, onCancelConfirmingSend, onAcceptIncoming, onDeclineIncoming, onCancelActive,
+  state,
+  deviceName,
+  deviceOs,
+  onConfirmSend,
+  onCancelConfirmingSend,
+  onRemoveStagedItem,
+  onCompressStagedItems,
+  onAcceptIncoming,
+  onDeclineIncoming,
+  onCancelActive,
 }: ApprovalModalProps) {
   const [now, setNow] = useState(0);
+  const [compressing, setCompressing] = useState(false);
   const expiresAt = 'expiresAtMs' in state ? state.expiresAtMs : null;
 
   useEffect(() => {
@@ -149,11 +161,29 @@ export function ApprovalModal({
                       <span className="sr-label sr-muted">{label}</span>
                     </div>
                   </div>
-                  <span className="sr-metric sr-muted">{item.kind === 'LINK' ? 'URL' : formatBytes(item.sizeBytes)}</span>
+                  <div className="sr-inline">
+                    <span className="sr-metric sr-muted">{item.kind === 'LINK' ? 'URL' : formatBytes(item.sizeBytes)}</span>
+                    {state.kind === 'ConfirmingSend' && items.length > 1 && onRemoveStagedItem && (
+                      <button
+                        type="button"
+                        className="sr-icon-button"
+                        aria-label={`Remove ${name}`}
+                        onClick={() => onRemoveStagedItem(item.id)}
+                      >
+                        <Icon name="close" size={14} />
+                      </button>
+                    )}
+                  </div>
                 </li>
               );
             })}
           </ul>
+          {state.kind === 'ConfirmingSend' && peer.transport === 'relay' && totalBytes > MAX_RELAY_TRANSFER_BYTES && (
+            <p className="sr-small sr-accent" role="alert">
+              Total file size is too large for relay transfer. Compress the files or remove items to stay under 63 MB.{' '}
+              <a className="sr-toast-action" href="/how-it-works#transfer-limits">Learn more</a>
+            </p>
+          )}
         </section>
       </div>
 
@@ -167,9 +197,33 @@ export function ApprovalModal({
           <button type="button" className={`sr-button ${isIncoming ? 'sr-danger' : ''}`} onClick={cancel}>
             {isIncoming ? 'Decline' : waiting ? 'Cancel request' : 'Cancel'}
           </button>
+          {state.kind === 'ConfirmingSend' &&
+            onCompressStagedItems &&
+            items.some((item) => item.file) &&
+            !(items.length === 1 && items[0].fileName.toLowerCase().endsWith('.zip')) && (
+              <button
+                type="button"
+                className="sr-button"
+                disabled={compressing}
+                onClick={() => {
+                  setCompressing(true);
+                  void Promise.resolve(onCompressStagedItems()).finally(() => setCompressing(false));
+                }}
+              >
+                {compressing ? 'Compressing…' : 'Compress as ZIP'}
+              </button>
+            )}
           {!waiting && (
-            <button type="button" className="sr-button sr-primary" disabled={seconds === 0}
-              onClick={isIncoming ? onAcceptIncoming : onConfirmSend}>
+            <button
+              type="button"
+              className="sr-button sr-primary"
+              disabled={
+                seconds === 0 ||
+                compressing ||
+                (state.kind === 'ConfirmingSend' && peer.transport === 'relay' && totalBytes > MAX_RELAY_TRANSFER_BYTES)
+              }
+              onClick={isIncoming ? onAcceptIncoming : onConfirmSend}
+            >
               {isIncoming ? 'Accept transfer' : 'Send request'}
             </button>
           )}

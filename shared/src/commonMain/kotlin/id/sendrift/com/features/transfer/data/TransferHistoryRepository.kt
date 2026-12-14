@@ -35,7 +35,89 @@ data class TransferHistoryRecord(
     val createdAt: Long,
     val itemKind: TransferItemKind = TransferItemKind.FILE,
     val textContent: String? = null,
+    val relativePath: String? = null,
+    val folderName: String? = null,
+    val savedUri: String? = null,
 )
+
+data class HistoryEntryGroup(
+    val id: String,
+    val sessionId: String,
+    val peerName: String,
+    val peerOs: DeviceOS,
+    val status: TransferRecordStatus,
+    val isIncoming: Boolean,
+    val durationMs: Long,
+    val createdAt: Long,
+    val folderName: String?,
+    val title: String,
+    val totalBytes: Long,
+    val items: List<TransferHistoryRecord>,
+) {
+    val isFolder: Boolean get() = !folderName.isNullOrBlank()
+    val primaryItem: TransferHistoryRecord get() = items.first()
+}
+
+fun groupHistoryRecords(records: List<TransferHistoryRecord>): List<HistoryEntryGroup> {
+    if (records.isEmpty()) return emptyList()
+    val result = mutableListOf<HistoryEntryGroup>()
+    val groupedFolderIndices = mutableMapOf<Pair<String, String>, Int>()
+
+    for (record in records) {
+        val folder = record.folderName?.takeIf { it.isNotBlank() }
+        if (folder != null) {
+            val key = record.sessionId to folder
+            val existingIdx = groupedFolderIndices[key]
+            if (existingIdx != null) {
+                val existing = result[existingIdx]
+                val nextItems = existing.items + record
+                result[existingIdx] =
+                    existing.copy(
+                        totalBytes = existing.totalBytes + record.sizeBytes,
+                        createdAt = maxOf(existing.createdAt, record.createdAt),
+                        durationMs = maxOf(existing.durationMs, record.durationMs),
+                        items = nextItems,
+                    )
+                continue
+            }
+            groupedFolderIndices[key] = result.size
+            result.add(
+                HistoryEntryGroup(
+                    id = "${record.sessionId}:$folder",
+                    sessionId = record.sessionId,
+                    peerName = record.peerName,
+                    peerOs = record.peerOs,
+                    status = record.status,
+                    isIncoming = record.isIncoming,
+                    durationMs = record.durationMs,
+                    createdAt = record.createdAt,
+                    folderName = folder,
+                    title = folder,
+                    totalBytes = record.sizeBytes,
+                    items = listOf(record),
+                ),
+            )
+        } else {
+            result.add(
+                HistoryEntryGroup(
+                    id = record.id,
+                    sessionId = record.sessionId,
+                    peerName = record.peerName,
+                    peerOs = record.peerOs,
+                    status = record.status,
+                    isIncoming = record.isIncoming,
+                    durationMs = record.durationMs,
+                    createdAt = record.createdAt,
+                    folderName = null,
+                    title = record.fileName,
+                    totalBytes = record.sizeBytes,
+                    items = listOf(record),
+                ),
+            )
+        }
+    }
+    return result
+}
 
 interface TransferHistoryRepository {
     fun observeAll(): Flow<List<TransferHistoryRecord>>
@@ -95,6 +177,9 @@ class SqlDelightTransferHistoryRepository(
                 created_at = record.createdAt,
                 item_kind = record.itemKind.name,
                 text_content = record.textContent,
+                relative_path = record.relativePath,
+                folder_name = record.folderName,
+                saved_uri = record.savedUri,
             )
         }
 
@@ -125,4 +210,7 @@ private fun Transfer_history.toDomain(): TransferHistoryRecord =
         createdAt = created_at,
         itemKind = parseEnumOrDefault(item_kind, TransferItemKind.FILE),
         textContent = text_content,
+        relativePath = relative_path,
+        folderName = folder_name,
+        savedUri = saved_uri,
     )

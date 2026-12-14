@@ -1,5 +1,6 @@
 package id.sendrift.com.features.transfer.presentation
 
+import id.sendrift.com.features.transfer.data.HistoryEntryGroup
 import id.sendrift.com.features.transfer.data.TransferHistoryRecord
 import id.sendrift.com.features.transfer.data.TransferRecordStatus
 import id.sendrift.com.features.transfer.data.WebRelayProtocol
@@ -35,6 +36,7 @@ data class SendriftUiState(
     val isDiscovering: Boolean = false,
     val isAutoDiscoveryPaused: Boolean = false,
     val historyRecords: List<TransferHistoryRecord> = emptyList(),
+    val groupedHistoryRecords: List<HistoryEntryGroup> = emptyList(),
     val searchQuery: String = "",
     val selectedStatusFilter: TransferRecordStatus? = null,
     val pendingSyncCount: Long = 0L,

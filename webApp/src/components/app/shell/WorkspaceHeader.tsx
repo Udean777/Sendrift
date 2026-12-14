@@ -1,6 +1,6 @@
 import type { RefObject } from 'react';
 import type { AppTab } from './WorkspaceSidebar';
-import { Icon, SendriftLogo } from './WorkspaceUI';
+import { Icon, SendriftLogo } from '../common/WorkspaceUI';
 
 export interface WorkspaceHeaderProps {
   tab: AppTab;

@@ -23,6 +23,7 @@ struct NearbyDevicesView: View {
     @State private var showPhotosPicker = false
     @State private var selectedPhotoItems: [PhotosPickerItem] = []
     @State private var isPreparingMedia = false
+    @State private var showQrScanner = false
     @State private var localNoticeMessage: String?
 
     private var peers: [PeerDevice] { state.discoveredPeers }
@@ -88,6 +89,12 @@ struct NearbyDevicesView: View {
                 onAction(SendriftActionPrepareSendFiles(peer: targetPeer, items: items))
             }
         }
+        .sheet(isPresented: $showQrScanner) {
+            QrScannerSheet { scanned in
+                onAction(SendriftActionSetRelayRoom(code: scanned))
+                showQrScanner = false
+            }
+        }
         .overlay(alignment: .bottom) {
             if let notice = localNoticeMessage {
                 SendriftInteractiveToastBanner(message: notice, tone: .info) {
@@ -142,9 +149,14 @@ struct NearbyDevicesView: View {
                     if state.isRelayRoomChangePending {
                         Text("Sendrift will switch rooms when this transfer ends.").font(.caption)
                     }
-                    Button("Join with an invitation") {
-                        modals.roomInput = state.relayRoomCode.flatMap { $0.count == 6 ? $0 : nil } ?? ""
-                        modals.showRoomDialog = true
+                    HStack(spacing: 12) {
+                        Button("Join with an invitation") {
+                            modals.roomInput = state.relayRoomCode.flatMap { $0.count == 6 ? $0 : nil } ?? ""
+                            modals.showRoomDialog = true
+                        }
+                        Button("Scan QR") {
+                            showQrScanner = true
+                        }
                     }
                     if state.privateRelayEnabled {
                         Button("Create private invitation") {
@@ -152,7 +164,9 @@ struct NearbyDevicesView: View {
                         }
                     }
                     if let invite = state.relayInvite {
-                        ShareLink(item: invite) { Text("Share private invitation") }
+                        let inviteLink = "https://sendrift.pages.dev/app#invite=\(invite)"
+                        QrInviteImage(text: inviteLink)
+                        ShareLink(item: inviteLink) { Text("Share private invitation") }
                     }
                     if state.relayRoomCode != nil || state.isRelayRoomChangePending {
                         Button("Return to automatic discovery") {
@@ -512,7 +526,8 @@ struct NearbyDevicesView: View {
                         bytesTransferred: 0,
                         localUri: destUrl.absoluteString,
                         kind: .media,
-                        textContent: nil
+                        textContent: nil,
+                        relativePath: nil
                     )
                 )
             } catch {
@@ -547,8 +562,20 @@ struct NearbyDevicesView: View {
                 bytesTransferred: 0,
                 localUri: url.absoluteString,
                 kind: .file,
-                textContent: nil
+                textContent: nil,
+                relativePath: nil
             )
         }
+    }
+
+    @ViewBuilder
+    private var qrScannerPresenter: some View {
+        EmptyView()
+            .sheet(isPresented: $showQrScanner) {
+                QrScannerSheet { scanned in
+                    onAction(SendriftActionSetRelayRoom(code: scanned))
+                    showQrScanner = false
+                }
+            }
     }
 }

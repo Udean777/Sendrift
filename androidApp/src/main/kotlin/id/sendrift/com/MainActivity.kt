@@ -1,6 +1,7 @@
 package id.sendrift.com
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -14,6 +15,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import id.sendrift.com.features.transfer.domain.TransferState
+import id.sendrift.com.features.transfer.presentation.SendriftAction
 import id.sendrift.com.ui.SendriftApp
 import kotlinx.coroutines.launch
 
@@ -27,6 +29,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        handleInviteIntent(intent)
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -47,6 +50,18 @@ class MainActivity : ComponentActivity() {
                 updateChecker = sendrift.updateChecker,
                 onAction = sendrift::dispatch,
             )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleInviteIntent(intent)
+    }
+
+    private fun handleInviteIntent(intent: Intent?) {
+        val raw = intent?.dataString ?: return
+        if (raw.contains("#invite=") || raw.contains("room=") || raw.contains("SD2")) {
+            sendrift.dispatch(SendriftAction.SetRelayRoom(raw))
         }
     }
 

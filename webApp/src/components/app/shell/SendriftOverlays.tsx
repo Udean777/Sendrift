@@ -1,13 +1,19 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Icon, type IconName } from './WorkspaceUI';
+import { Icon, type IconName } from '../common/WorkspaceUI';
 
 export type ToastTone = 'info' | 'success' | 'warning' | 'error';
+
+export interface ToastAction {
+  label: string;
+  href: string;
+}
 
 export interface ToastItem {
   id: number;
   text: string;
   tone: ToastTone;
+  action?: ToastAction;
 }
 
 const FOCUSABLE_SELECTOR = [
@@ -89,7 +95,9 @@ export function SendriftModal({
     const focusInitial = () => {
       const surface = surfaceRef.current;
       if (!surface) return;
-      const autoFocused = surface.querySelector<HTMLElement>('[autofocus]');
+      const autoFocused = surface.querySelector<HTMLElement>(
+        '[autofocus], [data-autofocus], input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled])',
+      );
       if (autoFocused) {
         autoFocused.focus();
         return;
@@ -206,11 +214,23 @@ export function SendriftToastViewport({
           data-closing={closing ? 'true' : undefined}
           onMouseEnter={onPauseAutoDismiss}
           onMouseLeave={onResumeAutoDismiss}
+          onFocus={onPauseAutoDismiss}
+          onBlur={onResumeAutoDismiss}
         >
           <span className="sr-toast-icon">
             <Icon name={toastToneIcon[toast.tone]} size={16} />
           </span>
-          <span className="sr-toast-text">{toast.text}</span>
+          <span className="sr-toast-text">
+            {toast.text}
+            {toast.action && (
+              <>
+                {' '}
+                <a className="sr-toast-action" href={toast.action.href}>
+                  {toast.action.label}
+                </a>
+              </>
+            )}
+          </span>
           <button type="button" className="sr-icon-button sr-toast-close" aria-label="Dismiss message" onClick={onDismiss}>
             <Icon name="close" size={14} />
           </button>

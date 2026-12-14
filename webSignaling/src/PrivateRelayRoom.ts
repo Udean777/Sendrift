@@ -1,16 +1,21 @@
 import { DurableObject } from 'cloudflare:workers';
+import type { Env } from './index';
 import { decodeRelayBinaryEnvelope, encodeRelayBinaryEnvelope, type ServerMessage } from './protocol';
 import { allowRoomMessage, allowSocketMessage, emptyUsage, type Usage } from './roomQuota';
 
 const INVITE_LIFETIME_MS = 10 * 60_000;
 const PAIR_LIFETIME_MS = 24 * 60 * 60_000;
 const RECONNECT_WINDOW_MS = 10 * 60_000;
+const MAX_RECONNECTS_PER_ROLE = 10;
+const CHECKPOINT_BYTES = 4 * 1024 ** 2;
+const CHECKPOINT_FRAMES = 100;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
 interface Member {
   inviteDigest: string | null;
   resumeDigest: string | null;
   disconnectedAt: number | null;
+  reconnectCount?: number;
 }
 
 interface Pair {
@@ -18,6 +23,8 @@ interface Pair {
   inviteExpiresAt: number;
   host: Member;
   guest: Member;
+  totalBytes?: number;
+  totalFrames?: number;
 }
 
 type Role = 'host' | 'guest';
@@ -40,16 +47,34 @@ async function digest(value: string): Promise<string> {
 }
 
 function memberOf(socket: WebSocket): SocketMember | null {
-  return socket.deserializeAttachment() as SocketMember | null;
+  const raw: unknown = socket.deserializeAttachment();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const { role, peerId, transport } = raw as Record<string, unknown>;
+  if (
+    (role !== 'host' && role !== 'guest') ||
+    typeof peerId !== 'string' || !peerId.trim() ||
+    (transport !== 'webrtc' && transport !== 'relay')
+  ) return null;
+  return { role, peerId, transport };
 }
 
-export class PrivateRelayRoom extends DurableObject {
+function sendJson(socket: WebSocket, payload: unknown): void {
+  try {
+    socket.send(JSON.stringify(payload));
+  } catch {
+    // Ignore send failure on closing socket
+  }
+}
+
+export class PrivateRelayRoom extends DurableObject<Env> {
   private readonly roomUsage = emptyUsage();
   private readonly usage = new WeakMap<WebSocket, Usage>();
+  private hydrated = false;
+  private lastCheckpointBytes = 0;
+  private lastCheckpointFrames = 0;
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
-    if (request.method === 'POST' && url.pathname === '/v2/pairs') return this.initialize();
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
       return new Response('Upgrade required', { status: 426 });
     }
@@ -79,64 +104,91 @@ export class PrivateRelayRoom extends DurableObject {
 
       const validInvite = member.inviteDigest === tokenDigest && record.inviteExpiresAt > now;
       const validResume = member.resumeDigest === tokenDigest && member.disconnectedAt !== null &&
-        now - member.disconnectedAt <= RECONNECT_WINDOW_MS;
+        now - member.disconnectedAt <= RECONNECT_WINDOW_MS &&
+        (member.reconnectCount ?? 0) < MAX_RECONNECTS_PER_ROLE;
       if (!validInvite && !validResume) return new Response('Invitation expired or already used', { status: 403 });
 
+      if (validResume) {
+        member.reconnectCount = (member.reconnectCount ?? 0) + 1;
+      }
       member.inviteDigest = null;
       member.resumeDigest = resumeDigest;
       member.disconnectedAt = null;
+      this.hydrateFromRecord(record);
       await this.ctx.storage.put('pair', record);
 
       const sockets = new WebSocketPair();
       const [client, server] = Object.values(sockets);
       this.ctx.acceptWebSocket(server);
       server.serializeAttachment({ role, peerId, transport } satisfies SocketMember);
-      server.send(JSON.stringify({
+      sendJson(server, {
         type: 'welcome', peerId, roomId: url.searchParams.get('pair'), roomMode: 'code', resumeToken, privateRelayEnabled: true,
-      }));
-      server.send(JSON.stringify({
+      });
+      sendJson(server, {
         type: 'peers',
         peers: connected.map(memberOf).filter((peer) => peer !== null).map(toPeerSummary),
-      } satisfies ServerMessage));
+      } satisfies ServerMessage);
       for (const socket of connected) {
-        socket.send(JSON.stringify({ type: 'peer-joined', peer: toPeerSummary({ role, peerId, transport }) } satisfies ServerMessage));
+        sendJson(socket, { type: 'peer-joined', peer: toPeerSummary({ role, peerId, transport }) } satisfies ServerMessage);
       }
       return new Response(null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': 'sendrift.v2' } });
     });
   }
 
-  webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): void {
+  async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
     const peer = memberOf(socket);
     if (!peer) return;
+    await this.ensureHydrated();
     const now = Date.now();
     const bytes = typeof message === 'string' ? null : message.byteLength;
     const usage = this.usage.get(socket) ?? emptyUsage();
     this.usage.set(socket, usage);
     if (!allowSocketMessage(usage, now, bytes) || !allowRoomMessage(this.roomUsage, now, bytes)) {
-      socket.close(1008, 'Private room quota reached');
+      await this.disconnectSocket(socket, 1008, 'Private room quota reached');
       return;
     }
+    if (
+      bytes !== null &&
+      (this.roomUsage.totalBytes - this.lastCheckpointBytes >= CHECKPOINT_BYTES ||
+        this.roomUsage.totalFrames - this.lastCheckpointFrames >= CHECKPOINT_FRAMES)
+    ) {
+      this.lastCheckpointBytes = this.roomUsage.totalBytes;
+      this.lastCheckpointFrames = this.roomUsage.totalFrames;
+      this.ctx.waitUntil(this.persistUsage().catch(() => undefined));
+    }
     if (typeof message === 'string') {
-      if (message === '{"type":"ping"}') socket.send('{"type":"pong"}');
-      else socket.close(1008, 'Private rooms accept encrypted frames');
+      if (message === '{"type":"ping"}') sendJson(socket, { type: 'pong' });
+      else await this.disconnectSocket(socket, 1008, 'Private rooms accept encrypted frames');
       return;
     }
     const frame = decodeRelayBinaryEnvelope(message);
     if (!frame || frame.payload.byteLength < 21 || frame.payload[0] !== 2) {
-      socket.close(1008, 'Invalid private relay frame');
+      await this.disconnectSocket(socket, 1008, 'Invalid private relay frame');
       return;
     }
     for (const target of this.ctx.getWebSockets()) {
       const receiver = memberOf(target);
       if (receiver?.role !== peer.role && receiver?.peerId === frame.peerId && target.readyState === WebSocket.OPEN) {
-        target.send(encodeRelayBinaryEnvelope(peer.peerId, frame.payload));
+        try {
+          target.send(encodeRelayBinaryEnvelope(peer.peerId, frame.payload));
+        } catch {
+          await this.disconnectSocket(target, 1013, 'Peer connection failed');
+        }
         return;
       }
     }
-    socket.close(1013, 'Paired device disconnected');
+    await this.disconnectSocket(socket, 1013, 'Paired device disconnected');
   }
 
   async webSocketClose(socket: WebSocket): Promise<void> {
+    await this.disconnectSocket(socket);
+  }
+
+  async webSocketError(socket: WebSocket): Promise<void> {
+    await this.disconnectSocket(socket);
+  }
+
+  private async disconnectSocket(socket: WebSocket, code = 1000, reason = 'Closed'): Promise<void> {
     const peer = memberOf(socket);
     if (!peer) return;
     socket.serializeAttachment(null);
@@ -144,38 +196,93 @@ export class PrivateRelayRoom extends DurableObject {
       const pair = await txn.get<Pair>('pair');
       if (pair) {
         pair[peer.role].disconnectedAt = Date.now();
+        pair.totalBytes = Math.max(pair.totalBytes ?? 0, this.roomUsage.totalBytes);
+        pair.totalFrames = Math.max(pair.totalFrames ?? 0, this.roomUsage.totalFrames);
         await txn.put('pair', pair);
       }
     });
     for (const target of this.ctx.getWebSockets()) {
       if (target !== socket && target.readyState === WebSocket.OPEN) {
-        target.send(JSON.stringify({ type: 'peer-left', peerId: peer.peerId } satisfies ServerMessage));
+        sendJson(target, { type: 'peer-left', peerId: peer.peerId } satisfies ServerMessage);
       }
     }
-    socket.close();
-  }
-
-  async webSocketError(socket: WebSocket): Promise<void> {
-    await this.webSocketClose(socket);
+    try {
+      socket.close(code, reason);
+    } catch {
+      // Ignore already-closed WebSocket
+    }
   }
 
   async alarm(): Promise<void> {
-    for (const socket of this.ctx.getWebSockets()) socket.close(1000, 'Private room expired');
+    const pair = await this.ctx.storage.get<Pair>('pair');
+    const now = Date.now();
+    const unredeemedAndIdle =
+      pair !== undefined &&
+      this.ctx.getWebSockets().length === 0 &&
+      pair.host.inviteDigest !== null &&
+      pair.guest.inviteDigest !== null;
+    if (pair && now < pair.expiresAt && !unredeemedAndIdle) {
+      await this.ctx.storage.setAlarm(pair.expiresAt);
+      return;
+    }
+    for (const socket of this.ctx.getWebSockets()) {
+      try {
+        socket.close(1000, 'Private room expired');
+      } catch {
+        // Ignore already-closed WebSocket
+      }
+    }
     await this.ctx.storage.deleteAll();
   }
 
-  private async initialize(): Promise<Response> {
+  async initializePair(): Promise<{ hostToken: string; guestToken: string; inviteExpiresAt: number } | null> {
     const hostToken = randomToken();
     const guestToken = randomToken();
     const host = { inviteDigest: await digest(hostToken), resumeDigest: null, disconnectedAt: null };
     const guest = { inviteDigest: await digest(guestToken), resumeDigest: null, disconnectedAt: null };
     return this.ctx.blockConcurrencyWhile(async () => {
-      if (await this.ctx.storage.get('pair')) return new Response('Pair already exists', { status: 409 });
+      if (await this.ctx.storage.get('pair')) return null;
       const expiresAt = Date.now() + PAIR_LIFETIME_MS;
       const inviteExpiresAt = Date.now() + INVITE_LIFETIME_MS;
-      await this.ctx.storage.put('pair', { host, guest, expiresAt, inviteExpiresAt } satisfies Pair);
-      await this.ctx.storage.setAlarm(expiresAt);
-      return Response.json({ hostToken, guestToken, inviteExpiresAt }, { headers: { 'Cache-Control': 'no-store' } });
+      await this.ctx.storage.put('pair', {
+        host,
+        guest,
+        expiresAt,
+        inviteExpiresAt,
+        totalBytes: 0,
+        totalFrames: 0,
+      } satisfies Pair);
+      this.hydrated = true;
+      await this.ctx.storage.setAlarm(inviteExpiresAt);
+      return { hostToken, guestToken, inviteExpiresAt };
+    });
+  }
+
+  private hydrateFromRecord(record: Pair): void {
+    this.roomUsage.totalBytes = Math.max(this.roomUsage.totalBytes, record.totalBytes ?? 0);
+    this.roomUsage.totalFrames = Math.max(this.roomUsage.totalFrames, record.totalFrames ?? 0);
+    this.lastCheckpointBytes = this.roomUsage.totalBytes;
+    this.lastCheckpointFrames = this.roomUsage.totalFrames;
+    this.hydrated = true;
+  }
+
+  private async ensureHydrated(): Promise<void> {
+    if (this.hydrated) return;
+    await this.ctx.blockConcurrencyWhile(async () => {
+      if (this.hydrated) return;
+      const record = await this.ctx.storage.get<Pair>('pair');
+      if (record) this.hydrateFromRecord(record);
+      else this.hydrated = true;
+    });
+  }
+
+  private async persistUsage(): Promise<void> {
+    await this.ctx.storage.transaction(async (txn) => {
+      const pair = await txn.get<Pair>('pair');
+      if (!pair) return;
+      pair.totalBytes = Math.max(pair.totalBytes ?? 0, this.roomUsage.totalBytes);
+      pair.totalFrames = Math.max(pair.totalFrames ?? 0, this.roomUsage.totalFrames);
+      await txn.put('pair', pair);
     });
   }
 }

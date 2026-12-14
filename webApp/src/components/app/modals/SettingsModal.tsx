@@ -1,6 +1,8 @@
-import type { RoomMode } from '../../lib/webrtc/signalingClient';
-import { SendriftModal } from './SendriftOverlays';
-import { Icon } from './WorkspaceUI';
+import { useState } from 'react';
+import type { RoomMode } from '../../../lib/webrtc/signalingClient';
+import { QrScannerModal } from './QrScannerModal';
+import { SendriftModal } from '../shell/SendriftOverlays';
+import { Icon } from '../common/WorkspaceUI';
 
 export interface SettingsModalProps {
   open: boolean;
@@ -49,7 +51,37 @@ export function SettingsModal({
   onCopyInviteLink,
   onToggleTheme,
 }: SettingsModalProps) {
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scannerStream, setScannerStream] = useState<MediaStream | null>(null);
+  const [scannerError, setScannerError] = useState<string | null>(null);
+
+  const handleOpenScanner = () => {
+    setScannerError(null);
+    if (!window.isSecureContext) {
+      setScannerError('Camera access requires HTTPS or localhost. Paste the invitation link or code instead.');
+      setScannerOpen(true);
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setScannerError('Camera access is unavailable in this browser. Paste the invitation link or code instead.');
+      setScannerOpen(true);
+      return;
+    }
+    void navigator.mediaDevices
+      .getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+      .then((stream) => {
+        setScannerStream(stream);
+        setScannerOpen(true);
+      })
+      .catch(() => {
+        setScannerStream(null);
+        setScannerError('Camera permission was denied or unavailable. Allow camera access and try again.');
+        setScannerOpen(true);
+      });
+  };
+
   return (
+    <>
     <SendriftModal
       open={open}
       titleId="workspace-settings"
@@ -114,11 +146,19 @@ export function SettingsModal({
                 onChange={(event) => onChangeRoomCodeInput(event.target.value)}
               />
               <button className="sr-button" type="submit" disabled={busy}>Join room</button>
+              <button
+                className="sr-button"
+                type="button"
+                disabled={busy}
+                onClick={handleOpenScanner}
+              >
+                Scan QR
+              </button>
             </div>
           </form>
           {inviteQr && (
             <div className="sr-section">
-              <img src={inviteQr} alt="One-time private invitation QR code" width={240} height={240} />
+              <img src={inviteQr} alt="Room invitation QR code" width={240} height={240} />
               <button type="button" className="sr-button" onClick={onCopyInviteCode}>Copy invitation code</button>
             </div>
           )}
@@ -136,5 +176,24 @@ export function SettingsModal({
         </div>
       </div>
     </SendriftModal>
+    {scannerOpen && (
+      <QrScannerModal
+        open
+        initialStream={scannerStream}
+        initialError={scannerError}
+        onClose={() => {
+          setScannerOpen(false);
+          setScannerStream(null);
+          setScannerError(null);
+        }}
+        onScan={(raw) => {
+          onJoinRoom(raw);
+          setScannerOpen(false);
+          setScannerStream(null);
+          setScannerError(null);
+        }}
+      />
+    )}
+    </>
   );
 }

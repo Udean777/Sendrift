@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ToastItem, ToastTone } from '../SendriftOverlays';
+import type { ToastAction, ToastItem, ToastTone } from '../shell/SendriftOverlays';
 
 export interface ToastQueueController {
   toast: ToastItem | null;
   toastClosing: boolean;
-  showToast: (message: string, tone?: ToastTone) => void;
+  showToast: (message: string, tone?: ToastTone, action?: ToastAction) => void;
   dismissToast: () => void;
   pauseAutoDismiss: () => void;
   resumeAutoDismiss: () => void;
@@ -33,21 +33,24 @@ export function useToastQueue(): ToastQueueController {
     }, 150);
   }, []);
 
-  const scheduleToastDismiss = useCallback(() => {
-    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-    timerRef.current = window.setTimeout(() => {
-      dismissToast();
-    }, 4000);
-  }, [dismissToast]);
+  const scheduleToastDismiss = useCallback(
+    (durationMs = 4000) => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      timerRef.current = window.setTimeout(() => {
+        dismissToast();
+      }, durationMs);
+    },
+    [dismissToast],
+  );
 
   const showToast = useCallback(
-    (message: string, tone: ToastTone = 'info') => {
+    (message: string, tone: ToastTone = 'info', action?: ToastAction) => {
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
       if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
       setToastClosing(false);
       idRef.current += 1;
-      setToast({ id: idRef.current, text: message, tone });
-      scheduleToastDismiss();
+      setToast({ id: idRef.current, text: message, tone, action });
+      scheduleToastDismiss(action ? 6500 : 4000);
     },
     [scheduleToastDismiss],
   );

@@ -47,20 +47,22 @@
       "head_sampling_rate": 0.1
     },
     "traces": {
-      "enabled": false
+      "enabled": true,
+      "head_sampling_rate": 0.1
     }
   },
   "vars": {
     "ALLOWED_ORIGINS": "https://sendrift.pages.dev",
     "LEGACY_RELAY_ENABLED": "true",
-    "PRIVATE_RELAY_ENABLED": "true"
+    "PRIVATE_RELAY_ENABLED": "true",
+    "LOCAL_LAN": "false"
   },
   "ratelimits": [
     {
       "name": "WS_ADMISSION",
       "namespace_id": "1001",
       "simple": {
-        "limit": 60,
+        "limit": 20,
         "period": 10
       }
     },
@@ -68,7 +70,7 @@
       "name": "PAIR_CREATION",
       "namespace_id": "1003",
       "simple": {
-        "limit": 10,
+        "limit": 5,
         "period": 60
       }
     }
@@ -79,7 +81,8 @@
       "vars": {
         "ALLOWED_ORIGINS": "https://sendrift-preview.pages.dev",
         "LEGACY_RELAY_ENABLED": "false",
-        "PRIVATE_RELAY_ENABLED": "true"
+        "PRIVATE_RELAY_ENABLED": "true",
+        "LOCAL_LAN": "false"
       },
       "preview_urls": false,
       "durable_objects": {
@@ -103,7 +106,7 @@
           "name": "WS_ADMISSION",
           "namespace_id": "1002",
           "simple": {
-            "limit": 60,
+            "limit": 20,
             "period": 10
           }
         },
@@ -111,7 +114,7 @@
           "name": "PAIR_CREATION",
           "namespace_id": "1004",
           "simple": {
-            "limit": 10,
+            "limit": 5,
             "period": 60
           }
         }

@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { generateRoomCode, normalizeRoomCode } from '../../../lib/transfer/models';
-import { createPrivateInvite, parsePrivateInvite, formatPrivateInvite } from '../../../lib/webrtc/privateRelay';
+import { createPrivateInvite, parsePrivateInvite, formatPrivateInvite, isPrivateRelaySupported } from '../../../lib/webrtc/privateRelay';
 import QRCode from 'qrcode';
 import type { RoomMode } from '../../../lib/webrtc/signalingClient';
-import type { ToastTone } from '../SendriftOverlays';
+import type { ToastTone } from '../shell/SendriftOverlays';
 
 export interface RoomNavigationOptions {
   signalingUrl: string;
   privateRelayEnabled: boolean;
+  welcomeRoomMode: RoomMode;
   onSwitchRoom: (roomCode: string | null) => void;
   onToast: (message: string, tone?: ToastTone) => void;
 }
@@ -39,6 +40,7 @@ export function readInitialRoomFromUrl(): string | null {
 export function useRoomNavigation({
   signalingUrl,
   privateRelayEnabled,
+  welcomeRoomMode,
   onSwitchRoom,
   onToast,
 }: RoomNavigationOptions): RoomNavigationState {
@@ -50,6 +52,10 @@ export function useRoomNavigation({
   const [inviteQr, setInviteQr] = useState<string | null>(null);
   const revision = useRef(0);
   const privateRoom = parsePrivateInvite(activeRoomCode ?? '') !== null;
+
+  useEffect(() => {
+    setRoomMode(welcomeRoomMode);
+  }, [welcomeRoomMode]);
 
   useEffect(() => {
     const initialRoom = readInitialRoomFromUrl();
@@ -101,12 +107,20 @@ export function useRoomNavigation({
       else url.searchParams.set('room', normalized);
       url.hash = '';
       window.history.replaceState({}, '', url.toString());
+      if (!invite) {
+        const requested = ++revision.current;
+        void QRCode.toDataURL(url.toString(), { width: 240, margin: 2 })
+          .then((qr) => {
+            if (requested === revision.current) setInviteQr(qr);
+          })
+          .catch(() => undefined);
+      }
     },
     [onSwitchRoom, onToast],
   );
 
   const generateRoom = useCallback(() => {
-    if (!privateRelayEnabled) {
+    if (!privateRelayEnabled || !isPrivateRelaySupported(signalingUrl)) {
       joinRoom(generateRoomCode());
       return;
     }
@@ -128,8 +142,11 @@ export function useRoomNavigation({
         onSwitchRoom(invite.host);
         url.hash = '';
         window.history.replaceState({}, '', url.toString());
-      } catch {
-        if (requested === revision.current) onToast('Couldn’t create a private invitation.', 'error');
+      } catch (error) {
+        if (requested === revision.current) {
+          const message = error instanceof Error && error.message ? error.message : 'Couldn’t create a private invitation.';
+          onToast(message, 'error');
+        }
       }
     })();
   }, [signalingUrl, privateRelayEnabled, joinRoom, onSwitchRoom, onToast]);

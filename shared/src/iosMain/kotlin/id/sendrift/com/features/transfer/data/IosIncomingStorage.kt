@@ -1,10 +1,13 @@
 package id.sendrift.com.features.transfer.data
 
 import id.sendrift.com.features.transfer.domain.TransferItem
+import id.sendrift.com.features.transfer.domain.sanitizeRelativePath
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import platform.Foundation.NSData
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileHandle
@@ -41,28 +44,33 @@ internal class IosIncomingStorage : PlatformTransferStorage {
             override suspend fun readChunk(
                 buffer: ByteArray,
                 maxBytes: Int,
-            ): Int {
-                val data = handle.readDataOfLength(maxBytes.toULong())
-                val len = min(data.length.toInt(), maxBytes)
-                if (len <= 0) return -1
-                val src = data.bytes ?: return -1
-                buffer.usePinned { pinned ->
-                    memcpy(pinned.addressOf(0), src, len.toULong())
+            ): Int =
+                withContext(Dispatchers.Default) {
+                    val data = handle.readDataOfLength(maxBytes.toULong())
+                    val len = min(data.length.toInt(), maxBytes)
+                    if (len <= 0) return@withContext -1
+                    val src = data.bytes ?: return@withContext -1
+                    buffer.usePinned { pinned ->
+                        memcpy(pinned.addressOf(0), src, len.toULong())
+                    }
+                    len
                 }
-                return len
-            }
 
             override suspend fun close() {
-                runCatching { handle.closeFile() }
-                if (accessed) {
-                    fileUrl.stopAccessingSecurityScopedResource()
+                withContext(Dispatchers.Default) {
+                    runCatching { handle.closeFile() }
+                    if (accessed) {
+                        fileUrl.stopAccessingSecurityScopedResource()
+                    }
                 }
             }
         }
     }
 
     override suspend fun openIncomingTarget(item: TransferItem): IncomingItemTarget {
-        val safeName = sanitizeReceivedFileName(item.fileName)
+        val cleanRel = sanitizeRelativePath(item.relativePath)
+        val subDir = cleanRel?.substringBeforeLast('/', "")?.takeIf { it.isNotBlank() }
+        val safeName = sanitizeReceivedFileName(cleanRel?.substringAfterLast('/') ?: item.fileName)
         val manager = NSFileManager.defaultManager
         val docs =
             manager.URLsForDirectory(NSDocumentDirectory, NSUserDomainMask).firstOrNull() as? NSURL
@@ -71,35 +79,52 @@ internal class IosIncomingStorage : PlatformTransferStorage {
             checkNotNull(docs.URLByAppendingPathComponent("Sendrift", isDirectory = true)) {
                 "Unable to resolve Sendrift directory"
             }
-        manager.createDirectoryAtURL(
-            sendriftDir,
-            withIntermediateDirectories = true,
-            attributes = null,
-            error = null,
-        )
-        val destUrl = resolveUniqueUrl(manager, sendriftDir, safeName)
+        val targetDir =
+            if (subDir != null) {
+                checkNotNull(sendriftDir.URLByAppendingPathComponent(subDir, isDirectory = true)) {
+                    "Unable to resolve folder directory"
+                }
+            } else {
+                sendriftDir
+            }
+        check(
+            manager.createDirectoryAtURL(
+                targetDir,
+                withIntermediateDirectories = true,
+                attributes = null,
+                error = null,
+            ),
+        ) { "Unable to create Sendrift directory" }
+        val destUrl = resolveUniqueUrl(manager, targetDir, safeName)
         val destPath = checkNotNull(destUrl.path) { "Resolved destination path unavailable for $safeName" }
-        manager.createFileAtPath(destPath, contents = null, attributes = null)
+        check(manager.createFileAtPath(destPath, contents = null, attributes = null)) {
+            "Unable to create destination file: $safeName"
+        }
         val handle =
             NSFileHandle.fileHandleForWritingToURL(destUrl, null)
                 ?: throw IllegalStateException("Cannot open file for writing: $safeName")
 
         return object : IncomingItemTarget {
             override suspend fun writeChunk(bytes: ByteArray) {
-                handle.writeData(bytes.toNSData())
+                withContext(Dispatchers.Default) {
+                    handle.writeData(bytes.toNSData())
+                }
             }
 
-            override suspend fun commit(): IncomingTargetResult {
-                handle.closeFile()
-                return IncomingTargetResult(
-                    savedUri = destUrl.absoluteString,
-                    savedFileName = destUrl.lastPathComponent ?: safeName,
-                )
-            }
+            override suspend fun commit(): IncomingTargetResult =
+                withContext(Dispatchers.Default) {
+                    handle.closeFile()
+                    IncomingTargetResult(
+                        savedUri = destUrl.absoluteString,
+                        savedFileName = destUrl.lastPathComponent ?: safeName,
+                    )
+                }
 
             override suspend fun abort() {
-                runCatching { handle.closeFile() }
-                runCatching { manager.removeItemAtURL(destUrl, null) }
+                withContext(Dispatchers.Default) {
+                    runCatching { handle.closeFile() }
+                    runCatching { manager.removeItemAtURL(destUrl, null) }
+                }
             }
         }
     }

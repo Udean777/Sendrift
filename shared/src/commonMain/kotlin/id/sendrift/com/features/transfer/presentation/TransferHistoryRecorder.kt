@@ -6,6 +6,7 @@ import id.sendrift.com.features.transfer.data.TransferHistoryRepository
 import id.sendrift.com.features.transfer.data.TransferRecordStatus
 import id.sendrift.com.features.transfer.domain.PeerOfferOutcome
 import id.sendrift.com.features.transfer.domain.TransferSession
+import id.sendrift.com.features.transfer.domain.extractRootFolderName
 
 internal class TransferHistoryRecorder(
     private val historyRepository: TransferHistoryRepository?,
@@ -19,6 +20,7 @@ internal class TransferHistoryRecorder(
     ) {
         if (historyRepository == null && syncEngine == null) return
         val timestamp = clockMs()
+        val folderName = extractRootFolderName(session.items)
         for (item in session.items) {
             val record =
                 TransferHistoryRecord(
@@ -36,6 +38,9 @@ internal class TransferHistoryRecorder(
                     createdAt = timestamp,
                     itemKind = item.kind,
                     textContent = item.textContent,
+                    relativePath = item.relativePath,
+                    folderName = folderName,
+                    savedUri = item.localUri,
                 )
             if (syncEngine != null) {
                 syncEngine.saveOptimistically(record)

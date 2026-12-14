@@ -28,13 +28,60 @@ export function parsePrivateInvite(raw: string): PrivateRelayInvitation | null {
   return { pairId, token, key, host: prefix === 'SD2H' };
 }
 
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
+
+function isPrivateLanIpv4(hostname: string): boolean {
+  const parts = hostname.split('.').map(Number);
+  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) {
+    return false;
+  }
+  const [a, b] = parts;
+  return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+}
+
+/**
+ * Rewrites a `ws://<LAN_IP>` signaling URL to `ws://localhost` when the page itself
+ * is served on `localhost` or `127.0.0.1` (e.g. `make web` dev sessions).
+ */
+export function resolveLocalSignalingUrl(signalingUrl: string): string {
+  if (typeof window === 'undefined') return signalingUrl;
+  const pageHost = window.location.hostname;
+  if (!LOCAL_HOSTS.has(pageHost)) return signalingUrl;
+  try {
+    const resolved = new URL(signalingUrl, window.location.href);
+    if (resolved.protocol === 'ws:' && isPrivateLanIpv4(resolved.hostname)) {
+      resolved.hostname = pageHost;
+      return resolved.toString();
+    }
+  } catch {
+    return signalingUrl;
+  }
+  return signalingUrl;
+}
+
+export function isPrivateRelaySupported(signalingUrl: string): boolean {
+  if (typeof window === 'undefined' || !window.isSecureContext || !globalThis.crypto?.subtle) {
+    return false;
+  }
+  try {
+    const endpoint = new URL(resolveLocalSignalingUrl(signalingUrl), window.location.href);
+    return (
+      endpoint.protocol === 'wss:' ||
+      endpoint.protocol === 'https:' ||
+      LOCAL_HOSTS.has(endpoint.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
 export async function createPrivateInvite(signalingUrl: string) {
-  const endpoint = new URL(signalingUrl, window.location.href);
+  const endpoint = new URL(resolveLocalSignalingUrl(signalingUrl), window.location.href);
   endpoint.protocol = endpoint.protocol === 'wss:' ? 'https:' : 'http:';
   endpoint.pathname = '/v2/pairs';
   endpoint.search = '';
   endpoint.hash = '';
-  if (endpoint.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(endpoint.hostname)) {
+  if (endpoint.protocol !== 'https:' && !LOCAL_HOSTS.has(endpoint.hostname)) {
     throw new Error('Private rooms require a secure signaling connection.');
   }
   const response = await fetch(endpoint, { method: 'POST', credentials: 'omit', cache: 'no-store' });

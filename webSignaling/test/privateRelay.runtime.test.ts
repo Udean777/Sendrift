@@ -102,23 +102,88 @@ describe('private relay Worker', () => {
     expect(blocked.status).toBe(410);
   });
 
-  it('accepts only the configured production web origin', async () => {
+  it('accepts only the configured production web origin and handles CORS preflight', async () => {
     const response = await workerFetch(service + '/v2/pairs', {
       method: 'POST',
       headers: { ...headers, Origin: 'https://unrelated.pages.dev' },
     });
     expect(response.status).toBe(403);
+
+    const preflight = await workerFetch(service + '/v2/pairs', {
+      method: 'OPTIONS',
+      headers,
+    });
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get('Access-Control-Allow-Origin')).toBe(origin);
+    expect(preflight.headers.get('Access-Control-Allow-Methods')).toBe('POST, OPTIONS');
   });
 
-  it('caps pair creation per IP address', async () => {
+  it('caps pair creation per IP address and rejects non-empty POST bodies', async () => {
+    const emptyBody = await workerFetch(service + '/v2/pairs', {
+      method: 'POST',
+      headers: { ...headers, 'CF-Connecting-IP': '198.51.100.78' },
+      body: new ReadableStream({ start(controller) { controller.close(); } }),
+    });
+    expect(emptyBody.status).toBe(200);
+
+    const badBody = await workerFetch(service + '/v2/pairs', {
+      method: 'POST',
+      headers,
+      body: '{"junk":true}',
+    });
+    expect(badBody.status).toBe(400);
+
     const creationHeaders = { ...headers, 'CF-Connecting-IP': '198.51.100.77' };
     const statuses: number[] = [];
-    for (let attempt = 0; attempt < 11; attempt += 1) {
+    for (let attempt = 0; attempt < 6; attempt += 1) {
       const response = await workerFetch(service + '/v2/pairs', { method: 'POST', headers: creationHeaders });
       statuses.push(response.status);
     }
 
-    expect(statuses.slice(0, 10).every((status) => status === 200)).toBe(true);
+    expect(statuses.slice(0, 5).every((status) => status === 200)).toBe(true);
     expect(statuses.at(-1)).toBe(429);
+  });
+
+  it('closes WebSocket with 1008 when relay quota is exceeded and notifies paired peer', async () => {
+    const { pair, hostToken, guestToken } = await createPair();
+    const host = (await connect(pair, hostId, hostToken)).webSocket!;
+    const guest = (await connect(pair, guestId, guestToken)).webSocket!;
+    host.accept();
+    guest.accept();
+
+    const closed = new Promise<number>((resolve) => {
+      host.addEventListener('close', (event) => resolve(event.code));
+    });
+    const peerLeft = nextMessage(guest, (data) => {
+      if (typeof data !== 'string') return;
+      const msg = JSON.parse(data);
+      return msg.type === 'peer-left' ? msg.peerId : undefined;
+    });
+
+    const packet = new Uint8Array(100_000);
+    packet[0] = 2;
+    const frame = encodeRelayBinaryEnvelope(guestId, packet);
+    for (let i = 0; i < 180; i += 1) {
+      try {
+        host.send(frame);
+      } catch {
+        break;
+      }
+    }
+
+    expect(await closed).toBe(1008);
+    expect(await peerLeft).toBe(hostId);
+    guest.close(1000);
+  });
+
+  it('cleans up unredeemed invitations when the 10-minute invite alarm fires', async () => {
+    const { pair } = await createPair();
+    const binding = (env as unknown as Env).PRIVATE_RELAY_ROOM;
+    await runInDurableObject(binding.getByName(pair), async (room) => {
+      await room.alarm();
+    });
+    await runInDurableObject(binding.getByName(pair), async (_room, state) => {
+      expect(await state.storage.get('pair')).toBeUndefined();
+    });
   });
 });

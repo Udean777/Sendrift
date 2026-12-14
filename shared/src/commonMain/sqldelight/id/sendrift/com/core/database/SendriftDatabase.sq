@@ -12,7 +12,10 @@ CREATE TABLE transfer_history (
     duration_ms INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL,
     item_kind TEXT NOT NULL DEFAULT 'FILE',
-    text_content TEXT
+    text_content TEXT,
+    relative_path TEXT,
+    folder_name TEXT,
+    saved_uri TEXT
 );
 
 CREATE INDEX idx_transfer_history_created_at ON transfer_history(created_at DESC);
@@ -52,8 +55,11 @@ INSERT OR REPLACE INTO transfer_history (
     duration_ms,
     created_at,
     item_kind,
-    text_content
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    text_content,
+    relative_path,
+    folder_name,
+    saved_uri
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 deleteById:
 DELETE FROM transfer_history WHERE id = :id;

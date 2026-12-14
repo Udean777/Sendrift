@@ -1,4 +1,4 @@
-package id.sendrift.com.desktop.ui
+package id.sendrift.com.desktop.ui.devices
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,6 +39,12 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import id.sendrift.com.desktop.ui.DesktopAlertModal
+import id.sendrift.com.desktop.ui.DesktopIcons
+import id.sendrift.com.desktop.ui.DesktopThemeExtras
+import id.sendrift.com.desktop.ui.DesktopViewport
+import id.sendrift.com.desktop.ui.QrCodeImage
+import id.sendrift.com.desktop.ui.SendriftCard
 import id.sendrift.com.desktop.ui.devices.ComposerKind
 import id.sendrift.com.desktop.ui.devices.DiscoveryFailureBanner
 import id.sendrift.com.desktop.ui.devices.PeerDeviceTile
@@ -142,14 +148,26 @@ internal fun DevicesPane(
                     }
                 }
                 state.relayInvite?.let { invite ->
+                    val inviteLink = "https://sendrift.pages.dev/app#invite=$invite"
+                    QrCodeImage(content = inviteLink)
                     OutlinedTextField(
                         value = invite,
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Copy invitation code") },
+                        label = { Text("Invitation code") },
                         maxLines = 3,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    TextButton(
+                        onClick = {
+                            java.awt.Toolkit
+                                .getDefaultToolkit()
+                                .systemClipboard
+                                .setContents(java.awt.datatransfer.StringSelection(inviteLink), null)
+                        },
+                    ) {
+                        Text("Copy invite link")
+                    }
                 }
                 if (state.relayRoomCode != null || state.isRelayRoomChangePending) {
                     TextButton(onClick = { dispatch(SendriftAction.SetRelayRoom(null)) }) {

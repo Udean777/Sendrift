@@ -3,21 +3,21 @@ import {
   getLiveTransferMetrics,
   isTransferApprovalPending,
   isTransferBusy,
-} from '../../lib/transfer/models';
-import type { RoomMode } from '../../lib/webrtc/signalingClient';
-import { ApprovalModal } from './ApprovalModal';
-import { DevicesPanel } from './DevicesPanel';
-import { HistoryPanel } from './HistoryPanel';
+} from '../../../lib/transfer/models';
+import { ApprovalModal } from '../modals/ApprovalModal';
+import { DevicesPanel } from '../devices/DevicesPanel';
+import { HistoryPanel } from '../history/HistoryPanel';
+import { isPrivateRelaySupported } from '../../../lib/webrtc/privateRelay';
 import { SendriftToastViewport } from './SendriftOverlays';
-import { SettingsModal } from './SettingsModal';
-import { TransferPanel, TransferStrip } from './TransferPanel';
+import { SettingsModal } from '../modals/SettingsModal';
+import { TransferPanel, TransferStrip } from '../transfer/TransferPanel';
 import { WorkspaceErrorBoundary } from './WorkspaceErrorBoundary';
 import { WorkspaceHeader } from './WorkspaceHeader';
 import { type AppTab, WORKSPACE_TABS, WorkspaceSidebar } from './WorkspaceSidebar';
-import { Icon } from './WorkspaceUI';
-import { useRoomNavigation } from './hooks/useRoomNavigation';
-import { useSendriftWorkspace } from './hooks/useSendriftWorkspace';
-import { useToastQueue } from './hooks/useToastQueue';
+import { Icon } from '../common/WorkspaceUI';
+import { useRoomNavigation } from '../hooks/useRoomNavigation';
+import { useSendriftWorkspace } from '../hooks/useSendriftWorkspace';
+import { useToastQueue } from '../hooks/useToastQueue';
 
 export interface SendriftWebAppProps {
   signalingUrl: string;
@@ -39,28 +39,23 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
 
   const showSidebarBtnRef = useRef<HTMLButtonElement>(null);
   const hideSidebarBtnRef = useRef<HTMLButtonElement>(null);
-  const setRoomModeRef = useRef<(mode: RoomMode) => void>(() => undefined);
 
   const toastQueue = useToastQueue();
   const handleAutoOpenTransferTab = useCallback(() => setTab('transfer'), []);
-  const handleWelcomeRoomMode = useCallback((mode: RoomMode) => {
-    setRoomModeRef.current(mode);
-  }, []);
 
   const workspace = useSendriftWorkspace({
     signalingUrl,
     showToast: toastQueue.showToast,
-    onWelcomeRoomMode: handleWelcomeRoomMode,
     onAutoOpenTransferTab: handleAutoOpenTransferTab,
   });
 
   const room = useRoomNavigation({
     signalingUrl,
     privateRelayEnabled: workspace.privateRelayEnabled,
+    welcomeRoomMode: workspace.roomMode,
     onSwitchRoom: workspace.switchRoom,
     onToast: toastQueue.showToast,
   });
-  setRoomModeRef.current = room.setRoomMode;
 
   const connected = workspace.connectionStatus === 'connected';
   const busy = isTransferBusy(workspace.transferState);
@@ -267,7 +262,7 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
         roomCodeInput={room.roomCodeInput}
         canCopyInvite={Boolean(room.inviteQr || (room.activeRoomCode && !room.privateRoom))}
         inviteQr={room.inviteQr}
-        privateRelayEnabled={workspace.privateRelayEnabled}
+        privateRelayEnabled={workspace.privateRelayEnabled && isPrivateRelaySupported(signalingUrl)}
         onCopyInviteCode={room.copyInviteCode}
         inviteCopied={room.inviteCopied}
         darkTheme={workspace.darkTheme}
@@ -292,6 +287,8 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
           workspace.confirmSend();
         }}
         onCancelConfirmingSend={workspace.cancelConfirmingSend}
+        onRemoveStagedItem={workspace.removeStagedItem}
+        onCompressStagedItems={workspace.compressStagedItems}
         onAcceptIncoming={() => {
           setSettingsOpen(false);
           workspace.acceptIncoming();

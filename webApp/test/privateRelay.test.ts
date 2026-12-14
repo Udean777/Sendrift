@@ -1,5 +1,10 @@
-import { expect, it } from 'vitest';
-import { PrivateRelayCipher, parsePrivateInvite } from '../src/lib/webrtc/privateRelay';
+import { afterEach, expect, it, vi } from 'vitest';
+import {
+  isPrivateRelaySupported,
+  parsePrivateInvite,
+  PrivateRelayCipher,
+  resolveLocalSignalingUrl,
+} from '../src/lib/webrtc/privateRelay';
 
 const pairId = '00000000-0000-0000-0000-000000000001';
 const key = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
@@ -23,4 +28,30 @@ it('preserves the case of invite credentials and rejects short tokens', () => {
   expect(parsePrivateInvite(`https://sendrift.pages.dev/app/#invite=SD2.${pairId}.${token}.${key}`))
     .toEqual({ pairId, key, token, host: false });
   expect(parsePrivateInvite(`SD2.${pairId}.ABC123.${key}`)).toBeNull();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+it('rewrites private LAN ws signaling URLs to localhost when page is on localhost', () => {
+  vi.stubGlobal('window', {
+    isSecureContext: true,
+    location: { hostname: 'localhost', href: 'http://localhost:4321/app' },
+  });
+
+  expect(resolveLocalSignalingUrl('ws://192.168.1.50:8787/ws')).toBe('ws://localhost:8787/ws');
+  expect(resolveLocalSignalingUrl('wss://signal.sendrift.id/ws')).toBe('wss://signal.sendrift.id/ws');
+  expect(isPrivateRelaySupported('ws://192.168.1.50:8787/ws')).toBe(true);
+});
+
+it('disables private relay support on non-secure LAN HTTP origins', () => {
+  vi.stubGlobal('window', {
+    isSecureContext: false,
+    location: { hostname: '192.168.1.50', href: 'http://192.168.1.50:4321/app' },
+  });
+
+  expect(resolveLocalSignalingUrl('ws://192.168.1.50:8787/ws')).toBe('ws://192.168.1.50:8787/ws');
+  expect(isPrivateRelaySupported('ws://192.168.1.50:8787/ws')).toBe(false);
+  expect(isPrivateRelaySupported('wss://signal.sendrift.id/ws')).toBe(false);
 });

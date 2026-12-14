@@ -43,6 +43,7 @@ kotlin {
                 implementation(libs.compose.material3)
                 implementation(libs.phosphor.icons)
                 implementation(libs.kotlinx.coroutines.swing)
+                implementation(libs.zxing.core)
             }
         }
         jvmTest.dependencies {

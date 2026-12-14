@@ -14,6 +14,11 @@ struct HistoryView: View {
 
     @Environment(\.openURL) private var openURL
     @State private var copiedRecordId: String?
+    @State private var selectedGroup: HistoryEntryGroup?
+
+    private var groupedRecords: [HistoryEntryGroup] {
+        TransferHistoryRepositoryKt.groupHistoryRecords(records: historyRecords)
+    }
 
     private static let dateFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -25,7 +30,23 @@ struct HistoryView: View {
     @Environment(WorkspaceModals.self) private var modals
 
     var body: some View {
-        ScrollView {
+        if let group = selectedGroup {
+            HistoryDetailScreenView(
+                group: group,
+                dateFormatter: Self.dateFormatter,
+                horizontalPadding: horizontalPadding,
+                bottomPadding: bottomPadding,
+                onBack: { selectedGroup = nil },
+                onDelete: {
+                    for item in group.items {
+                        onAction(SendriftActionDeleteHistoryRecord(recordId: item.id))
+                    }
+                    selectedGroup = nil
+                },
+                onCopyText: { text in UIPasteboard.general.string = text }
+            )
+        } else {
+            ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 // Pill Search Field
                 HStack(spacing: 10) {
@@ -108,8 +129,13 @@ struct HistoryView: View {
                     .sendriftCard(cornerRadius: 20)
                 } else {
                     LazyVStack(spacing: 12) {
-                        ForEach(historyRecords, id: \.id) { record in
-                            historyRow(record)
+                        ForEach(groupedRecords, id: \.id) { group in
+                            Button {
+                                selectedGroup = group
+                            } label: {
+                                historyGroupRow(group)
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -117,6 +143,7 @@ struct HistoryView: View {
             .padding(.horizontal, horizontalPadding)
             .padding(.top, 4)
             .padding(.bottom, bottomPadding)
+        }
         }
     }
 
@@ -174,14 +201,19 @@ struct HistoryView: View {
         .padding(.horizontal, 4)
     }
 
-    private func historyRow(_ record: TransferHistoryRecord) -> some View {
+    private func historyGroupRow(_ group: HistoryEntryGroup) -> some View {
+        let record = group.primaryItem
         let avatarBg: Color
         let avatarFg: Color
         let avatarIcon: String
-        if record.status == .failed {
+        if group.status == .failed {
             avatarBg = SendriftColors.dangerContainer
             avatarFg = SendriftColors.onDangerContainer
             avatarIcon = "exclamationmark.circle"
+        } else if group.isFolder {
+            avatarBg = SendriftColors.terracottaContainer
+            avatarFg = SendriftColors.onTerracottaContainer
+            avatarIcon = "folder"
         } else if record.itemKind == .link {
             avatarBg = SendriftColors.tonalSurface
             avatarFg = SendriftColors.inkSecondary
@@ -194,11 +226,11 @@ struct HistoryView: View {
             avatarBg = SendriftColors.tonalSurface
             avatarFg = SendriftColors.inkSecondary
             avatarIcon = "doc"
-        } else if record.isIncoming && record.status == .completed {
+        } else if group.isIncoming && group.status == .completed {
             avatarBg = SendriftColors.terracottaContainer
             avatarFg = SendriftColors.onTerracottaContainer
             avatarIcon = "arrow.down"
-        } else if record.isIncoming {
+        } else if group.isIncoming {
             avatarBg = SendriftColors.tonalSurface
             avatarFg = SendriftColors.inkSecondary
             avatarIcon = "arrow.down"
@@ -209,7 +241,7 @@ struct HistoryView: View {
         }
 
         let (statusLabel, statusBg, statusFg): (String, Color, Color) = {
-            switch record.status {
+            switch group.status {
             case .completed:
                 return ("Completed", SendriftColors.sageContainer, SendriftColors.onSageContainer)
             case .failed:
@@ -219,7 +251,7 @@ struct HistoryView: View {
             }
         }()
 
-        let date = Date(timeIntervalSince1970: Double(record.createdAt) / 1000.0)
+        let date = Date(timeIntervalSince1970: Double(group.createdAt) / 1000.0)
 
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 12) {
@@ -233,11 +265,11 @@ struct HistoryView: View {
                     )
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(record.fileName)
+                    Text(group.title)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(SendriftColors.inkPrimary)
                         .lineLimit(1)
-                    Text("\(record.isIncoming ? "From" : "To") \(record.peerName) · \(displayOSName(record.peerOs))")
+                    Text("\(group.isIncoming ? "From" : "To") \(group.peerName) · \(displayOSName(group.peerOs))")
                         .font(.caption)
                         .foregroundStyle(SendriftColors.inkSecondary)
                         .lineLimit(1)
@@ -248,7 +280,7 @@ struct HistoryView: View {
                 StatusPillView(label: statusLabel, background: statusBg, foreground: statusFg)
             }
 
-            if let textContent = record.textContent, !textContent.isEmpty {
+            if !group.isFolder, let textContent = record.textContent, !textContent.isEmpty {
                 let isLink = record.itemKind == .link
                 let isCopied = copiedRecordId == record.id
 
@@ -301,7 +333,8 @@ struct HistoryView: View {
             Divider().overlay(SendriftColors.border)
 
             HStack {
-                Text("\(formatBytes(record.sizeBytes)) · LAN")
+                let countPrefix = group.isFolder ? "\(group.items.count) items · " : ""
+                Text("\(countPrefix)\(formatBytes(group.totalBytes)) · LAN")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(SendriftColors.inkSecondary)
                 Spacer()
@@ -310,7 +343,9 @@ struct HistoryView: View {
                     .foregroundStyle(SendriftColors.inkSecondary)
                 Button {
                     SendriftHaptics.impact(.light)
-                    onAction(SendriftActionDeleteHistoryRecord(recordId: record.id))
+                    for item in group.items {
+                        onAction(SendriftActionDeleteHistoryRecord(recordId: item.id))
+                    }
                 } label: {
                     Image(systemName: "trash")
                         .font(.system(size: 14))
@@ -319,7 +354,7 @@ struct HistoryView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.92))
-                .accessibilityLabel("Delete \(record.fileName)")
+                .accessibilityLabel("Delete \(group.title)")
             }
         }
         .padding(12)
