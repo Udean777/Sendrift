@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -28,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.tooling.preview.Preview
@@ -51,6 +53,8 @@ import id.sendrift.com.ui.components.ConfirmSendSheet
 import id.sendrift.com.ui.components.IncomingApprovalSheet
 import id.sendrift.com.ui.components.UpdateSheet
 import id.sendrift.com.ui.components.readInstalledVersionName
+import id.sendrift.com.ui.screens.nearby.ComposerOverlay
+import id.sendrift.com.ui.screens.nearby.ComposerState
 import id.sendrift.com.ui.shell.CompactMobileShell
 import id.sendrift.com.ui.shell.WideResponsiveShell
 import kotlinx.coroutines.channels.Channel
@@ -181,6 +185,7 @@ internal fun SendriftAppContent(
             }
         }
 
+        val composer = remember { ComposerState() }
         Scaffold(
             modifier = modifier,
             containerColor = MaterialTheme.colorScheme.background,
@@ -208,38 +213,42 @@ internal fun SendriftAppContent(
                         AndroidViewport.EXPANDED -> true
                     }
 
-                if (viewport == AndroidViewport.COMPACT) {
-                    CompactMobileShell(
-                        uiState = uiState,
-                        currentTab = currentTab,
-                        deviceName = deviceName,
-                        darkTheme = darkTheme,
-                        isTransferActive = isTransferActive,
-                        recentCompleted = recentCompleted,
-                        onSelectTab = onSelectTab,
-                        onToggleTheme = onToggleTheme,
-                        onCheckUpdates = onCheckUpdates,
-                        onAction = onAction,
-                        onShowMessage = onShowMessage,
-                    )
-                } else {
-                    WideResponsiveShell(
-                        uiState = uiState,
-                        viewport = viewport,
-                        currentTab = currentTab,
-                        sidebarOpen = sidebarOpen,
-                        showSplitPane = showSplitPane,
-                        deviceName = deviceName,
-                        darkTheme = darkTheme,
-                        isTransferActive = isTransferActive,
-                        recentCompleted = recentCompleted,
-                        onSelectTab = onSelectTab,
-                        onToggleSidebar = onToggleSidebar,
-                        onToggleTheme = onToggleTheme,
-                        onCheckUpdates = onCheckUpdates,
-                        onAction = onAction,
-                        onShowMessage = onShowMessage,
-                    )
+                CompositionLocalProvider(LocalTransferPromptVisible provides uiState.transferState.hasApprovalPrompt()) {
+                    if (viewport == AndroidViewport.COMPACT) {
+                        CompactMobileShell(
+                            composer = composer,
+                            uiState = uiState,
+                            currentTab = currentTab,
+                            deviceName = deviceName,
+                            darkTheme = darkTheme,
+                            isTransferActive = isTransferActive,
+                            recentCompleted = recentCompleted,
+                            onSelectTab = onSelectTab,
+                            onToggleTheme = onToggleTheme,
+                            onCheckUpdates = onCheckUpdates,
+                            onAction = onAction,
+                            onShowMessage = onShowMessage,
+                        )
+                    } else {
+                        WideResponsiveShell(
+                            composer = composer,
+                            uiState = uiState,
+                            viewport = viewport,
+                            currentTab = currentTab,
+                            sidebarOpen = sidebarOpen,
+                            showSplitPane = showSplitPane,
+                            deviceName = deviceName,
+                            darkTheme = darkTheme,
+                            isTransferActive = isTransferActive,
+                            recentCompleted = recentCompleted,
+                            onSelectTab = onSelectTab,
+                            onToggleSidebar = onToggleSidebar,
+                            onToggleTheme = onToggleTheme,
+                            onCheckUpdates = onCheckUpdates,
+                            onAction = onAction,
+                            onShowMessage = onShowMessage,
+                        )
+                    }
                 }
 
                 if (!uiState.transferState.hasApprovalPrompt() && LocalWindowInfo.current.isWindowFocused) {
@@ -257,12 +266,27 @@ internal fun SendriftAppContent(
             }
         }
 
+        ComposerOverlay(composer, onAction)
+        if (updateChecker != null) {
+            UpdateSheet(
+                visible = updateSheetOpen,
+                installedVersion = installedVersion,
+                updateChecker = updateChecker,
+                onDismiss = onDismissUpdateSheet,
+                onShowMessage = onShowMessage,
+            )
+        }
+
         val activePrompt =
             when (val state = uiState.transferState) {
                 is TransferState.ConfirmingSend -> state
                 is TransferState.AwaitingApproval -> state
                 else -> null
             }
+        val focusManager = LocalFocusManager.current
+        LaunchedEffect(activePrompt != null) {
+            if (activePrompt != null) focusManager.clearFocus(force = true)
+        }
         var lastPrompt by remember { mutableStateOf<TransferState?>(null) }
         if (activePrompt != null) {
             lastPrompt = activePrompt
@@ -312,16 +336,6 @@ internal fun SendriftAppContent(
 
                 else -> Unit
             }
-        }
-
-        if (updateChecker != null) {
-            UpdateSheet(
-                visible = updateSheetOpen,
-                installedVersion = installedVersion,
-                updateChecker = updateChecker,
-                onDismiss = onDismissUpdateSheet,
-                onShowMessage = onShowMessage,
-            )
         }
     }
 }

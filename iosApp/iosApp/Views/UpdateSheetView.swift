@@ -8,6 +8,7 @@ private enum IosUpdateCheckState {
 }
 
 struct UpdateSheetView: View {
+    var onClose: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
 
@@ -61,7 +62,11 @@ struct UpdateSheetView: View {
                     accessibilityLabel: "Close",
                     size: 40
                 ) {
-                    dismiss()
+                    if let onClose {
+                        onClose()
+                    } else {
+                        dismiss()
+                    }
                 }
                 Text("Check for updates")
                     .font(.title3.weight(.bold))

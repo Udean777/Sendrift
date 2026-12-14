@@ -63,6 +63,7 @@ import id.sendrift.com.desktop.ui.SendriftCard
 import id.sendrift.com.desktop.ui.SendriftLogoMark
 import id.sendrift.com.desktop.ui.StatusPill
 import id.sendrift.com.desktop.ui.TransferPane
+import id.sendrift.com.desktop.ui.WorkspaceModals
 import id.sendrift.com.desktop.ui.desktopInteractive
 import id.sendrift.com.desktop.ui.transfer.RecentTransfersPanel
 import id.sendrift.com.features.transfer.data.TransferHistoryRecord
@@ -80,6 +81,7 @@ internal fun WideWorkspaceShell(
     localDeviceName: String,
     darkTheme: Boolean,
     choosing: Boolean,
+    modals: WorkspaceModals,
     isTransferActive: Boolean,
     recentCompleted: TransferHistoryRecord?,
     onToggleSidebar: (Boolean) -> Unit,
@@ -176,6 +178,7 @@ internal fun WideWorkspaceShell(
                                         verticalArrangement = Arrangement.spacedBy(16.dp),
                                     ) {
                                         DevicesPane(
+                                            modals = modals,
                                             state = state,
                                             viewport = viewport,
                                             sidebarOpen = sidebarOpen,
@@ -213,6 +216,7 @@ internal fun WideWorkspaceShell(
                                     verticalArrangement = Arrangement.spacedBy(16.dp),
                                 ) {
                                     DevicesPane(
+                                        modals = modals,
                                         state = state,
                                         viewport = viewport,
                                         sidebarOpen = sidebarOpen,
@@ -296,6 +300,7 @@ internal fun WideWorkspaceShell(
 
                         DesktopPage.HISTORY -> {
                             HistoryPane(
+                                modals = modals,
                                 state = state,
                                 viewport = viewport,
                                 dispatch = dispatch,

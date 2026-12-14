@@ -72,6 +72,7 @@ import id.sendrift.com.ui.StatusPill
 import id.sendrift.com.ui.focusRing
 import id.sendrift.com.ui.rememberReducedMotion
 import id.sendrift.com.ui.screens.history.HistoryScreen
+import id.sendrift.com.ui.screens.nearby.ComposerState
 import id.sendrift.com.ui.screens.nearby.NearbyDevicesScreen
 import id.sendrift.com.ui.screens.transfer.ActiveTransferScreen
 import id.sendrift.com.ui.tactilePress
@@ -90,6 +91,7 @@ internal fun WideResponsiveShell(
     onSelectTab: (SendriftTab) -> Unit,
     onToggleSidebar: (Boolean) -> Unit,
     onToggleTheme: () -> Unit,
+    composer: ComposerState,
     onAction: (SendriftAction) -> Unit,
     onShowMessage: (SendriftMessage) -> Unit,
     onCheckUpdates: () -> Unit = {},
@@ -416,6 +418,7 @@ internal fun WideResponsiveShell(
                                 ) {
                                     Box(modifier = Modifier.weight(7f).fillMaxHeight()) {
                                         NearbyDevicesScreen(
+                                            composer = composer,
                                             state = uiState,
                                             isTransferActive = isTransferActive,
                                             viewport = viewport,
@@ -449,6 +452,7 @@ internal fun WideResponsiveShell(
                                     verticalArrangement = Arrangement.spacedBy(20.dp),
                                 ) {
                                     NearbyDevicesScreen(
+                                        composer = composer,
                                         state = uiState,
                                         isTransferActive = isTransferActive,
                                         viewport = viewport,

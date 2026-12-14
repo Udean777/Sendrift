@@ -49,6 +49,7 @@ import id.sendrift.com.ui.StatusPill
 import id.sendrift.com.ui.focusRing
 import id.sendrift.com.ui.rememberReducedMotion
 import id.sendrift.com.ui.screens.history.HistoryScreen
+import id.sendrift.com.ui.screens.nearby.ComposerState
 import id.sendrift.com.ui.screens.nearby.NearbyDevicesScreen
 import id.sendrift.com.ui.screens.transfer.ActiveTransferScreen
 import id.sendrift.com.ui.tactilePress
@@ -63,6 +64,7 @@ internal fun CompactMobileShell(
     recentCompleted: TransferHistoryRecord?,
     onSelectTab: (SendriftTab) -> Unit,
     onToggleTheme: () -> Unit,
+    composer: ComposerState,
     onAction: (SendriftAction) -> Unit,
     onShowMessage: (SendriftMessage) -> Unit,
     onCheckUpdates: () -> Unit = {},
@@ -239,6 +241,7 @@ internal fun CompactMobileShell(
                 when (tab) {
                     SendriftTab.NEARBY -> {
                         NearbyDevicesScreen(
+                            composer = composer,
                             state = uiState,
                             isTransferActive = isTransferActive,
                             viewport = AndroidViewport.COMPACT,

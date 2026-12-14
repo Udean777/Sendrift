@@ -64,6 +64,7 @@ internal fun NearbyDevicesScreen(
     viewport: AndroidViewport,
     sidebarOpen: Boolean,
     onOpenTransfers: () -> Unit,
+    composer: ComposerState,
     onAction: (SendriftAction) -> Unit,
     modifier: Modifier = Modifier,
     showDockedStrip: Boolean = true,
@@ -76,9 +77,6 @@ internal fun NearbyDevicesScreen(
     val scope = rememberCoroutineScope()
     var selectedPeerId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingPickerPeer by remember { mutableStateOf<PeerDevice?>(null) }
-    var textComposerPeer by remember { mutableStateOf<PeerDevice?>(null) }
-    var textComposerMode by remember { mutableStateOf(ComposerMode.NOTE) }
-
     val peers = state.discoveredPeers
     val selectedPeer = peers.firstOrNull { it.id == selectedPeerId } ?: peers.firstOrNull()
 
@@ -145,34 +143,48 @@ internal fun NearbyDevicesScreen(
                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
             )
         },
-        onOpenComposer = { peer, mode ->
-            textComposerMode = mode
-            textComposerPeer = peer
-        },
+        onOpenComposer = composer::open,
         onOpenTransfers = onOpenTransfers,
         modifier = modifier,
     )
+}
 
-    var lastComposerPeer by remember { mutableStateOf<PeerDevice?>(null) }
-    var lastComposerMode by rememberSaveable { mutableStateOf(ComposerMode.NOTE) }
-    if (textComposerPeer != null) {
-        lastComposerPeer = textComposerPeer
-        lastComposerMode = textComposerMode
+internal class ComposerState {
+    var visible by mutableStateOf(false)
+    var peer by mutableStateOf<PeerDevice?>(null)
+        private set
+    var mode by mutableStateOf(ComposerMode.NOTE)
+        private set
+
+    fun open(
+        peer: PeerDevice,
+        mode: ComposerMode,
+    ) {
+        this.peer = peer
+        this.mode = mode
+        visible = true
     }
+}
 
+@Composable
+internal fun ComposerOverlay(
+    composer: ComposerState,
+    onAction: (SendriftAction) -> Unit,
+) {
+    val context = LocalContext.current
     SendriftModalOverlay(
-        visible = textComposerPeer != null,
-        onDismiss = { textComposerPeer = null },
+        visible = composer.visible,
+        onDismiss = { composer.visible = false },
         dismissible = true,
     ) {
-        lastComposerPeer?.let { targetPeer ->
+        composer.peer?.let { targetPeer ->
             TextComposerSheet(
                 peer = targetPeer,
-                mode = lastComposerMode,
-                onDismiss = { textComposerPeer = null },
+                mode = composer.mode,
+                onDismiss = { composer.visible = false },
                 onPasteFromClipboard = { readClipboardPlainText(context) },
                 onSend = { rawText ->
-                    textComposerPeer = null
+                    composer.visible = false
                     val item =
                         createTextTransferItem(
                             id = "text-${System.currentTimeMillis()}",

@@ -58,6 +58,7 @@ internal fun DevicesPane(
     viewport: DesktopViewport,
     sidebarOpen: Boolean,
     choosing: Boolean,
+    modals: WorkspaceModals,
     dispatch: (SendriftAction) -> Unit,
     chooseFor: (PeerDevice, Boolean) -> Unit,
     sendTextFor: (PeerDevice, String) -> Unit,
@@ -65,43 +66,8 @@ internal fun DevicesPane(
 ) {
     val palette = DesktopThemeExtras.palette
     var selectedPeerId by remember { mutableStateOf<String?>(null) }
-    var composerKind by remember { mutableStateOf<ComposerKind?>(null) }
-    var composerText by remember { mutableStateOf("") }
-    var composerError by remember { mutableStateOf<String?>(null) }
     var quickText by remember { mutableStateOf("") }
     var quickError by remember { mutableStateOf<String?>(null) }
-    var showRoomDialog by remember { mutableStateOf(false) }
-    var roomInput by remember { mutableStateOf("") }
-
-    DesktopAlertModal(
-        visible = showRoomDialog,
-        title = "Join with an invitation",
-        confirmLabel = "Join room",
-        onDismiss = { showRoomDialog = false },
-        onConfirm = {
-            showRoomDialog = false
-            dispatch(SendriftAction.SetRelayRoom(roomInput))
-        },
-    ) {
-        OutlinedTextField(
-            value = roomInput,
-            onValueChange = { roomInput = it },
-            label = { Text("Invitation link or code") },
-            singleLine = true,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .onPreviewKeyEvent { event ->
-                        if (event.type == KeyEventType.KeyDown && event.key == Key.Enter) {
-                            showRoomDialog = false
-                            dispatch(SendriftAction.SetRelayRoom(roomInput))
-                            true
-                        } else {
-                            false
-                        }
-                    },
-        )
-    }
 
     val selectedPeer =
         state.discoveredPeers.firstOrNull { it.id == selectedPeerId }
@@ -165,8 +131,8 @@ internal fun DevicesPane(
                     Text("Sendrift will switch rooms when this transfer ends.", style = MaterialTheme.typography.labelMedium)
                 }
                 TextButton(onClick = {
-                    roomInput = state.relayRoomCode?.takeIf { it.length == 6 }.orEmpty()
-                    showRoomDialog = true
+                    modals.roomInput = state.relayRoomCode?.takeIf { it.length == 6 }.orEmpty()
+                    modals.showRoomDialog = true
                 }) {
                     Text("Join with an invitation")
                 }
@@ -374,9 +340,7 @@ internal fun DevicesPane(
                             horizontal = isHorizontalTile,
                             enabled = enabled,
                             onClick = {
-                                composerText = ""
-                                composerError = null
-                                composerKind = ComposerKind.NOTE
+                                selectedPeer?.let { modals.openComposer(it, ComposerKind.NOTE) }
                             },
                             modifier = Modifier.weight(1f),
                         )
@@ -390,9 +354,7 @@ internal fun DevicesPane(
                             horizontal = isHorizontalTile,
                             enabled = enabled,
                             onClick = {
-                                composerText = ""
-                                composerError = null
-                                composerKind = ComposerKind.LINK
+                                selectedPeer?.let { modals.openComposer(it, ComposerKind.LINK) }
                             },
                             modifier = Modifier.weight(1f),
                         )
@@ -520,39 +482,102 @@ internal fun DevicesPane(
             }
         }
     }
+}
 
-    val activeComposer = composerKind
-    var lastComposer by remember { mutableStateOf(ComposerKind.NOTE) }
-    var lastPeer by remember { mutableStateOf<PeerDevice?>(null) }
-    if (activeComposer != null && selectedPeer != null) {
-        lastComposer = activeComposer
-        lastPeer = selectedPeer
+internal class WorkspaceModals {
+    var showRoomDialog by mutableStateOf(false)
+    var roomInput by mutableStateOf("")
+    var showClearAllConfirm by mutableStateOf(false)
+    private var composerOpen by mutableStateOf(false)
+    private var composerPeer by mutableStateOf<PeerDevice?>(null)
+    private var composerKind by mutableStateOf(ComposerKind.NOTE)
+    private var composerText by mutableStateOf("")
+    private var composerError by mutableStateOf<String?>(null)
+
+    fun openComposer(
+        peer: PeerDevice,
+        kind: ComposerKind,
+    ) {
+        composerPeer = peer
+        composerKind = kind
+        composerText = ""
+        composerError = null
+        composerOpen = true
     }
-    val composerPeer = lastPeer
-    TextComposerDialog(
-        visible = activeComposer != null && selectedPeer != null,
-        kind = lastComposer,
-        peerName = composerPeer?.name.orEmpty(),
-        text = composerText,
-        error = composerError,
-        onTextChange = {
-            composerText = it
-            composerError = null
-        },
-        onDismiss = { composerKind = null },
-        onSubmit = {
-            val target = selectedPeer ?: composerPeer ?: return@TextComposerDialog
-            val trimmed = composerText.trim()
-            if (trimmed.isEmpty()) {
-                composerError = "Write a note or paste a link."
-            } else if (lastComposer == ComposerKind.LINK &&
-                detectTextTransferKind(trimmed) != TransferItemKind.LINK
-            ) {
-                composerError = "Paste a full link starting with https:// or http://."
-            } else {
-                composerKind = null
-                sendTextFor(target, trimmed)
-            }
-        },
-    )
+
+    @Composable
+    fun Dialogs(
+        dispatch: (SendriftAction) -> Unit,
+        sendTextFor: (PeerDevice, String) -> Unit,
+    ) {
+        DesktopAlertModal(
+            visible = showRoomDialog,
+            title = "Join with an invitation",
+            confirmLabel = "Join room",
+            onDismiss = { showRoomDialog = false },
+            onConfirm = {
+                showRoomDialog = false
+                dispatch(SendriftAction.SetRelayRoom(roomInput))
+            },
+        ) {
+            OutlinedTextField(
+                value = roomInput,
+                onValueChange = { roomInput = it },
+                label = { Text("Invitation link or code") },
+                singleLine = true,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown && event.key == Key.Enter) {
+                                showRoomDialog = false
+                                dispatch(SendriftAction.SetRelayRoom(roomInput))
+                                true
+                            } else {
+                                false
+                            }
+                        },
+            )
+        }
+
+        DesktopAlertModal(
+            visible = showClearAllConfirm,
+            title = "Clear transfer history?",
+            description = "This permanently clears the transfer list. Files you saved stay where they are.",
+            confirmLabel = "Clear all",
+            destructive = true,
+            onDismiss = { showClearAllConfirm = false },
+            onConfirm = {
+                showClearAllConfirm = false
+                dispatch(SendriftAction.ClearAllHistory)
+            },
+        )
+
+        TextComposerDialog(
+            visible = composerOpen,
+            kind = composerKind,
+            peerName = composerPeer?.name.orEmpty(),
+            text = composerText,
+            error = composerError,
+            onTextChange = {
+                composerText = it
+                composerError = null
+            },
+            onDismiss = { composerOpen = false },
+            onSubmit = {
+                val target = composerPeer ?: return@TextComposerDialog
+                val trimmed = composerText.trim()
+                if (trimmed.isEmpty()) {
+                    composerError = "Write a note or paste a link."
+                } else if (composerKind == ComposerKind.LINK &&
+                    detectTextTransferKind(trimmed) != TransferItemKind.LINK
+                ) {
+                    composerError = "Paste a full link starting with https:// or http://."
+                } else {
+                    composerOpen = false
+                    sendTextFor(target, trimmed)
+                }
+            },
+        )
+    }
 }

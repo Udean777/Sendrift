@@ -48,6 +48,7 @@ import id.sendrift.com.desktop.ui.HistoryPane
 import id.sendrift.com.desktop.ui.SendriftLogoMark
 import id.sendrift.com.desktop.ui.StatusPill
 import id.sendrift.com.desktop.ui.TransferPane
+import id.sendrift.com.desktop.ui.WorkspaceModals
 import id.sendrift.com.desktop.ui.desktopInteractive
 import id.sendrift.com.desktop.ui.transfer.TransferStrip
 import id.sendrift.com.features.transfer.data.TransferHistoryRecord
@@ -63,6 +64,7 @@ internal fun CompactWorkspaceShell(
     localDeviceName: String,
     darkTheme: Boolean,
     choosing: Boolean,
+    modals: WorkspaceModals,
     isTransferActive: Boolean,
     recentCompleted: TransferHistoryRecord?,
     onToggleTheme: () -> Unit,
@@ -251,6 +253,7 @@ internal fun CompactWorkspaceShell(
                                     verticalArrangement = Arrangement.spacedBy(20.dp),
                                 ) {
                                     DevicesPane(
+                                        modals = modals,
                                         state = state,
                                         viewport = DesktopViewport.COMPACT,
                                         sidebarOpen = false,
@@ -284,6 +287,7 @@ internal fun CompactWorkspaceShell(
 
                             DesktopPage.HISTORY -> {
                                 HistoryPane(
+                                    modals = modals,
                                     state = state,
                                     viewport = DesktopViewport.COMPACT,
                                     dispatch = dispatch,

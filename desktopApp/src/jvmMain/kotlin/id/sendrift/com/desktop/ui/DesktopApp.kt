@@ -167,6 +167,14 @@ internal fun DesktopWindow(
                 },
             )
 
+            DesktopToastOverlay(
+                controller = toastController,
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = if (viewport == DesktopViewport.COMPACT) 82.dp else 0.dp),
+            )
+
             UpdateDialog(
                 visible = updateDialogOpen,
                 installedVersion = BuildVersion.current,
@@ -176,12 +184,10 @@ internal fun DesktopWindow(
                 onShowToast = toastController::show,
             )
 
-            DesktopToastOverlay(
-                controller = toastController,
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = if (viewport == DesktopViewport.COMPACT) 82.dp else 0.dp),
+            ApprovalDialog(
+                state = state.transferState,
+                localDeviceName = localDeviceName,
+                dispatch = store::dispatch,
             )
         }
     }
@@ -208,8 +214,10 @@ internal fun DesktopContent(
     val isTransferActive = state.transferState.isActiveTransferSession()
     val recentCompleted = state.historyRecords.firstOrNull { it.status == TransferRecordStatus.COMPLETED }
 
+    val modals = remember { WorkspaceModals() }
     if (viewport == DesktopViewport.COMPACT) {
         CompactWorkspaceShell(
+            modals = modals,
             state = state,
             page = page,
             localDeviceName = localDeviceName,
@@ -227,6 +235,7 @@ internal fun DesktopContent(
         )
     } else {
         WideWorkspaceShell(
+            modals = modals,
             state = state,
             viewport = viewport,
             page = page,
@@ -247,11 +256,7 @@ internal fun DesktopContent(
         )
     }
 
-    ApprovalDialog(
-        state = state.transferState,
-        localDeviceName = localDeviceName,
-        dispatch = dispatch,
-    )
+    modals.Dialogs(dispatch, sendTextFor)
 }
 
 @Composable
