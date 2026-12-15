@@ -6,6 +6,18 @@ on:
     branches:
       - main
       - master
+    paths:
+      - 'shared/**'
+      - 'androidApp/**'
+      - 'iosApp/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - '.editorconfig'
+      - '.github/workflows/kmp-ci.yml'
   workflow_dispatch:
 
 permissions:
