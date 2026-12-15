@@ -1,5 +1,8 @@
 ---
 import { GITHUB_RELEASES_URL, GITHUB_REPO_URL } from '@/lib/seo';
+
+interface Props { landing?: boolean }
+const { landing } = Astro.props;
 ---
 
 <footer class="border-t border-[var(--sr-border)] bg-[var(--sr-surface)]">
@@ -17,7 +20,7 @@ import { GITHUB_RELEASES_URL, GITHUB_REPO_URL } from '@/lib/seo';
         <p class="text-sm font-bold text-[var(--sr-ink)]">Sendrift</p>
       </div>
       <p class="max-w-md text-xs leading-relaxed text-[var(--sr-muted)]">
-        Send files, notes, and links between your devices.
+        {landing ? `© ${new Date().getFullYear()} Sendrift` : 'Send files, notes, and links between your devices.'}
       </p>
     </div>
 
@@ -25,6 +28,9 @@ import { GITHUB_RELEASES_URL, GITHUB_REPO_URL } from '@/lib/seo';
       <a href="/app" class="inline-flex min-h-11 items-center transition-colors hover:text-[var(--sr-ink)] no-underline">Sendrift Web</a>
       <a href="/download" class="inline-flex min-h-11 items-center transition-colors hover:text-[var(--sr-ink)] no-underline">Download</a>
       <a href="/how-it-works" class="inline-flex min-h-11 items-center transition-colors hover:text-[var(--sr-ink)] no-underline">How it works</a>
+      <a href="/local-file-transfer" class="inline-flex min-h-11 items-center transition-colors hover:text-[var(--sr-ink)] no-underline">Local transfer</a>
+      <a href="/cross-platform-file-sharing" class="inline-flex min-h-11 items-center transition-colors hover:text-[var(--sr-ink)] no-underline">Cross-platform</a>
+      <a href="/compare" class="inline-flex min-h-11 items-center transition-colors hover:text-[var(--sr-ink)] no-underline">Compare</a>
       <a href="/privacy" class="inline-flex min-h-11 items-center transition-colors hover:text-[var(--sr-ink)] no-underline">Privacy</a>
       <a href={GITHUB_RELEASES_URL} target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center transition-colors hover:text-[var(--sr-ink)] no-underline">
         Releases

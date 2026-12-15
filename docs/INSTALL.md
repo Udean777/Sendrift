@@ -1,6 +1,8 @@
 # Sendrift Installation Guide
 
-Install Sendrift on Android, iOS, macOS, Windows, or Linux, or use it in your browser.
+Install Sendrift on Android, macOS, Windows, or Linux, or use it in your browser.
+
+The native app for iOS and iPadOS is not yet stable. We recommend using [Sendrift Web](https://sendrift.pages.dev/app) on iPhone and iPad.
 
 All release binaries are published on [GitHub Releases](https://github.com/Udean777/Sendrift/releases).
 
@@ -8,10 +10,10 @@ All release binaries are published on [GitHub Releases](https://github.com/Udean
 
 ## Web
 
-Open Sendrift Web in Chromium, Firefox, or Safari. You can send and receive files without installing an app.
+Open [Sendrift Web](https://sendrift.pages.dev/app) in Chromium, Firefox, or Safari. You can send and receive files without installing an app.
 
 1. Open **`/app`** on your hosted Sendrift Web instance (for example, your Cloudflare Pages deployment).
-2. Sendrift can find devices on the same network. Across networks, join the same room with a **6-character room code** or share a `/app?room=XXXXXX` link.
+2. Sendrift can find devices automatically through the discovery service. Across networks, open connection settings and select **Create private invitation** when available. Share the invitation link or code, or have the other device scan its QR code. The unused invitation expires after 10 minutes. Deployments with legacy rooms enabled also accept a **6-character room code** or a `/app?room=XXXXXX` link.
 3. If a link leads to **Page not found**, choose **Open Sendrift Web**. If Sendrift stops unexpectedly, choose **Reload workspace**.
 4. Follow the [deployment guide](WEB_DEPLOYMENT.md) to host your own instance.
 
@@ -29,11 +31,17 @@ Open Sendrift Web in Chromium, Firefox, or Safari. You can send and receive file
 
 ---
 
-## iOS (Build from Source via Xcode)
+<a id="ios-build-from-source-via-xcode"></a>
 
-Prebuilt `.ipa` releases for iOS are not published yet. To run Sendrift on an iOS Simulator or your own iPhone/iPad:
+## iOS and iPadOS
 
-1. Clone this repository on macOS with Xcode 16+ installed.
+The native app for iOS and iPadOS is not yet stable. We recommend using [Sendrift Web](https://sendrift.pages.dev/app) on iPhone and iPad.
+
+### Developer builds with Xcode
+
+Prebuilt `.ipa` releases for iOS are not published yet. The app targets iOS 18.2 or later. To run Sendrift on an iOS Simulator or your own iPhone or iPad:
+
+1. Clone this repository on macOS with Xcode 16.2 or later and the corresponding iOS SDK installed.
 2. Open `iosApp/iosApp.xcodeproj` in Xcode.
 3. Select the `iosApp` scheme and run on **iOS Simulator**, or choose your **Personal Team** under **Signing & Capabilities** to install directly to a connected device via USB.
 

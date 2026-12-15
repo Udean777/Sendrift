@@ -1,0 +1,120 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { DEFAULT_SITE_URL, buildBreadcrumbListJsonLd, buildFaqPageJsonLd, type FaqEntry } from '@/lib/seo';
+
+const siteBase = Astro.site ?? new URL(DEFAULT_SITE_URL);
+const faqs: FaqEntry[] = [
+  {
+    question: 'Does local file transfer with Sendrift work without internet?',
+    answer:
+      'Yes. Native Sendrift apps on Android, macOS, Windows, and Linux discover each other over local Wi-Fi or Ethernet via mDNS (_sendrift._tcp) and stream files directly over TCP with no internet connection or cloud storage.',
+  },
+  {
+    question: 'Is there a file size limit for local Wi-Fi transfers?',
+    answer:
+      'No. Direct TCP transfers between native apps on the same local network have no file size limit. Browser-to-browser WebRTC transfers also run peer-to-peer without a relay cap on most networks.',
+  },
+  {
+    question: 'How does Sendrift prevent accidental transfers to the wrong device?',
+    answer:
+      'Before any file streams, both devices display the same 4-digit verification code. The recipient sees the sender name and item list and has 45 seconds to accept or decline.',
+  },
+];
+
+const schemas = [
+  buildBreadcrumbListJsonLd(
+    [
+      { name: 'Home', path: '/' },
+      { name: 'Local file transfer', path: '/local-file-transfer' },
+    ],
+    siteBase.href,
+  ),
+  buildFaqPageJsonLd(faqs),
+];
+---
+
+<BaseLayout
+  title="Local File Transfer Over Wi-Fi — No Cloud, No Size Limit | Sendrift"
+  description="Transfer files locally over Wi-Fi or Ethernet between Android, macOS, Windows, Linux, and browsers. Direct peer-to-peer TCP and WebRTC with 4-digit verification."
+  jsonLd={schemas}
+>
+  <article class="mx-auto max-w-5xl px-4 py-9 sm:px-6 sm:py-14 lg:py-16">
+    <header class="max-w-3xl space-y-5 border-b border-[var(--sr-border)] pb-8">
+      <h1 class="font-semibold text-[clamp(2.5rem,6vw,4.5rem)] leading-[1.05] tracking-[-0.045em]">
+        Local file transfer over Wi-Fi
+      </h1>
+      <p class="text-xl leading-snug text-pretty text-[var(--sr-muted)]">
+        Send photos, videos, folders, and notes directly between devices on the same network—without uploading files to a cloud server or creating an account.
+      </p>
+      <div class="flex flex-wrap gap-3 pt-2">
+        <a
+          href="/download"
+          class="inline-flex min-h-11 items-center rounded-lg bg-[var(--sr-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--sr-on-primary)] no-underline transition hover:opacity-90"
+        >
+          Download native apps
+        </a>
+        <a
+          href="/app"
+          class="inline-flex min-h-11 items-center rounded-lg border border-[var(--sr-control-border)] bg-[var(--sr-surface-variant)] px-5 py-2.5 text-sm font-semibold text-[var(--sr-ink)] no-underline transition hover:border-[var(--sr-primary)]"
+        >
+          Open Sendrift Web
+        </a>
+      </div>
+    </header>
+
+    <div class="divide-y divide-[var(--sr-border)]">
+      <section class="grid gap-4 py-10 md:grid-cols-[1fr_2fr] md:gap-12">
+        <h2 class="text-2xl font-bold tracking-tight">How does local discovery work?</h2>
+        <p class="text-lg leading-relaxed text-[var(--sr-muted)]">
+          Installed apps on Android, macOS, Windows, and Linux announce themselves on your local Wi-Fi or Ethernet network using mDNS (<code class="font-mono text-sm text-[var(--sr-ink)]">_sendrift._tcp</code>). Devices appear automatically as soon as Sendrift is open on both screens, even when the router has no internet access.
+        </p>
+      </section>
+
+      <section class="grid gap-4 py-10 md:grid-cols-[1fr_2fr] md:gap-12">
+        <h2 class="text-2xl font-bold tracking-tight">What transport does Sendrift use?</h2>
+        <div class="space-y-4 text-lg leading-relaxed text-[var(--sr-muted)]">
+          <p>
+            <strong class="text-[var(--sr-ink)]">Native app to native app:</strong> Direct local TCP streaming at full LAN speed with no file size limit.
+          </p>
+          <p>
+            <strong class="text-[var(--sr-ink)]">Browser to browser:</strong> Encrypted WebRTC data channels via <a href="/app" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2">Sendrift Web</a> without installing software.
+          </p>
+          <p>
+            <strong class="text-[var(--sr-ink)]">Web to native or across networks:</strong> Zero-storage WebSocket relay (up to 64 MiB and 2,048 frames per room) with end-to-end encryption for private invitations.
+          </p>
+        </div>
+      </section>
+
+      <section class="grid gap-4 py-10 md:grid-cols-[1fr_2fr] md:gap-12">
+        <h2 class="text-2xl font-bold tracking-tight">Compare local transfer tools</h2>
+        <div class="space-y-4 text-lg leading-relaxed text-[var(--sr-muted)]">
+          <p>
+            Evaluating Sendrift against AirDrop, LocalSend, or Snapdrop? Read our technical side-by-side breakdowns:
+          </p>
+          <ul class="flex flex-wrap gap-x-6 gap-y-2 text-base font-semibold text-[var(--sr-primary)]">
+            <li><a href="/compare/sendrift-vs-airdrop" class="underline underline-offset-4 hover:text-[var(--sr-ink)]">Sendrift vs AirDrop</a></li>
+            <li><a href="/compare/sendrift-vs-localsend" class="underline underline-offset-4 hover:text-[var(--sr-ink)]">Sendrift vs LocalSend</a></li>
+            <li><a href="/compare/sendrift-vs-snapdrop" class="underline underline-offset-4 hover:text-[var(--sr-ink)]">Sendrift vs Snapdrop & PairDrop</a></li>
+          </ul>
+        </div>
+      </section>
+    </div>
+
+    <section aria-labelledby="local-faq-heading" class="border-t border-[var(--sr-border)] py-10">
+      <h2 id="local-faq-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">
+        Frequently asked questions
+      </h2>
+      <div class="mt-4">
+        {faqs.map(({ question, answer }) => (
+          <details class="border-b border-[var(--sr-border)]">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 py-5 font-semibold">
+              {question}
+              <span class="text-xl text-[var(--sr-muted)]" aria-hidden="true">+</span>
+            </summary>
+            <p class="pb-5 leading-relaxed text-[var(--sr-muted)]">{answer}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+  </article>
+</BaseLayout>

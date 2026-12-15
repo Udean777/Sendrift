@@ -58,6 +58,7 @@ node_modules/
 
 # Web & Cloudflare
 .astro/
+.wrangler/
 webApp/.astro/
 webApp/dist/
 webSignaling/.wrangler/

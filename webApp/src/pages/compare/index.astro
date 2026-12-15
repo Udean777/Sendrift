@@ -1,0 +1,55 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { COMPARISONS } from '@/data/comparisons';
+import { DEFAULT_SITE_URL, buildBreadcrumbListJsonLd } from '@/lib/seo';
+
+const siteBase = Astro.site ?? new URL(DEFAULT_SITE_URL);
+const breadcrumbSchema = buildBreadcrumbListJsonLd(
+  [
+    { name: 'Home', path: '/' },
+    { name: 'Compare', path: '/compare' },
+  ],
+  siteBase.href,
+);
+---
+
+<BaseLayout
+  title="Compare Sendrift — Local File Transfer Alternatives"
+  description="Compare Sendrift with AirDrop, LocalSend, Snapdrop, and PairDrop across local Wi-Fi speed, browser support, cross-platform coverage, and privacy."
+  jsonLd={breadcrumbSchema}
+>
+  <section class="mx-auto max-w-5xl px-4 py-9 sm:px-6 sm:py-14 lg:py-16">
+    <header class="max-w-3xl space-y-4">
+      <h1 class="font-semibold text-[clamp(2.5rem,6vw,4.5rem)] leading-[1.05] tracking-[-0.045em]">
+        Compare Sendrift
+      </h1>
+      <p class="text-xl leading-snug text-pretty text-[var(--sr-muted)]">
+        Side-by-side technical comparisons between Sendrift and popular local or browser file transfer tools.
+      </p>
+    </header>
+
+    <div class="mt-10 divide-y divide-[var(--sr-border)] border-y border-[var(--sr-border)]">
+      {COMPARISONS.map((item) => (
+        <article class="grid gap-4 py-8 md:grid-cols-[16rem_1fr] md:gap-12">
+          <div>
+            <h2 class="text-2xl font-semibold tracking-tight">
+              <a href={`/compare/${item.slug}`} class="no-underline hover:text-[var(--sr-primary)]">
+                {item.headline}
+              </a>
+            </h2>
+            <p class="mt-1 text-sm font-semibold text-[var(--sr-secondary)]">vs {item.competitorName}</p>
+          </div>
+          <div class="space-y-4">
+            <p class="text-lg leading-relaxed text-[var(--sr-muted)]">{item.verdict}</p>
+            <a
+              href={`/compare/${item.slug}`}
+              class="inline-flex min-h-11 items-center font-semibold text-[var(--sr-primary)] underline underline-offset-4 hover:text-[var(--sr-ink)]"
+            >
+              Read full comparison
+            </a>
+          </div>
+        </article>
+      ))}
+    </div>
+  </section>
+</BaseLayout>

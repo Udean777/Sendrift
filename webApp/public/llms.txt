@@ -1,0 +1,26 @@
+# Sendrift
+
+> Free, open-source peer-to-peer local file transfer for Android, macOS, Windows, Linux, and Web browsers—no account and no cloud file storage.
+
+Sendrift lets users share files, photos, links, and notes between nearby devices on the same Wi-Fi network or across networks using private invitations.
+
+## Core Facts
+
+- **Category:** Local file transfer & peer-to-peer file sharing utility
+- **Platforms:** Android, macOS, Windows, Linux, and Web (`/app`). The native iOS and iPadOS app is not yet stable; Sendrift Web is recommended on iPhone and iPad.
+- **Discovery & Transport:** Native apps discover peers over local Wi-Fi or Ethernet via mDNS (`_sendrift._tcp`) and stream directly over TCP with no file size limit. Browser-to-browser transfers use encrypted WebRTC data channels. Cross-network or web-to-native transfers use a zero-storage WebSocket relay (up to 64 MiB and 2,048 frames per room; private invitations use end-to-end encryption).
+- **Security:** Every transfer requires matching a 4-digit verification code on both devices within 45 seconds.
+- **Pricing & Account:** Free and open source; no sign-up or server-side file storage.
+- **Tech Stack:** Kotlin Multiplatform, Compose Multiplatform, Astro, React, TypeScript, Cloudflare Workers & Durable Objects.
+
+## Key Pages
+
+- [Home](https://sendrift.pages.dev/): Product overview, interactive transfer demo, supported platforms, and FAQ.
+- [Sendrift Web](https://sendrift.pages.dev/app): Browser-based file, link, and note transfer workspace.
+- [Download](https://sendrift.pages.dev/download): Installers and checksum verification for Android, macOS, Windows, and Linux.
+- [How It Works](https://sendrift.pages.dev/how-it-works): Discovery, 4-digit verification code, transport modes, and transfer limits.
+- [Local File Transfer](https://sendrift.pages.dev/local-file-transfer): Wi-Fi and Ethernet peer-to-peer transfer architecture and limits.
+- [Cross-Platform File Sharing](https://sendrift.pages.dev/cross-platform-file-sharing): Device pairing guide across Android, macOS, Windows, Linux, and iOS/iPadOS browsers.
+- [Compare Sendrift](https://sendrift.pages.dev/compare): Side-by-side comparisons ([vs AirDrop](https://sendrift.pages.dev/compare/sendrift-vs-airdrop), [vs LocalSend](https://sendrift.pages.dev/compare/sendrift-vs-localsend), [vs Snapdrop & PairDrop](https://sendrift.pages.dev/compare/sendrift-vs-snapdrop)).
+- [Privacy Policy](https://sendrift.pages.dev/privacy): Local history, discovery metadata, and zero-storage relay details.
+- [GitHub Repository](https://github.com/Udean777/Sendrift): Source code and releases.

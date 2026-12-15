@@ -1,7 +1,8 @@
 @import "tailwindcss";
+@import "./motion.css";
 @custom-variant dark (&:where(.dark, .dark *));
-@import "@fontsource-variable/albert-sans";
-@import "@fontsource-variable/commissioner";
+@import "@fontsource-variable/source-serif-4";
+@import "@fontsource-variable/source-sans-3";
 @import "@fontsource-variable/jetbrains-mono";
 
 :root {
@@ -65,8 +66,8 @@
 }
 
 @theme {
-  --font-sans: "Commissioner Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-display: "Albert Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Source Sans 3 Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Source Serif 4 Variable", Georgia, serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -77,7 +78,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-h1, h2, h3 {
+h1, h2 {
   font-family: var(--font-display);
 }
 

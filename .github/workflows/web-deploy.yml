@@ -151,6 +151,7 @@ jobs:
       - name: Build & verify Web App + SEO gate
         env:
           PUBLIC_SIGNALING_URL: ${{ needs.deploy-signaling.outputs.signaling_ws_url }}
+          PUBLIC_CF_ANALYTICS_TOKEN: ${{ vars.PUBLIC_CF_ANALYTICS_TOKEN }}
           SENDRIFT_ENFORCE_CSP: ${{ vars.SENDRIFT_ENFORCE_CSP }}
           PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || format('https://{0}.pages.dev', vars.CLOUDFLARE_PAGES_PROJECT || 'sendrift') }}
         run: |

@@ -1,0 +1,126 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { COMPARISONS, type ComparisonEntry } from '@/data/comparisons';
+import { DEFAULT_SITE_URL, buildBreadcrumbListJsonLd, buildFaqPageJsonLd } from '@/lib/seo';
+
+export function getStaticPaths() {
+  return COMPARISONS.map((entry) => ({
+    params: { slug: entry.slug },
+    props: { entry },
+  }));
+}
+
+interface Props {
+  entry: ComparisonEntry;
+}
+
+const { entry } = Astro.props;
+const siteBase = Astro.site ?? new URL(DEFAULT_SITE_URL);
+const schemas = [
+  buildBreadcrumbListJsonLd(
+    [
+      { name: 'Home', path: '/' },
+      { name: 'Compare', path: '/compare' },
+      { name: entry.headline, path: `/compare/${entry.slug}` },
+    ],
+    siteBase.href,
+  ),
+  buildFaqPageJsonLd(entry.faqs),
+];
+---
+
+<BaseLayout title={entry.title} description={entry.metaDescription} jsonLd={schemas}>
+  <article class="mx-auto max-w-5xl px-4 py-9 sm:px-6 sm:py-14 lg:py-16">
+    <header class="max-w-3xl space-y-4 border-b border-[var(--sr-border)] pb-8">
+      <p class="text-sm font-semibold text-[var(--sr-primary)]">
+        <a href="/compare" class="no-underline hover:underline">Compare</a> / {entry.competitorName}
+      </p>
+      <h1 class="font-semibold text-[clamp(2.5rem,6vw,4.5rem)] leading-[1.05] tracking-[-0.045em]">
+        {entry.headline}
+      </h1>
+      <p class="text-xl leading-snug text-pretty text-[var(--sr-muted)]">{entry.lead}</p>
+      <p class="rounded-xl border border-[var(--sr-border)] bg-[var(--sr-surface)] p-4 text-base leading-relaxed text-[var(--sr-ink)]">
+        <strong class="font-semibold">Quick verdict:</strong> {entry.verdict}
+      </p>
+    </header>
+
+    <section aria-labelledby="matrix-heading" class="py-10">
+      <h2 id="matrix-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">
+        Feature & architecture comparison
+      </h2>
+      <div class="mt-6 overflow-x-auto rounded-xl border border-[var(--sr-border)] bg-[var(--sr-surface)]">
+        <table class="w-full min-w-[36rem] border-collapse text-left text-sm sm:text-base">
+          <thead>
+            <tr class="border-b border-[var(--sr-border)] bg-[var(--sr-surface-variant)]">
+              <th class="px-4 py-3.5 font-semibold text-[var(--sr-ink)]">Capability</th>
+              <th class="px-4 py-3.5 font-semibold text-[var(--sr-primary)]">Sendrift</th>
+              <th class="px-4 py-3.5 font-semibold text-[var(--sr-ink)]">{entry.competitorName}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--sr-border)]">
+            {entry.rows.map((row) => (
+              <tr>
+                <td class="px-4 py-3.5 font-semibold text-[var(--sr-ink)]">{row.feature}</td>
+                <td class="px-4 py-3.5 text-[var(--sr-muted)]">{row.sendrift}</td>
+                <td class="px-4 py-3.5 text-[var(--sr-muted)]">{row.competitor}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="grid gap-8 border-t border-[var(--sr-border)] py-10 md:grid-cols-2 md:gap-12">
+      <div>
+        <h2 class="text-2xl font-bold tracking-tight">When to choose Sendrift</h2>
+        <ul class="mt-4 list-disc space-y-2.5 pl-5 text-base leading-relaxed text-[var(--sr-muted)]">
+          {entry.bestForSendrift.map((point) => <li>{point}</li>)}
+        </ul>
+      </div>
+      <div>
+        <h2 class="text-2xl font-bold tracking-tight">When to choose {entry.competitorName}</h2>
+        <ul class="mt-4 list-disc space-y-2.5 pl-5 text-base leading-relaxed text-[var(--sr-muted)]">
+          {entry.bestForCompetitor.map((point) => <li>{point}</li>)}
+        </ul>
+      </div>
+    </section>
+
+    <section aria-labelledby="compare-faq-heading" class="border-t border-[var(--sr-border)] py-10">
+      <h2 id="compare-faq-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">
+        Frequently asked questions
+      </h2>
+      <div class="mt-4">
+        {entry.faqs.map(({ question, answer }) => (
+          <details class="border-b border-[var(--sr-border)]">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 py-5 font-semibold">
+              {question}
+              <span class="text-xl text-[var(--sr-muted)]" aria-hidden="true">+</span>
+            </summary>
+            <p class="pb-5 leading-relaxed text-[var(--sr-muted)]">{answer}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+
+    <section class="border-t border-[var(--sr-border)] pt-8">
+      <h2 class="text-lg font-bold text-[var(--sr-ink)]">Try Sendrift now</h2>
+      <p class="mt-1 text-sm text-[var(--sr-muted)]">
+        Start a transfer in your browser or download the native app for local Wi-Fi speed.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-3">
+        <a
+          href="/app"
+          class="inline-flex min-h-11 items-center rounded-lg bg-[var(--sr-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--sr-on-primary)] no-underline transition hover:opacity-90"
+        >
+          Open Sendrift Web
+        </a>
+        <a
+          href="/download"
+          class="inline-flex min-h-11 items-center rounded-lg border border-[var(--sr-control-border)] bg-[var(--sr-surface-variant)] px-4 py-2.5 text-sm font-semibold text-[var(--sr-ink)] no-underline transition hover:border-[var(--sr-primary)]"
+        >
+          Download apps
+        </a>
+      </div>
+    </section>
+  </article>
+</BaseLayout>

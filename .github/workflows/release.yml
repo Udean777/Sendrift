@@ -789,15 +789,15 @@ jobs:
             > Full installation instructions for all platforms (Android, iOS, macOS, Windows, Linux, and Web): **[docs/INSTALL.md](https://github.com/Udean777/Sendrift/blob/main/docs/INSTALL.md)**
 
             ### Web (Browser · No Install)
-            Open **`/app`** on your hosted Sendrift Web instance (devices on the same network are discovered automatically, or pair across networks with a **6-character room code** or `/app?room=XXXXXX` link).
+            Open **`/app`** on your hosted Sendrift Web instance. Use automatic discovery or share a private invitation across networks when your server supports it. Servers with legacy rooms enabled also accept a **6-character room code**.
 
             ### Android
             1. Download **`Sendrift-latest.apk`** (or **`Sendrift-v${{ needs.prepare.outputs.version_name }}-${{ needs.prepare.outputs.version_code }}.apk`**) and open it on your device.
             2. Allow **Install unknown apps** if prompted, then tap **Install**.
             3. Grant **Nearby devices / Wi-Fi** permissions on launch.
 
-            ### iOS
-            Prebuilt `.ipa` releases are not published yet. Build and run from source via `iosApp/iosApp.xcodeproj` in Xcode 16+.
+            ### iOS and iPadOS
+            The native app for iOS and iPadOS is not yet stable. We recommend using [Sendrift Web](https://sendrift.pages.dev/app) on iPhone and iPad. Prebuilt `.ipa` releases are not available.
 
             ### macOS (Apple Silicon `arm64`, macOS 13+)
             **Option 1: One-line CLI Installer (Recommended — verifies SHA-256 & clears Gatekeeper automatically)**

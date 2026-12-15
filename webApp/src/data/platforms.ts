@@ -37,7 +37,7 @@ export const PLATFORMS: PlatformEntry[] = [
     },
     commands: [],
     notes: [
-      'Find devices on the same network or use a 6-character room code across networks.',
+      'Find devices on the same network or share a private invitation across networks.',
       'Your transfer history stays in this browser.',
     ],
   },
@@ -137,25 +137,16 @@ export const PLATFORMS: PlatformEntry[] = [
   {
     id: 'ios',
     name: 'iOS & iPadOS',
-    badge: 'Build from source',
-    summary:
-      'Build Sendrift in Xcode to run it on your iPhone or iPad.',
-    requirements: 'macOS with Xcode 16+ · iOS 16+',
+    badge: 'Native app not yet stable',
+    summary: 'We recommend Sendrift Web on iPhone and iPad. Open it in your browser without installing an app.',
+    requirements: 'Web version recommended',
     primaryAction: {
-      label: 'View iOS source on GitHub',
-      href: 'https://github.com/Udean777/Sendrift',
-      external: true,
+      label: 'Open Sendrift Web',
+      href: '/app',
+      external: false,
     },
-    commands: [
-      {
-        label: 'Clone & open in Xcode',
-        command: 'git clone https://github.com/Udean777/Sendrift.git && open Sendrift/iosApp/iosApp.xcodeproj',
-      },
-    ],
-    notes: [
-      'Use your Personal Team in Xcode to sign the app. Installation requires a build from source.',
-      'Find received files in Documents/Sendrift in the Files app.',
-    ],
+    commands: [],
+    notes: [],
   },
 ];
 
@@ -176,6 +167,11 @@ export const SHA256_COMMANDS: PlatformCommand[] = [
 
 export const LANDING_FAQS: FaqEntry[] = [
   {
+    question: 'How do I use Sendrift on an iPhone or iPad?',
+    answer:
+      'The native app for iOS and iPadOS is not yet stable. We recommend opening Sendrift Web in your browser. No installation is required.',
+  },
+  {
     question: 'Does Sendrift store my files in the cloud?',
     answer:
       'Sendrift connects devices directly when it can. Some transfers go through a relay that forwards the files to the recipient without keeping a copy.',
@@ -188,7 +184,7 @@ export const LANDING_FAQS: FaqEntry[] = [
   {
     question: 'Can I send files without installing the app?',
     answer:
-      'Yes. Open Sendrift Web in your browser. If the other device is on a different network, join the same room on both devices with a 6-character room code.',
+      'Yes. Open Sendrift Web in your browser. If the other device is on a different network, create a private invitation and share it with the other device. Legacy deployments may also support 6-character room codes.',
   },
   {
     question: 'Do I need an account?',
