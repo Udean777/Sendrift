@@ -14,7 +14,7 @@ The current production domain is `https://sendrift.pages.dev`, which is already 
 
 ## 2. Search Console & Fast Indexing
 
-1. **Google Search Console:** Verify ownership of `https://sendrift.pages.dev` (HTML tag or Cloudflare verification), then submit `https://sendrift.pages.dev/sitemap-index.xml`.
+1. **Google Search Console:** Verify ownership of `https://sendrift.pages.dev` (HTML file verification via `webApp/public/google52769093ecddf5f1.html`), then submit `https://sendrift.pages.dev/sitemap-index.xml`.
 2. **Bing Webmaster Tools & IndexNow:** Import from Google Search Console, verify `https://sendrift.pages.dev`, and submit `https://sendrift.pages.dev/sitemap-index.xml`. Bing feeds search results for ChatGPT/Copilot, so indexing here directly supports AI search visibility.
 3. **Core Web Vitals:** Monitor the GSC Core Web Vitals report after real-user CrUX data accumulates (targets: LCP <= 2.5s, INP < 200ms, CLS < 0.1).
 

@@ -28,6 +28,7 @@ const siteBase = Astro.site ?? new URL(DEFAULT_SITE_URL);
 const canonicalUrl = resolveCanonicalUrl(Astro.url.pathname, siteBase);
 const resolvedOgImage = new URL(ogImage, siteBase).href;
 const schemas = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
+const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN?.trim();
 ---
 
 <!doctype html>
@@ -91,5 +92,13 @@ const schemas = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
       <slot />
     </main>
     {!workspace && <SiteFooter landing={activeNav === 'home'} />}
+    {cfAnalyticsToken && (
+      <script
+        is:inline
+        type="module"
+        src="https://static.cloudflareinsights.com/beacon.min.js"
+        data-cf-beacon={JSON.stringify({ token: cfAnalyticsToken })}
+      ></script>
+    )}
   </body>
 </html>

@@ -17,7 +17,13 @@ async function collectHashes(path) {
 }
 
 const signaling = process.env.PUBLIC_SIGNALING_URL;
+const cfAnalyticsToken = process.env.PUBLIC_CF_ANALYTICS_TOKEN?.trim();
+const scriptSources = ["'self'"];
 const connectSources = ["'self'"];
+if (cfAnalyticsToken) {
+  scriptSources.push('https://static.cloudflareinsights.com');
+  connectSources.push('https://cloudflareinsights.com');
+}
 if (signaling) {
   const url = new URL(signaling);
   if (url.protocol !== 'wss:' || url.username || url.password) {
@@ -38,7 +44,7 @@ const policy = [
   "object-src 'self' blob:",
   "manifest-src 'self'",
   "style-src 'self' 'unsafe-inline'",
-  `script-src 'self' ${[...scriptHashes].sort().join(' ')}`,
+  `script-src ${scriptSources.join(' ')} ${[...scriptHashes].sort().join(' ')}`,
   `connect-src ${connectSources.join(' ')}`,
 ].join('; ');
 const header = process.env.SENDRIFT_ENFORCE_CSP === 'true'
