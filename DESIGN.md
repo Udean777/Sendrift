@@ -132,7 +132,7 @@ Use tabular figures for codes, counters, percentages, and byte quantities. The S
 
 - **Android:** Use one snackbar above navigation for transient feedback. Pair the message tone with an icon and a dismiss control. On Android 13 and later, successful copies use the system clipboard preview. Keep discovery unavailable, transfer failure, and empty history visible in their respective screens. Use a destructive confirmation dialog for active-transfer cancellation and clearing all history.
 - **Desktop:** Show a branded lifecycle card for startup failure and while the visible window is closing. Use indeterminate progress during shutdown and a close action on startup failure.
-- **iOS:** Respect Reduce Motion for Nearby list changes, History selection, and transfer progress while keeping state legible.
+- **iOS and iPadOS:** The native app for iOS and iPadOS is not yet stable. We recommend using [Sendrift Web](https://sendrift.pages.dev/app) on iPhone and iPad. Respect Reduce Motion for Nearby list changes, History selection, and transfer progress while keeping state legible.
 - **Web:** Keep the homepage demo readable before its controls are enabled. The static 404 page links to home and the workspace. The workspace error screen offers reload, while Nearby empty states stay within the workspace.
 
 ## Workspace screens

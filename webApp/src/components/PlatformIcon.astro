@@ -1,0 +1,22 @@
+---
+import { GlobeIcon } from '@phosphor-icons/react/ssr';
+import type { PlatformId } from '@/data/platforms';
+
+interface Props {
+  id: PlatformId;
+}
+
+const { id } = Astro.props;
+const icon = id === 'windows' ? 'windows11' : id;
+---
+
+{id === 'web' ? <GlobeIcon size={32} aria-hidden="true" /> : (
+  <img
+    src={`/brands/${icon}.svg`}
+    width="36"
+    height="36"
+    alt=""
+    loading="lazy"
+    class:list={['size-9 object-contain', { 'dark:invert': id === 'ios' || id === 'macos' }]}
+  />
+)}

@@ -30,7 +30,7 @@ Find nearby devices or connect across networks with a private invitation. No acc
 | Platform | How to get Sendrift |
 | --- | --- |
 | Android | [Download the APK](https://github.com/Udean777/Sendrift/releases) or follow the [Android guide](docs/INSTALL.md#android). |
-| iOS | [Build from source in Xcode](docs/INSTALL.md#ios-build-from-source-via-xcode) for iOS 18.2 or later. |
+| iOS & iPadOS | **Native app not yet stable.** We recommend [Sendrift Web](https://sendrift.pages.dev/app). [Developer build instructions](docs/INSTALL.md#ios-build-from-source-via-xcode). |
 | macOS | [Install on Apple Silicon](docs/INSTALL.md#macos-apple-silicon-arm64-macos-13) with Homebrew, the installer script, or a DMG. |
 | Windows | [Install with the x64 EXE](docs/INSTALL.md#windows-x64). |
 | Linux | [Install on Debian or Ubuntu](docs/INSTALL.md#linux-debian--ubuntu-x86_64) with the x64 DEB or installer script. |
@@ -53,7 +53,7 @@ Find nearby devices or connect across networks with a private invitation. No acc
 
 ### Track and revisit
 
-- **Live progress.** See each file’s progress and transfer speed. Follow transfers through Android notifications or iOS Live Activities when enabled.
+- **Live progress.** See each file’s progress and transfer speed. Follow transfers through Android notifications or, in the experimental iOS and iPadOS app, Live Activities when enabled.
 - **Local history.** Search and filter past transfers, copy a note, reopen a link, or clear the list.
 - **Native controls.** Reopen Sendrift from the macOS menu bar or Dock. Use light or dark mode, reduced motion, keyboard controls, and screen readers.
 

@@ -18,6 +18,7 @@ function readDistFile(relativePath) {
 
 const requiredStaticAssets = [
   'robots.txt',
+  'llms.txt',
   'sitemap-index.xml',
   'sitemap-0.xml',
   '_headers',
@@ -39,6 +40,12 @@ const staticSeoPages = [
   'download/index.html',
   'how-it-works/index.html',
   'privacy/index.html',
+  'local-file-transfer/index.html',
+  'cross-platform-file-sharing/index.html',
+  'compare/index.html',
+  'compare/sendrift-vs-airdrop/index.html',
+  'compare/sendrift-vs-localsend/index.html',
+  'compare/sendrift-vs-snapdrop/index.html',
 ];
 
 for (const page of staticSeoPages) {
@@ -73,10 +80,23 @@ assert(notFoundHtml.includes('content="noindex, nofollow"'), '404.html must be m
 assert(!notFoundHtml.includes('astro-island'), '404.html must render without an island');
 assert(!/\/404(?:\.html|\/)?<\/loc>/.test(sitemap), 'Sitemap must exclude the 404 page');
 
-const expectedRoutes = ['/', '/app/', '/download/', '/how-it-works/', '/privacy/'];
+const expectedRoutes = [
+  '/',
+  '/app/',
+  '/download/',
+  '/how-it-works/',
+  '/privacy/',
+  '/local-file-transfer/',
+  '/cross-platform-file-sharing/',
+  '/compare/',
+  '/compare/sendrift-vs-airdrop/',
+  '/compare/sendrift-vs-localsend/',
+  '/compare/sendrift-vs-snapdrop/',
+];
 for (const route of expectedRoutes) {
   assert(sitemap.includes(`${route}</loc>`), `sitemap-0.xml missing route ${route}`);
 }
+assert(sitemap.includes('<lastmod>'), 'sitemap-0.xml missing <lastmod> timestamps');
 
 console.log(
   `SEO & Island Verification Passed (${staticSeoPages.length} static zero-JS pages + app/index.html + ${requiredStaticAssets.length} edge assets).`,

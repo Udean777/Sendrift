@@ -1,115 +1,125 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { DEFAULT_SITE_URL, buildBreadcrumbListJsonLd } from '@/lib/seo';
+import { DEFAULT_SITE_URL, buildBreadcrumbListJsonLd, buildHowToJsonLd } from '@/lib/seo';
 
 const siteBase = Astro.site ?? new URL(DEFAULT_SITE_URL);
-const breadcrumbSchema = buildBreadcrumbListJsonLd(
-  [
-    { name: 'Home', path: '/' },
-    { name: 'How it works', path: '/how-it-works' },
-  ],
-  siteBase.href,
-);
+const schemas = [
+  buildBreadcrumbListJsonLd(
+    [
+      { name: 'Home', path: '/' },
+      { name: 'How it works', path: '/how-it-works' },
+    ],
+    siteBase.href,
+  ),
+  buildHowToJsonLd(siteBase.href),
+];
 ---
 
 <BaseLayout
-  title="How Sendrift transfers files | Discovery, codes, and connections"
-  description="See how Sendrift finds devices, asks you to confirm a 4-digit code, and sends files over a direct connection or relay."
-  jsonLd={breadcrumbSchema}
+  title="How Sendrift Works — Peer-to-Peer Local File Transfer & 4-Digit Verification"
+  description="Learn how Sendrift discovers devices on local Wi-Fi via mDNS or WebRTC, verifies transfers with a 4-digit code, and sends files without cloud storage."
+  jsonLd={schemas}
   activeNav="how-it-works"
 >
-  <article class="mx-auto max-w-4xl px-4 py-9 sm:px-6 sm:py-14 lg:py-16">
-    <header class="space-y-4 border-b border-[var(--sr-border)] pb-8">
-      <h1 class="text-[clamp(1.9rem,7vw,2.5rem)] font-bold leading-tight tracking-tight text-[var(--sr-ink)]">
+  <article class="mx-auto max-w-5xl px-4 py-9 sm:px-6 sm:py-14 lg:py-16">
+    <header class="space-y-5 border-b border-[var(--sr-border)] pb-8">
+      <h1 class="font-semibold text-[clamp(2.5rem,6vw,4.5rem)] leading-[1.05] tracking-[-0.045em]">
         How a Sendrift transfer works
       </h1>
-      <p class="text-base leading-relaxed text-[var(--sr-muted)]">
+      <p class="max-w-2xl text-xl leading-snug text-pretty text-[var(--sr-muted)]">
         Open Sendrift on both devices. If you’re on different networks, share a private invitation when your signaling server supports it.
+      </p>
+      <p>
+        The native app for iOS and iPadOS is not yet stable. On iPhone and iPad, we recommend
+        <a class="font-semibold text-[var(--sr-primary)] underline underline-offset-2" href="/app">Sendrift Web</a>.
       </p>
     </header>
 
-    <nav aria-label="Transfer stages" class="mt-6 flex flex-wrap gap-2 text-sm font-semibold text-[var(--sr-primary)]">
-      <a class="inline-flex min-h-11 items-center rounded-lg px-3 hover:underline focus-visible:outline" href="#discovery">Find devices</a>
-      <a class="inline-flex min-h-11 items-center rounded-lg px-3 hover:underline focus-visible:outline" href="#confirmation">Check the code</a>
-      <a class="inline-flex min-h-11 items-center rounded-lg px-3 hover:underline focus-visible:outline" href="#streaming">Send the files</a>
-    </nav>
+    <div class="mt-8 grid items-start gap-8 md:grid-cols-[12rem_1fr] md:gap-14">
+      <nav aria-label="Transfer stages" class="flex flex-wrap gap-x-5 md:sticky md:top-24 md:flex-col font-semibold text-[var(--sr-primary)]">
+        <a class="inline-flex min-h-11 items-center hover:underline focus-visible:outline" href="#discovery">Find devices</a>
+        <a class="inline-flex min-h-11 items-center hover:underline focus-visible:outline" href="#confirmation">Check the code</a>
+        <a class="inline-flex min-h-11 items-center hover:underline focus-visible:outline" href="#streaming">Send the files</a>
+        <a class="inline-flex min-h-11 items-center hover:underline" href="#transfer-limits">Transfer limits</a>
+      </nav>
 
-    <div class="mt-8 space-y-8 sm:mt-10 sm:space-y-10">
-      <section id="discovery" tabindex="-1" class="space-y-3 rounded-lg transition-colors target:bg-[var(--sr-surface-variant)]">
-        <h2 class="text-lg font-bold leading-snug text-[var(--sr-ink)] sm:text-xl">1. Find the other device</h2>
-        <div class="grid gap-4 sm:grid-cols-2">
-          <div class="min-w-0 rounded-[20px] border border-[var(--sr-border)] bg-[var(--sr-surface)] p-4 sm:p-5">
-            <h3 class="text-sm font-bold text-[var(--sr-ink)]">Android, iOS, and desktop apps</h3>
-            <p class="mt-2 text-sm leading-relaxed text-[var(--sr-muted)]">
-              While Sendrift is open, native apps announce themselves as <code class="font-mono text-xs text-[var(--sr-ink)]">_sendrift._tcp</code> over mDNS or Bonjour. They can find each other on the same Wi-Fi or Ethernet network without internet access.
-            </p>
+      <div class="min-w-0 space-y-10">
+        <section id="discovery" tabindex="-1" class="scroll-mt-24 space-y-4">
+          <h2 class="text-3xl font-semibold leading-tight tracking-tight">1. Find the other device</h2>
+          <div class="space-y-5">
+            <div class="min-w-0">
+              <h3 class="text-lg font-semibold text-[var(--sr-ink)]">Android, desktop, and experimental iOS and iPadOS apps</h3>
+              <p class="mt-2 text-lg leading-relaxed text-[var(--sr-muted)]">
+                While Sendrift is open, native apps announce themselves as <code class="font-mono text-xs text-[var(--sr-ink)]">_sendrift._tcp</code> over mDNS or Bonjour. They can find each other on the same Wi-Fi or Ethernet network without internet access.
+              </p>
+            </div>
+            <div class="min-w-0">
+              <h3 class="text-lg font-semibold text-[var(--sr-ink)]">Sendrift Web</h3>
+              <p class="mt-2 text-lg leading-relaxed text-[var(--sr-muted)]">
+                Sendrift Web uses a discovery service to find devices. It can group devices on the same network using a daily hash of their public IP information. To connect across networks, create a private invitation in connection settings and share its link, invitation code, or QR code. Deployments with legacy rooms enabled also accept 6-character room codes.
+              </p>
+            </div>
           </div>
-          <div class="min-w-0 rounded-[20px] border border-[var(--sr-border)] bg-[var(--sr-surface)] p-4 sm:p-5">
-            <h3 class="text-sm font-bold text-[var(--sr-ink)]">Sendrift Web</h3>
-            <p class="mt-2 text-sm leading-relaxed text-[var(--sr-muted)]">
-              Sendrift Web uses a discovery service to find devices. It can group devices on the same network using a daily hash of their public IP information. To connect across networks, create a private invitation in connection settings and share its link, invitation code, or QR code. Deployments with legacy rooms enabled also accept 6-character room codes.
-            </p>
+        </section>
+
+        <section id="confirmation" tabindex="-1" class="scroll-mt-24 space-y-4">
+          <h2 class="text-3xl font-semibold leading-tight tracking-tight">2. Compare the 4-digit code</h2>
+          <ol class="list-decimal space-y-2.5 pl-5 text-lg leading-relaxed text-[var(--sr-muted)]">
+            <li>
+              Choose what to send and check the destination before you send the request.
+            </li>
+            <li>
+              Both devices show the same code. The recipient can check who sent the request and what it contains. The request expires after 45 seconds.
+            </li>
+            <li>
+              If a transfer is already running, Sendrift declines new requests.
+            </li>
+          </ol>
+        </section>
+
+        <section id="streaming" tabindex="-1" class="scroll-mt-24 space-y-4">
+          <h2 class="text-3xl font-semibold leading-tight tracking-tight">3. Follow the transfer</h2>
+          <p class="text-lg leading-relaxed text-[var(--sr-muted)]">
+            Once the recipient accepts, both devices can see the progress or cancel the transfer. Native apps can send directly over the local network using TCP. Two browsers can connect over an encrypted WebRTC data channel. Transfers between a browser and an installed app use a WebSocket relay. The relay forwards the contents without saving a copy. Private invitations protect relayed contents with end-to-end encryption. Legacy rooms use separate TLS connections to the relay.
+          </p>
+        </section>
+
+        <section id="transfer-limits" tabindex="-1" class="scroll-mt-24 space-y-4">
+          <h2 class="text-3xl font-semibold leading-tight tracking-tight">Transfer limits</h2>
+          <ul class="list-disc space-y-2 pl-5 text-lg leading-relaxed text-[var(--sr-muted)]">
+            <li>
+              <strong class="text-[var(--sr-ink)]">Native apps on the same Wi-Fi:</strong> Direct local transfer over TCP with no file size limit.
+            </li>
+            <li>
+              <strong class="text-[var(--sr-ink)]">Browser to browser:</strong> Direct peer-to-peer WebRTC transfer without a relay size limit on most networks.
+            </li>
+            <li>
+              <strong class="text-[var(--sr-ink)]">Web to native or restricted networks:</strong> The relay allows up to 64 MiB and 2,048 frames per room, including protocol overhead. Additional rate limits apply. For larger transfers, use a direct connection between native apps on the same Wi-Fi or between two browsers.
+            </li>
+          </ul>
+        </section>
+
+        <section class="border-t border-[var(--sr-border)] pt-8">
+          <h2 class="text-lg font-bold text-[var(--sr-ink)]">Send a file</h2>
+          <p class="mt-1 text-sm text-[var(--sr-muted)]">
+            Use your browser or install Sendrift on your device.
+          </p>
+          <div class="mt-4 flex flex-wrap gap-3">
+            <a
+              href="/app"
+              class="inline-flex min-h-11 items-center rounded-lg bg-[var(--sr-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--sr-on-primary)] no-underline transition hover:opacity-90 active:scale-[0.97]"
+            >
+              Send from your browser
+            </a>
+            <a
+              href="/download"
+              class="inline-flex min-h-11 items-center rounded-lg border border-[var(--sr-control-border)] bg-[var(--sr-surface-variant)] px-4 py-2.5 text-sm font-semibold text-[var(--sr-ink)] no-underline transition hover:border-[var(--sr-primary)] active:scale-[0.97]"
+            >
+              Get the app
+            </a>
           </div>
-        </div>
-      </section>
-
-      <section id="confirmation" tabindex="-1" class="space-y-3 rounded-lg transition-colors target:bg-[var(--sr-surface-variant)]">
-        <h2 class="text-lg font-bold leading-snug text-[var(--sr-ink)] sm:text-xl">2. Compare the 4-digit code</h2>
-        <ol class="list-decimal space-y-2.5 pl-5 text-sm leading-relaxed text-[var(--sr-muted)]">
-          <li>
-            Choose what to send and check the destination before you send the request.
-          </li>
-          <li>
-            Both devices show the same code. The recipient can check who sent the request and what it contains. The request expires after 45 seconds.
-          </li>
-          <li>
-            If a transfer is already running, Sendrift declines new requests.
-          </li>
-        </ol>
-      </section>
-
-      <section id="streaming" tabindex="-1" class="space-y-3 rounded-lg transition-colors target:bg-[var(--sr-surface-variant)]">
-        <h2 class="text-lg font-bold leading-snug text-[var(--sr-ink)] sm:text-xl">3. Follow the transfer</h2>
-        <p class="text-sm leading-relaxed text-[var(--sr-muted)]">
-          Once the recipient accepts, both devices can see the progress or cancel the transfer. Native apps can send directly over the local network using TCP. Two browsers can connect over an encrypted WebRTC data channel. Transfers between a browser and an installed app use a WebSocket relay. The relay forwards the contents without saving a copy. Private invitations protect relayed contents with end-to-end encryption. Legacy rooms use separate TLS connections to the relay.
-        </p>
-      </section>
-
-      <section id="transfer-limits" tabindex="-1" class="space-y-3 rounded-lg transition-colors target:bg-[var(--sr-surface-variant)]">
-        <h2 class="text-lg font-bold leading-snug text-[var(--sr-ink)] sm:text-xl">Transfer limits</h2>
-        <ul class="list-disc space-y-2 pl-5 text-sm leading-relaxed text-[var(--sr-muted)]">
-          <li>
-            <strong class="text-[var(--sr-ink)]">Native apps on the same Wi-Fi:</strong> Direct local transfer over TCP with no file size limit.
-          </li>
-          <li>
-            <strong class="text-[var(--sr-ink)]">Browser to browser:</strong> Direct peer-to-peer WebRTC transfer without a relay size limit on most networks.
-          </li>
-          <li>
-            <strong class="text-[var(--sr-ink)]">Web to native or restricted networks:</strong> The relay allows up to 64 MiB and 2,048 frames per room, including protocol overhead. Additional rate limits apply. For larger transfers, use a direct connection between native apps on the same Wi-Fi or between two browsers.
-          </li>
-        </ul>
-      </section>
-
-      <section class="rounded-[20px] border border-[var(--sr-border)] bg-[var(--sr-surface)] p-4 sm:p-6">
-        <h2 class="text-lg font-bold text-[var(--sr-ink)]">Send a file</h2>
-        <p class="mt-1 text-sm text-[var(--sr-muted)]">
-          Use your browser or install Sendrift on your device.
-        </p>
-        <div class="mt-4 flex flex-wrap gap-3">
-          <a
-            href="/app"
-            class="inline-flex min-h-11 items-center rounded-full bg-[var(--sr-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--sr-on-primary)] no-underline transition hover:opacity-90 active:scale-[0.97]"
-          >
-            Send from your browser
-          </a>
-          <a
-            href="/download"
-            class="inline-flex min-h-11 items-center rounded-xl border border-[var(--sr-control-border)] bg-[var(--sr-surface-variant)] px-4 py-2.5 text-sm font-semibold text-[var(--sr-ink)] no-underline transition hover:border-[var(--sr-primary)] active:scale-[0.97]"
-          >
-            Get the app
-          </a>
-        </div>
-      </section>
+        </section>
+      </div>
     </div>
   </article>
 </BaseLayout>

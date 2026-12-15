@@ -18,7 +18,27 @@ export default defineConfig({
   },
   integrations: [
     react(),
-    sitemap(),
+    sitemap({
+      lastmod: new Date(),
+      serialize(item) {
+        const pathname = new URL(item.url).pathname;
+        if (pathname === '/') {
+          return { ...item, priority: 1.0 };
+        }
+        if (pathname === '/app/' || pathname === '/download/') {
+          return { ...item, priority: 0.9 };
+        }
+        if (
+          pathname === '/local-file-transfer/' ||
+          pathname === '/cross-platform-file-sharing/' ||
+          pathname === '/how-it-works/' ||
+          pathname.startsWith('/compare/')
+        ) {
+          return { ...item, priority: 0.8 };
+        }
+        return { ...item, priority: 0.5 };
+      },
+    }),
   ],
   vite: {
     plugins: [tailwindcss()],

@@ -119,6 +119,8 @@ After deploying Pages, request an unknown public URL. Verify HTTP 404, the Sendr
 
 Deploy the Worker first and check its `/health` endpoint. On the same Wi-Fi, open Sendrift in a phone browser, laptop browser, and the official Android app. Confirm that each connection reaches **Connected** and opens the same automatic discovery room. Reconnect after changing networks and confirm that the old peers disappear.
 
+The native app for iOS and iPadOS is not yet stable. We recommend using [Sendrift Web](https://sendrift.pages.dev/app) on iPhone and iPad. Test native builds separately.
+
 Use physical devices to verify browser ↔ Android, browser ↔ iOS, browser ↔ desktop, and browser ↔ browser. Send a file, text, and a link in both directions for each pair. Confirm recipient approval and the verification code, and compare file contents. Repeat with two native apps over LAN TCP.
 
 On different networks, create a private invitation. Join with the copied private invitation code or link, or scan the invitation QR code in Sendrift Web. Test both directions. A private invitation code is distinct from the legacy 6-character room code. Try the original invitation after joining, then reconnect through the existing session. Test an expired invitation and verify that a separate room has no access to those participants. The WebRTC client includes STUN servers. When those cannot establish a direct channel, check that the transfer falls back to the WebSocket relay.

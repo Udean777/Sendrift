@@ -1,7 +1,7 @@
 export const SITE_NAME = 'Sendrift';
 export const DEFAULT_SITE_URL = 'https://sendrift.pages.dev';
 export const DEFAULT_DESCRIPTION =
-  'Send files, notes, and links between Android, iOS, macOS, Windows, Linux, and browsers. Check a 4-digit code before each transfer.';
+  'Fast, private local file transfer across Android, macOS, Windows, Linux, and browsers. Share files, links, and notes peer-to-peer with no cloud storage.';
 export const GITHUB_REPO_URL = 'https://github.com/Udean777/Sendrift';
 export const GITHUB_RELEASES_URL = 'https://github.com/Udean777/Sendrift/releases';
 
@@ -38,9 +38,13 @@ export function buildSoftwareApplicationJsonLd(siteBase: string | URL = DEFAULT_
     '@type': 'SoftwareApplication',
     name: SITE_NAME,
     applicationCategory: 'UtilitiesApplication',
-    operatingSystem: 'Web, Android, iOS, macOS, Windows, Linux',
+    applicationSubCategory: 'File Transfer',
+    operatingSystem: 'Web, Android, macOS, Windows, Linux, iOS and iPadOS (web recommended, native app not yet stable)',
     url: canonicalHome,
     downloadUrl: resolveCanonicalUrl('/download', siteBase),
+    softwareHelp: resolveCanonicalUrl('/how-it-works', siteBase),
+    sameAs: GITHUB_REPO_URL,
+    isAccessibleForFree: true,
     image: ogImageUrl,
     screenshot: ogImageUrl,
     description: DEFAULT_DESCRIPTION,
@@ -50,10 +54,65 @@ export function buildSoftwareApplicationJsonLd(siteBase: string | URL = DEFAULT_
       priceCurrency: 'USD',
     },
     featureList: [
-      'File and text transfer over a direct connection or relay',
-      'Transfer approval with a matching 4-digit code',
-      'Transfers without server-side file storage',
-      'Transfer history on your device',
+      'Local Wi-Fi and peer-to-peer file, link, and note transfer',
+      'Transfer approval with a matching 4-digit verification code',
+      'End-to-end encrypted browser WebRTC and private relay invitations',
+      'Transfers without server-side file storage or account sign-up',
+      'On-device transfer history',
+    ],
+  };
+}
+
+export function buildOrganizationJsonLd(siteBase: string | URL = DEFAULT_SITE_URL): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: SITE_NAME,
+    url: resolveCanonicalUrl('/', siteBase),
+    logo: resolveCanonicalUrl('/icon-512.png', siteBase),
+    sameAs: [GITHUB_REPO_URL],
+  };
+}
+
+export function buildWebSiteJsonLd(siteBase: string | URL = DEFAULT_SITE_URL): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: SITE_NAME,
+    url: resolveCanonicalUrl('/', siteBase),
+    description: DEFAULT_DESCRIPTION,
+  };
+}
+
+export function buildHowToJsonLd(siteBase: string | URL = DEFAULT_SITE_URL): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'HowTo',
+    name: 'How to transfer files locally with Sendrift',
+    description:
+      'Discover nearby devices on local Wi-Fi or via Sendrift Web, confirm the 4-digit verification code, and stream files peer-to-peer.',
+    step: [
+      {
+        '@type': 'HowToStep',
+        position: 1,
+        name: 'Find the other device',
+        text: 'Open Sendrift on both devices. Native apps discover peers on the same Wi-Fi or Ethernet via mDNS, while Sendrift Web pairs devices on the same network or via a private invitation.',
+        url: resolveCanonicalUrl('/how-it-works#discovery', siteBase),
+      },
+      {
+        '@type': 'HowToStep',
+        position: 2,
+        name: 'Compare the 4-digit code',
+        text: 'Select files, links, or notes to send and compare the 4-digit verification code shown on both screens before accepting within 45 seconds.',
+        url: resolveCanonicalUrl('/how-it-works#confirmation', siteBase),
+      },
+      {
+        '@type': 'HowToStep',
+        position: 3,
+        name: 'Follow the transfer',
+        text: 'Files stream directly over local TCP or encrypted WebRTC, or through a zero-storage relay when devices are on restricted networks.',
+        url: resolveCanonicalUrl('/how-it-works#streaming', siteBase),
+      },
     ],
   };
 }

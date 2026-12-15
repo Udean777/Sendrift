@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import PlatformIcon from '@/components/PlatformIcon.astro';
 import CopyCommand from '@/components/CopyCommand.astro';
 import { PLATFORMS, SHA256_COMMANDS } from '@/data/platforms';
 import { DEFAULT_SITE_URL, GITHUB_RELEASES_URL, buildBreadcrumbListJsonLd } from '@/lib/seo';
@@ -15,83 +16,73 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
 ---
 
 <BaseLayout
-  title="Download Sendrift | Android, macOS, Windows, Linux, iOS, and Web"
-  description="Get Sendrift for Android, macOS, Windows, or Linux. Build the iOS app in Xcode or use Sendrift in your browser."
+  title="Download Sendrift — Local File Transfer for Android, macOS, Windows & Linux"
+  description="Download Sendrift for Android, macOS, Windows, and Linux, or open Sendrift Web on any browser including iPhone and iPad. Free, peer-to-peer, no cloud."
   jsonLd={breadcrumbSchema}
   activeNav="download"
 >
-  <section class="mx-auto max-w-6xl px-4 py-9 sm:px-6 sm:py-14 lg:py-16">
+  <section class="mx-auto max-w-5xl px-4 py-9 sm:px-6 sm:py-14 lg:py-16">
     <div class="max-w-3xl space-y-4">
-      <h1 class="text-[clamp(1.9rem,7vw,2.5rem)] font-bold leading-tight tracking-tight text-[var(--sr-ink)]">
+      <h1 class="font-semibold text-[clamp(2.5rem,6vw,4.5rem)] leading-[1.05] tracking-[-0.045em]">
         Download Sendrift
       </h1>
-      <p class="text-base leading-relaxed text-[var(--sr-muted)]">
+      <p class="text-xl leading-snug text-pretty text-[var(--sr-muted)]">
         Choose your device below or open <a href="/app" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2">Sendrift Web</a> in your browser. Find installers and checksums on <a href={GITHUB_RELEASES_URL} target="_blank" rel="noopener noreferrer" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2">GitHub Releases</a>.
       </p>
-
-      <nav aria-label="Jump to platform" class="flex flex-wrap gap-2 pt-2">
-        {PLATFORMS.map((platform) => (
-          <a
-            href={`#${platform.id}`}
-            class="inline-flex min-h-11 items-center rounded-lg border border-[var(--sr-control-border)] bg-[var(--sr-surface)] px-3 py-2 text-xs font-semibold text-[var(--sr-ink)] no-underline transition hover:border-[var(--sr-primary)] hover:text-[var(--sr-primary)] active:scale-[0.97]"
-          >
-            {platform.name}
-          </a>
-        ))}
-        <a
-          href="#verify"
-          class="inline-flex min-h-11 items-center rounded-lg border border-[var(--sr-border)] bg-[var(--sr-surface)] px-3 py-2 text-xs font-semibold text-[var(--sr-ink)] no-underline transition-colors hover:border-[var(--sr-primary)] hover:text-[var(--sr-primary)]"
-        >
-          Check your download
-        </a>
-      </nav>
     </div>
 
-    <div class="mt-10 grid gap-6 lg:grid-cols-2">
+    <nav aria-label="Jump to platform" class="sticky top-[60px] z-30 mt-5 flex gap-x-6 overflow-x-auto whitespace-nowrap border-b border-[var(--sr-border)] bg-[var(--sr-bg)] px-1 py-2 sm:top-[68px]">
       {PLATFORMS.map((platform) => (
-        <article
-          id={platform.id}
-          class="scroll-mt-24 flex min-w-0 flex-col justify-between rounded-[20px] border border-[var(--sr-border)] bg-[var(--sr-surface)] p-4 sm:p-6"
+        <a
+          href={`#${platform.id}`}
+          class="inline-flex min-h-11 items-center font-semibold text-[var(--sr-primary)] hover:underline"
         >
-          <div class="space-y-4">
-            <div class="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h2 class="text-xl font-bold text-[var(--sr-ink)]">{platform.name}</h2>
-                <p class="mt-0.5 text-xs font-semibold text-[var(--sr-primary)]">{platform.badge}</p>
-              </div>
-              <span class="max-w-full rounded-lg bg-[var(--sr-surface-variant)] px-2.5 py-1 text-xs font-medium text-[var(--sr-muted)] [overflow-wrap:anywhere]">
-                {platform.requirements}
-              </span>
-            </div>
+          {platform.name}
+        </a>
+      ))}
+      <a
+        href="#verify"
+        class="inline-flex min-h-11 items-center font-semibold text-[var(--sr-primary)] hover:underline"
+      >
+        Check your download
+      </a>
+    </nav>
 
-            <p class="text-sm leading-relaxed text-[var(--sr-muted)]">{platform.summary}</p>
-
-            {platform.commands.length > 0 && (
-              <div class="space-y-2.5">
-                {platform.commands.map((cmd) => (
-                  <CopyCommand label={cmd.label} command={cmd.command} />
-                ))}
-              </div>
-            )}
-
-            {platform.notes.length > 0 && (
-              <ul class="list-disc space-y-1 pl-5 text-xs leading-relaxed text-[var(--sr-muted)]">
-                {platform.notes.map((note) => (
-                  <li>{note}</li>
-                ))}
-              </ul>
-            )}
+    <div>
+      {PLATFORMS.map((platform) => (
+        <article id={platform.id} class="grid scroll-mt-32 sm:scroll-mt-36 items-start gap-5 border-t border-[var(--sr-border)] py-8 first:border-t-0 md:grid-cols-[15rem_minmax(0,1fr)] md:gap-12">
+          <div>
+            <h2 class="flex items-center gap-3 text-3xl font-semibold tracking-tight">
+              <PlatformIcon id={platform.id} /> {platform.name}
+            </h2>
+            <p class:list={['mt-1 font-semibold', platform.id === 'ios' ? 'text-[var(--sr-amber)]' : 'text-[var(--sr-secondary)]']}>{platform.badge}</p>
+            <p class="mt-2 text-sm text-[var(--sr-muted)]">{platform.requirements}</p>
           </div>
-
-          <div class="mt-6 pt-4 border-t border-[var(--sr-border)]">
+          <div class="min-w-0 space-y-4">
+            <p class="text-lg leading-snug text-[var(--sr-muted)]">{platform.summary}</p>
             <a
               href={platform.primaryAction.href}
               target={platform.primaryAction.external ? '_blank' : undefined}
               rel={platform.primaryAction.external ? 'noopener noreferrer' : undefined}
-              class="inline-flex min-h-11 items-center rounded-full bg-[var(--sr-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--sr-on-primary)] no-underline transition hover:opacity-90 active:scale-[0.97]"
+              class="inline-flex min-h-11 items-center rounded-lg bg-[var(--sr-primary)] px-4 py-2 font-semibold text-[var(--sr-on-primary)] hover:opacity-90"
             >
               {platform.primaryAction.label}
             </a>
+            {platform.notes.length > 0 && (
+              <ul class="list-disc space-y-1 pl-5 leading-relaxed text-[var(--sr-muted)]">
+                {platform.notes.map((note) => <li>{note}</li>)}
+              </ul>
+            )}
+            {platform.commands.length > 0 && (
+              <details>
+                <summary class="flex cursor-pointer list-none items-center gap-2 py-2 font-semibold text-[var(--sr-primary)]">
+                  Terminal instructions <span aria-hidden="true">+</span>
+                </summary>
+                <div class="space-y-3">
+                  {platform.commands.map((cmd) => <CopyCommand label={cmd.label} command={cmd.command} />)}
+                </div>
+              </details>
+            )}
           </div>
         </article>
       ))}
@@ -100,18 +91,18 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
     <section
       id="verify"
       aria-labelledby="verify-heading"
-      class="scroll-mt-24 mt-8 rounded-[20px] border border-[var(--sr-border)] bg-[var(--sr-surface)] p-4 sm:mt-10 sm:p-8"
+      class="scroll-mt-32 sm:scroll-mt-36 border-t border-[var(--sr-border)] pt-8"
     >
       <div class="max-w-3xl space-y-2">
-        <h2 id="verify-heading" class="text-xl font-bold text-[var(--sr-ink)] sm:text-2xl">
+        <h2 id="verify-heading" class="text-3xl font-semibold tracking-tight">
           Check an installer before you run it
         </h2>
-        <p class="text-sm leading-relaxed text-[var(--sr-muted)]">
+        <p class="text-lg leading-relaxed text-[var(--sr-muted)]">
           Save the installer and <code class="font-mono text-xs text-[var(--sr-ink)]">SHA256SUMS.txt</code> from the same GitHub release in one folder. Run the command for your system from that folder. On Windows, compare the output with the matching line in the checksum file.
         </p>
       </div>
 
-      <div class="mt-5 grid gap-3 md:grid-cols-3">
+      <div class="mt-5 grid gap-3">
         {SHA256_COMMANDS.map((cmd) => (
           <CopyCommand label={cmd.label} command={cmd.command} />
         ))}

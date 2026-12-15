@@ -1,0 +1,13 @@
+Kotlin, Kotlin Multiplatform and Compose Multiplatform primary icons
+https://kotlinlang.org/docs/kotlin-brand-assets.html
+https://resources.jetbrains.com/storage/products/kotlin/docs/kotlin_logos.zip
+
+Android, Windows 11, Linux, Jetpack Compose, Swift, React, Astro, TypeScript and Cloudflare
+https://github.com/devicons/devicon/tree/master/icons
+Original SVG variants. See devicon-LICENSE.txt.
+
+macOS and iOS wordmarks
+https://github.com/simple-icons/simple-icons/blob/develop/icons/macos.svg
+https://github.com/simple-icons/simple-icons/blob/develop/icons/ios.svg
+
+Brand names and trademarks belong to their respective owners.

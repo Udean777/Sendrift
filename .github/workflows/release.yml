@@ -796,8 +796,8 @@ jobs:
             2. Allow **Install unknown apps** if prompted, then tap **Install**.
             3. Grant **Nearby devices / Wi-Fi** permissions on launch.
 
-            ### iOS
-            Prebuilt `.ipa` releases are not published yet. Build and run from source via `iosApp/iosApp.xcodeproj` in Xcode 16.2+ for iOS 18.2 or later.
+            ### iOS and iPadOS
+            The native app for iOS and iPadOS is not yet stable. We recommend using [Sendrift Web](https://sendrift.pages.dev/app) on iPhone and iPad. Prebuilt `.ipa` releases are not available.
 
             ### macOS (Apple Silicon `arm64`, macOS 13+)
             **Option 1: One-line CLI Installer (Recommended — verifies SHA-256 & clears Gatekeeper automatically)**

@@ -137,25 +137,16 @@ export const PLATFORMS: PlatformEntry[] = [
   {
     id: 'ios',
     name: 'iOS & iPadOS',
-    badge: 'Build from source',
-    summary:
-      'Build Sendrift in Xcode to run it on your iPhone or iPad.',
-    requirements: 'macOS with Xcode 16.2+ · iOS 18.2+',
+    badge: 'Native app not yet stable',
+    summary: 'We recommend Sendrift Web on iPhone and iPad. Open it in your browser without installing an app.',
+    requirements: 'Web version recommended',
     primaryAction: {
-      label: 'View iOS source on GitHub',
-      href: 'https://github.com/Udean777/Sendrift',
-      external: true,
+      label: 'Open Sendrift Web',
+      href: '/app',
+      external: false,
     },
-    commands: [
-      {
-        label: 'Clone & open in Xcode',
-        command: 'git clone https://github.com/Udean777/Sendrift.git && open Sendrift/iosApp/iosApp.xcodeproj',
-      },
-    ],
-    notes: [
-      'Use your Personal Team in Xcode to sign the app. Installation requires a build from source.',
-      'Find received files in Documents/Sendrift in the Files app.',
-    ],
+    commands: [],
+    notes: [],
   },
 ];
 
@@ -175,6 +166,11 @@ export const SHA256_COMMANDS: PlatformCommand[] = [
 ];
 
 export const LANDING_FAQS: FaqEntry[] = [
+  {
+    question: 'How do I use Sendrift on an iPhone or iPad?',
+    answer:
+      'The native app for iOS and iPadOS is not yet stable. We recommend opening Sendrift Web in your browser. No installation is required.',
+  },
   {
     question: 'Does Sendrift store my files in the cloud?',
     answer:

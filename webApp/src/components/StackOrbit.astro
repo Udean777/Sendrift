@@ -1,0 +1,120 @@
+---
+import { PauseIcon, PlayIcon } from '@phosphor-icons/react/ssr';
+
+const rings = [
+  [
+    ['kotlin', 'Kotlin'],
+    ['compose-multiplatform', 'Compose Multiplatform'],
+    ['kotlin-multiplatform', 'Kotlin Multiplatform'],
+    ['jetpackcompose', 'Jetpack Compose'],
+  ],
+  [
+    ['swift', 'Swift'],
+    ['react', 'React'],
+    ['astro', 'Astro'],
+    ['typescript', 'TypeScript'],
+    ['cloudflare', 'Cloudflare'],
+  ],
+];
+---
+
+<figure class="stack">
+  <figcaption class="sr-only">Technologies used by Sendrift</figcaption>
+  <label class="control">
+    <input type="checkbox" class="sr-only" aria-label="Pause technology orbit" />
+    <span class="pause"><PauseIcon size={17} aria-hidden="true" /></span>
+    <span class="play"><PlayIcon size={17} aria-hidden="true" /></span>
+  </label>
+  <div class="orbit">
+    <img class="core" src="/favicon.svg" alt="Sendrift" width="64" height="64" />
+    {rings.map((ring) => (
+      <ul class="ring">
+        {ring.map(([icon, name], index) => {
+          const angle = 2 * Math.PI * index / ring.length;
+          return (
+            <li style={`left:${50 + 50 * Math.sin(angle)}%;top:${50 - 50 * Math.cos(angle)}%`} title={name}>
+              <img src={`/brands/${icon}.svg`} alt={name} width="36" height="36" loading="lazy" />
+            </li>
+          );
+        })}
+      </ul>
+    ))}
+  </div>
+</figure>
+
+<style>
+  .stack {
+    position: relative;
+    width: min(100%, 26rem);
+    aspect-ratio: 1;
+    margin-inline: auto;
+  }
+
+  .orbit, .ring {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+  }
+
+  .core { width: 16%; }
+  .ring {
+    inset: 7%;
+    border: 1px solid var(--sr-border);
+    border-radius: 50%;
+    --period: 60s;
+  }
+
+  .ring:first-of-type {
+    inset: 26%;
+    --period: 38s;
+  }
+
+  li {
+    position: absolute;
+    translate: -50% -50%;
+    display: grid;
+    place-items: center;
+    width: clamp(2.65rem, 5vw, 3.6rem);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #fffdf9;
+    border: 1px solid var(--sr-border);
+  }
+
+  li img { width: 57%; }
+  .control, .play { display: none; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .control {
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      z-index: 1;
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      cursor: pointer;
+      border-radius: 50%;
+      color: var(--sr-muted);
+    }
+
+    .control:hover { background: var(--sr-surface-variant); }
+    .control:focus-within { outline: 2px solid var(--sr-primary); }
+    input:checked ~ .pause { display: none; }
+    input:checked ~ .play { display: block; }
+
+    /* Counter-rotate each mark to keep it upright along its path. */
+    .ring, li { animation: orbit var(--period) linear infinite; }
+    .ring:first-of-type, .ring:last-of-type li { animation-direction: reverse; }
+    .stack:has(input:checked) :is(.ring, li),
+    .orbit:has(li:hover) :is(.ring, li) {
+      animation-play-state: paused;
+    }
+  }
+
+  @keyframes orbit {
+    to { rotate: 1turn; }
+  }
+</style>

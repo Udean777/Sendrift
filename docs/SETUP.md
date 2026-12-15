@@ -79,7 +79,9 @@ On macOS, closing the window hides it when Dock reopen or menu bar integration i
 - **Desktop:** Test the platform's window close and quit paths separately. On macOS use the app bundle for the Local Network prompt and verify Dock or menu bar reopen.
 - **Web:** Check the homepage demo with keyboard and reduced motion, then run the [404 and workspace checks](WEB_DEPLOYMENT.md#4-discovery-and-transfer-verification).
 
-## 4. iOS
+## 4. iOS and iPadOS
+
+The native app for iOS and iPadOS is not yet stable. We recommend using [Sendrift Web](https://sendrift.pages.dev/app) on iPhone and iPad. The following steps are for development and testing.
 
 Use an iOS 18.2 or later simulator runtime or a physical device running iOS 18.2 or later.
 
