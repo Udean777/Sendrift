@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 import type { RoomMode } from '../../../lib/webrtc/signalingClient';
 import { QrScannerModal } from './QrScannerModal';
@@ -5,6 +6,7 @@ import { SendriftModal } from '../shell/SendriftOverlays';
 import { Icon } from '../common/WorkspaceUI';
 
 export interface SettingsModalProps {
+  installAction?: ReactNode;
   open: boolean;
   editingName: string;
   networkLabel: string;
@@ -50,6 +52,7 @@ export function SettingsModal({
   onJoinRoom,
   onCopyInviteLink,
   onToggleTheme,
+  installAction,
 }: SettingsModalProps) {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [scannerStream, setScannerStream] = useState<MediaStream | null>(null);
@@ -96,6 +99,7 @@ export function SettingsModal({
             <Icon name="close" />
           </button>
         </div>
+        {installAction}
         <form
           className="sr-section"
           onSubmit={(event) => {

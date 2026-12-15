@@ -8,7 +8,7 @@ import { ApprovalModal } from '../modals/ApprovalModal';
 import { DevicesPanel } from '../devices/DevicesPanel';
 import { HistoryPanel } from '../history/HistoryPanel';
 import { isPrivateRelaySupported } from '../../../lib/webrtc/privateRelay';
-import { SendriftToastViewport } from './SendriftOverlays';
+import { SendriftModal, SendriftToastViewport } from './SendriftOverlays';
 import { SettingsModal } from '../modals/SettingsModal';
 import { TransferPanel, TransferStrip } from '../transfer/TransferPanel';
 import { WorkspaceErrorBoundary } from './WorkspaceErrorBoundary';
@@ -17,6 +17,9 @@ import { type AppTab, WORKSPACE_TABS, WorkspaceSidebar } from './WorkspaceSideba
 import { Icon } from '../common/WorkspaceUI';
 import { useRoomNavigation } from '../hooks/useRoomNavigation';
 import { useSendriftWorkspace } from '../hooks/useSendriftWorkspace';
+import { promptNativeInstall } from '../../../lib/pwa/installPrompt';
+import { applyServiceWorkerUpdate } from '../../../lib/pwa/serviceWorker';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 import { useToastQueue } from '../hooks/useToastQueue';
 
 export interface SendriftWebAppProps {
@@ -59,6 +62,39 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
 
   const connected = workspace.connectionStatus === 'connected';
   const busy = isTransferBusy(workspace.transferState);
+  const { strategy, waitingWorker } = usePwaInstall();
+  const [showInstallGuide, setShowInstallGuide] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  const [readyToReload, setReadyToReload] = useState(false);
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
+
+  const safariGuide = strategy === 'ios-safari' || strategy === 'mac-safari';
+  const guideTitle = strategy === 'mac-safari' ? 'Add to Dock' : 'Add to Home Screen';
+  const installAvailable = strategy === 'native-prompt' || safariGuide;
+  const onInstall = installAvailable ? () => {
+    if (strategy === 'native-prompt') void promptNativeInstall();
+    else setShowInstallGuide(true);
+  } : undefined;
+
+  async function onUpdate() {
+    if (busyRef.current || updating) return;
+    if (readyToReload) {
+      window.location.reload();
+      return;
+    }
+    if (!waitingWorker) return;
+    setUpdating(true);
+    const applied = await applyServiceWorkerUpdate(waitingWorker);
+    setUpdating(false);
+    if (applied) {
+      if (busyRef.current) setReadyToReload(true);
+      else window.location.reload();
+    } else {
+      toastQueue.showToast('The update could not be applied. Try again in a moment.', 'info');
+    }
+  }
+
   const workspaceApproval = isTransferApprovalPending(workspace.transferState);
   const activeTransferCount =
     workspace.transferState.kind === 'Transferring' || workspaceApproval ? 1 : 0;
@@ -126,6 +162,8 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
 
       <div className="sr-workspace-column">
         <WorkspaceHeader
+          onInstall={onInstall}
+          installLabel={safariGuide ? 'How to install' : 'Install app'}
           tab={tab}
           sidebarOpen={sidebarOpen}
           deviceName={workspace.deviceName}
@@ -142,6 +180,14 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
           onToggleDiscoveryPaused={() => setDiscoveryPaused((paused) => !paused)}
           onRefreshDiscovery={handleRefreshDiscovery}
         />
+        {!busy && (waitingWorker || updating || readyToReload) && (
+          <div className="sr-inline self-center gap-2 p-2" role="status">
+            <span>{updating ? 'Updating Sendrift…' : 'Update available'}</span>
+            <button type="button" className="sr-button" disabled={updating} onClick={() => void onUpdate()}>
+              Reload
+            </button>
+          </div>
+        )}
 
         <div className="sr-main" id="workspace-content">
           {tab === 'devices' && (
@@ -254,7 +300,30 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
         onResumeAutoDismiss={toastQueue.resumeAutoDismiss}
       />
 
+      <SendriftModal
+        open={showInstallGuide && !workspaceApproval}
+        titleId="workspace-pwa-install"
+        onClose={() => setShowInstallGuide(false)}
+        closeOnBackdrop
+      >
+        <div className="sr-form">
+          <div className="sr-between">
+            <h2 id="workspace-pwa-install" className="sr-headline">{guideTitle}</h2>
+            <button type="button" className="sr-icon-button" aria-label="Close installation instructions" onClick={() => setShowInstallGuide(false)}>
+              <Icon name="close" />
+            </button>
+          </div>
+          <SafariInstallInstructions mac={strategy === 'mac-safari'} />
+        </div>
+      </SendriftModal>
+
       <SettingsModal
+        installAction={safariGuide ? (
+          <details className="sr-section">
+            <summary className="cursor-pointer font-semibold">How to install</summary>
+            <SafariInstallInstructions mac={strategy === 'mac-safari'} />
+          </details>
+        ) : onInstall && <button type="button" className="sr-button" onClick={onInstall}>Install app</button>}
         open={settingsOpen && !workspaceApproval}
         editingName={workspace.editingName}
         networkLabel={networkLabel}
@@ -297,5 +366,22 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
         onCancelActive={workspace.cancelActive}
       />
     </div>
+  );
+}
+
+function SafariInstallInstructions({ mac }: { mac: boolean }) {
+  if (mac) {
+    return (
+      <ol className="list-decimal space-y-1 pl-5">
+        <li>In Safari on macOS Sonoma 14 or later, choose <strong>File → Add to Dock</strong>.</li>
+        <li>Click <strong>Add</strong>, then open Sendrift from the Dock.</li>
+      </ol>
+    );
+  }
+  return (
+    <ol className="list-decimal space-y-1 pl-5">
+      <li>Open this page in Safari and tap <strong>Share</strong>. On iPhone, you may find it in the page menu.</li>
+      <li>Tap <strong>Add to Home Screen</strong> under <strong>View More</strong> if needed, turn on <strong>Open as Web App</strong> if offered, then tap <strong>Add</strong>.</li>
+    </ol>
   );
 }

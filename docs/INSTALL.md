@@ -17,6 +17,24 @@ Open [Sendrift Web](https://sendrift.pages.dev/app) in Chromium, Firefox, or Saf
 3. If a link leads to **Page not found**, choose **Open Sendrift Web**. If Sendrift stops unexpectedly, choose **Reload workspace**.
 4. Follow the [deployment guide](WEB_DEPLOYMENT.md) to host your own instance.
 
+### Install Sendrift Web as an App (PWA)
+
+You can install Sendrift Web on your phone or computer to open it in a standalone window without browser bars:
+
+- **Android (Chrome / Edge):**
+  1. Open [Sendrift Web](https://sendrift.pages.dev/app) (or **`/download`**) and tap **Install app** (or **Install Web App (PWA)**).
+  2. Tap **Install** → **Add to home screen** to launch Sendrift in its own window and appear in the Android Share Sheet without sideloading an APK.
+  - Video walkthrough: [install-android-pwa.mp4](assets/install-android-pwa.mp4)
+- **Desktop (Chrome / Edge):** Open **`/download`** or **`/app`** and click **Install Web App** (or use the browser menu → **Install app**).
+- **iPhone & iPad (Safari):**
+  1. Open [Sendrift Web](https://sendrift.pages.dev/app) in Safari and tap **Share** (on iPhone, open the `=` page menu first if needed).
+  2. Tap **Add to Home Screen** (under **View More** if needed), keep **Open as Web App** enabled, and tap **Add**.
+  - Video walkthrough: [install-iphone-pwa.mp4](assets/install-iphone-pwa.mp4)
+- **macOS (Safari, Sonoma 14+):**
+  1. Open [Sendrift Web](https://sendrift.pages.dev/app) in Safari.
+  2. Choose **File → Add to Dock**, then click **Add**.
+  - Video walkthrough: [install-macos-pwa.mp4](assets/install-macos-pwa.mp4)
+
 ---
 
 ## Android

@@ -33,12 +33,12 @@ Find nearby devices or connect across networks with a private invitation. No acc
 
 | Platform | How to get Sendrift |
 | --- | --- |
-| Android | [Download the APK](https://github.com/Udean777/Sendrift/releases) or follow the [Android guide](docs/INSTALL.md#android). |
-| iOS & iPadOS | **Native app not yet stable.** We recommend [Sendrift Web](https://sendrift.pages.dev/app). [Developer build instructions](docs/INSTALL.md#ios-build-from-source-via-xcode). |
-| macOS | [Install on Apple Silicon](docs/INSTALL.md#macos-apple-silicon-arm64-macos-13) with Homebrew, the installer script, or a DMG. |
+| Android | [Download the APK](https://github.com/Udean777/Sendrift/releases), install the [Web App (PWA)](docs/INSTALL.md#install-sendrift-web-as-an-app-pwa), or follow the [Android guide](docs/INSTALL.md#android). |
+| iOS & iPadOS | **Native app not yet stable.** We recommend [Sendrift Web](https://sendrift.pages.dev/app) ([add to Home Screen](docs/INSTALL.md#install-sendrift-web-as-an-app-pwa)). [Developer build instructions](docs/INSTALL.md#ios-build-from-source-via-xcode). |
+| macOS | [Install on Apple Silicon](docs/INSTALL.md#macos-apple-silicon-arm64-macos-13) with Homebrew, the installer script, a DMG, or [Safari Add to Dock](docs/INSTALL.md#install-sendrift-web-as-an-app-pwa). |
 | Windows | [Install with the x64 EXE](docs/INSTALL.md#windows-x64). |
 | Linux | [Install on Debian or Ubuntu](docs/INSTALL.md#linux-debian--ubuntu-x86_64) with the x64 DEB or installer script. |
-| Web | [Use Sendrift in a modern browser](docs/INSTALL.md#web). |
+| Web | [Use Sendrift in a modern browser](docs/INSTALL.md#web) or [install it as a PWA](docs/INSTALL.md#install-sendrift-web-as-an-app-pwa). |
 
 ## Send your first file
 

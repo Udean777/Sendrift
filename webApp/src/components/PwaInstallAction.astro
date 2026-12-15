@@ -1,0 +1,158 @@
+---
+interface Props {
+  platform: 'web' | 'android' | 'ios';
+}
+
+const { platform } = Astro.props;
+const guideId = `pwa-install-${platform}`;
+const label = platform === 'android' ? 'Install Web App (PWA)' : 'Install Web App';
+const inlineRow = platform !== 'android';
+---
+
+<div data-pwa-install={platform} class={inlineRow ? 'contents' : 'space-y-2'}>
+  {platform === 'android' && (
+    <p class="text-sm text-[var(--sr-muted)]">
+      Install the web app without sideloading an APK. Choose the APK for offline LAN transfers and background transfers on Android.
+    </p>
+  )}
+  <button
+    type="button"
+    data-install-button
+    data-label={label}
+    disabled
+    aria-controls={guideId}
+    aria-expanded="false"
+    class="inline-flex min-h-11 items-center rounded-lg border border-[var(--sr-border)] px-4 py-2 font-semibold text-[var(--sr-primary)] hover:bg-[var(--sr-surface-variant)] disabled:opacity-60"
+  >
+    {platform === 'ios' ? 'How to install' : label}
+  </button>
+  {platform === 'android' && (
+    <details class="pt-1">
+      <summary class="cursor-pointer list-none text-sm font-semibold text-[var(--sr-primary)] hover:underline">
+        Watch Android PWA walkthrough <span aria-hidden="true">+</span>
+      </summary>
+      <figure class="mt-2 max-w-xs space-y-1.5">
+        <video
+          controls
+          preload="none"
+          playsinline
+          poster="/media/install-android-pwa-poster.jpg"
+          class="w-full rounded-lg border border-[var(--sr-border)] bg-black"
+        >
+          <source src="/media/install-android-pwa.mp4" type="video/mp4" />
+        </video>
+        <figcaption class="text-xs text-[var(--sr-muted)]">Android Chrome walkthrough: browser vs standalone app.</figcaption>
+      </figure>
+    </details>
+  )}
+  <p data-install-status role="status" tabindex="-1" hidden class={inlineRow ? 'basis-full text-sm text-[var(--sr-muted)]' : 'text-sm text-[var(--sr-muted)]'}>
+    Sendrift Web is installed. <a class="font-semibold text-[var(--sr-primary)] underline" href="/app">Open workspace</a>
+  </p>
+  <div
+    id={guideId}
+    data-install-guide
+    hidden
+    class:list={[
+      'max-w-2xl rounded-xl border border-[var(--sr-border)] bg-[var(--sr-surface)] p-4 text-sm text-[var(--sr-muted)]',
+      inlineRow && 'mt-1 basis-full',
+    ]}
+  >
+    <div data-ios-guide class="space-y-3">
+      <ol class="list-decimal space-y-1 pl-5">
+        <li>Open <a class="font-semibold text-[var(--sr-primary)] underline" href="/app">Sendrift Web</a> in Safari and tap <strong>Share</strong> (on iPhone, open the page menu <code class="font-mono text-xs">=</code> first if needed).</li>
+        <li>Tap <strong>Add to Home Screen</strong> under <strong>View More</strong> if needed, turn on <strong>Open as Web App</strong> if offered, then tap <strong>Add</strong>.</li>
+      </ol>
+      <figure class="max-w-xs space-y-1.5">
+        <video
+          controls
+          preload="none"
+          playsinline
+          poster="/media/install-iphone-pwa-poster.jpg"
+          class="w-full rounded-lg border border-[var(--sr-border)] bg-black"
+        >
+          <source src="/media/install-iphone-pwa.mp4" type="video/mp4" />
+        </video>
+        <figcaption class="text-xs text-[var(--sr-muted)]">iPhone walkthrough: Safari vs installed web app.</figcaption>
+      </figure>
+    </div>
+    <div data-mac-guide class="space-y-3">
+      <ol class="list-decimal space-y-1 pl-5">
+        <li>Open <a class="font-semibold text-[var(--sr-primary)] underline" href="/app">Sendrift Web</a> in Safari on macOS Sonoma 14 or later.</li>
+        <li>Choose <strong>File → Add to Dock</strong>, then click <strong>Add</strong>.</li>
+      </ol>
+      <figure class="max-w-md space-y-1.5">
+        <video
+          controls
+          preload="none"
+          playsinline
+          poster="/media/install-macos-pwa-poster.jpg"
+          class="w-full rounded-lg border border-[var(--sr-border)] bg-black"
+        >
+          <source src="/media/install-macos-pwa.mp4" type="video/mp4" />
+        </video>
+        <figcaption class="text-xs text-[var(--sr-muted)]">macOS walkthrough: Safari vs standalone Dock app.</figcaption>
+      </figure>
+    </div>
+    <p data-browser-guide>
+      Look for <strong>Install app</strong> or <strong>Add to Home Screen</strong> in your browser menu.
+      If your browser offers neither option, try Chrome or Edge.
+    </p>
+  </div>
+</div>
+
+<script>
+  import { getInstallStrategy, promptNativeInstall, subscribeToInstallStrategy } from '@/lib/pwa/installPrompt';
+  import { registerSendriftServiceWorker } from '@/lib/pwa/serviceWorker';
+
+  void registerSendriftServiceWorker();
+
+  for (const action of document.querySelectorAll<HTMLElement>('[data-pwa-install]')) {
+    const button = action.querySelector<HTMLButtonElement>('[data-install-button]');
+    const status = action.querySelector<HTMLElement>('[data-install-status]');
+    const guide = action.querySelector<HTMLElement>('[data-install-guide]');
+    const iosGuide = action.querySelector<HTMLElement>('[data-ios-guide]');
+    const macGuide = action.querySelector<HTMLElement>('[data-mac-guide]');
+    const browserGuide = action.querySelector<HTMLElement>('[data-browser-guide]');
+    if (!button || !status || !guide || !iosGuide || !macGuide || !browserGuide) continue;
+
+    const targetsIos = action.dataset.pwaInstall === 'ios';
+    const showGuide = (show: boolean) => {
+      guide.hidden = !show;
+      button.setAttribute('aria-expanded', String(show));
+    };
+    const render = () => {
+      const strategy = getInstallStrategy();
+      const ios = targetsIos || strategy === 'ios-safari';
+      const mac = !ios && strategy === 'mac-safari';
+      const usesPrompt = !ios && strategy === 'native-prompt';
+      const installed = strategy === 'installed';
+      status.hidden = !installed;
+      if (installed && document.activeElement === button) status.focus();
+      button.hidden = installed;
+      button.disabled = false;
+      button.textContent = ios || mac ? 'How to install' : button.dataset.label ?? 'Install Web App';
+      iosGuide.hidden = !ios;
+      macGuide.hidden = !mac;
+      browserGuide.hidden = ios || mac;
+      if (usesPrompt || installed) showGuide(false);
+      if (usesPrompt) {
+        button.removeAttribute('aria-controls');
+        button.removeAttribute('aria-expanded');
+      } else {
+        button.setAttribute('aria-controls', guide.id);
+        button.setAttribute('aria-expanded', String(!guide.hidden));
+      }
+    };
+
+    subscribeToInstallStrategy(render);
+    render();
+    button.addEventListener('click', async () => {
+      if (!targetsIos && getInstallStrategy() === 'native-prompt') {
+        const outcome = await promptNativeInstall();
+        if (outcome === 'unavailable') showGuide(true);
+      } else {
+        showGuide(guide.hidden);
+      }
+    });
+  }
+</script>

@@ -41,6 +41,10 @@ export default defineConfig({
     }),
   ],
   vite: {
+    build: {
+      // Keep fonts on the same origin so they work with the site's font-src policy.
+      assetsInlineLimit: (path) => (/\.woff2?$/.test(path) ? false : undefined),
+    },
     plugins: [tailwindcss()],
   },
 });
