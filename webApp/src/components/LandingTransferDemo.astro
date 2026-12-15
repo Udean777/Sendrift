@@ -1,105 +1,168 @@
 ---
-import { FileZipIcon, LaptopIcon, DeviceMobileIcon, ArrowRightIcon } from '@phosphor-icons/react/ssr';
+import { ArrowUpRightIcon, DesktopIcon, DeviceMobileIcon, DeviceTabletIcon } from '@phosphor-icons/react/ssr';
+
+const PREVIEWS = [
+  {
+    id: 'desktop',
+    label: 'Desktop',
+    dimensions: '1280 × 800',
+    videoSrc: '/previews/sendrift-desktop.webm',
+    posterSrc: '/previews/sendrift-desktop.jpg',
+    width: 1280,
+    height: 800,
+    frameClass: 'w-full aspect-[16/10]',
+    alt: 'Sendrift Web desktop workspace showing nearby devices, send options, and transfer panels',
+  },
+  {
+    id: 'tablet',
+    label: 'Tablet',
+    dimensions: '768 × 1024',
+    videoSrc: '/previews/sendrift-tablet.webm',
+    posterSrc: '/previews/sendrift-tablet.jpg',
+    width: 768,
+    height: 1024,
+    frameClass: 'mx-auto w-full max-w-md aspect-[3/4]',
+    alt: 'Sendrift Web tablet layout with selected peer and quick send controls',
+  },
+  {
+    id: 'mobile',
+    label: 'Mobile',
+    dimensions: '390 × 844',
+    videoSrc: '/previews/sendrift-mobile.webm',
+    posterSrc: '/previews/sendrift-mobile.jpg',
+    width: 390,
+    height: 844,
+    frameClass: 'mx-auto w-full max-w-[270px] sm:max-w-[300px] aspect-[390/844]',
+    alt: 'Sendrift Web mobile layout with nearby peer cards and bottom navigation',
+  },
+] as const;
 ---
 
-<section data-transfer-demo data-stage="preview" aria-label="Transfer demo" class="mx-auto max-w-4xl overflow-hidden rounded-3xl border border-[var(--sr-border)] bg-[var(--sr-surface)] shadow-[0_18px_60px_-30px_var(--sr-border)]">
-  <div class="flex items-center justify-between border-b border-[var(--sr-border)] px-5 py-4 sm:px-8">
-    <h2 class="flex items-center gap-2 font-bold">
-      <img src="/favicon.svg" alt="" width="24" height="24" /> Sendrift
-    </h2>
-    <span class="text-sm text-[var(--sr-muted)]">Transfer demo</span>
+<section
+  data-app-preview
+  aria-label="Sendrift Web preview across desktop, tablet, and mobile"
+  class="mx-auto max-w-5xl overflow-hidden rounded-3xl border border-[var(--sr-border)] bg-[var(--sr-surface)] shadow-[0_18px_60px_-30px_var(--sr-border)]"
+>
+  <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--sr-border)] px-4 py-3.5 sm:px-6">
+    <div class="flex items-center gap-2 font-bold">
+      <img src="/favicon.svg" alt="" width="24" height="24" />
+      <span>Sendrift Web</span>
+    </div>
+
+    <div role="tablist" aria-label="Preview viewport size" class="inline-flex items-center gap-1 rounded-full border border-[var(--sr-border)] bg-[var(--sr-surface-variant)] p-1">
+      {PREVIEWS.map((preview, index) => (
+        <button
+          type="button"
+          role="tab"
+          id={`preview-tab-${preview.id}`}
+          aria-selected={index === 0 ? 'true' : 'false'}
+          aria-controls={`preview-panel-${preview.id}`}
+          data-preview-tab={preview.id}
+          class:list={[
+            'inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition sm:text-sm',
+            index === 0
+              ? 'bg-[var(--sr-surface)] text-[var(--sr-on-surface)] shadow-xs'
+              : 'text-[var(--sr-muted)] hover:text-[var(--sr-on-surface)]',
+          ]}
+        >
+          {preview.id === 'desktop' && <DesktopIcon size={16} aria-hidden="true" />}
+          {preview.id === 'tablet' && <DeviceTabletIcon size={16} aria-hidden="true" />}
+          {preview.id === 'mobile' && <DeviceMobileIcon size={16} aria-hidden="true" />}
+          <span>{preview.label}</span>
+        </button>
+      ))}
+    </div>
+
+    <a
+      href="/app"
+      class="hidden items-center gap-1 text-sm font-semibold text-[var(--sr-primary)] hover:underline sm:inline-flex"
+    >
+      Try live app <ArrowUpRightIcon size={15} aria-hidden="true" />
+    </a>
   </div>
-  <div class="mx-auto max-w-2xl px-4 py-7 sm:px-8 sm:py-12">
-    <div class="grid grid-cols-[1fr_auto_1fr] items-center text-center">
-      <div class="flex flex-col items-center gap-2">
-        <LaptopIcon size={48} weight="duotone" color="var(--sr-primary)" aria-hidden="true" />
-        <strong>MacBook Pro</strong>
-        <span class="text-xs text-[var(--sr-muted)]">This device</span>
+
+  <div class="bg-[var(--sr-surface-variant)]/45 p-4 sm:p-6 md:p-8">
+    {PREVIEWS.map((preview, index) => (
+      <div
+        role="tabpanel"
+        id={`preview-panel-${preview.id}`}
+        aria-labelledby={`preview-tab-${preview.id}`}
+        data-preview-panel={preview.id}
+        hidden={index !== 0}
+      >
+        <div class:list={['overflow-hidden rounded-2xl border border-[var(--sr-border)] bg-[var(--sr-surface)] shadow-sm', preview.frameClass]}>
+          <video
+            class="h-full w-full object-cover object-top"
+            autoplay
+            loop
+            muted
+            playsinline
+            preload={index === 0 ? 'metadata' : 'none'}
+            poster={preview.posterSrc}
+            width={preview.width}
+            height={preview.height}
+            aria-label={preview.alt}
+          >
+            <source src={preview.videoSrc} type="video/webm" />
+          </video>
+        </div>
+        <p class="mt-3 text-center text-xs text-[var(--sr-muted)]">
+          {preview.label} view ({preview.dimensions}) — recorded live in Sendrift Web
+        </p>
       </div>
-      <div class="text-[var(--sr-secondary)]"><ArrowRightIcon size={26} aria-label="Sending to" /></div>
-      <div class="flex flex-col items-center gap-2">
-        <DeviceMobileIcon size={48} weight="duotone" color="var(--sr-secondary)" aria-hidden="true" />
-        <strong>Pixel 9 Pro</strong>
-        <span class="text-xs text-[var(--sr-muted)]">Android</span>
-      </div>
-    </div>
-    <div class="my-6 flex flex-wrap items-center justify-center gap-x-4 border-y border-[var(--sr-border)] py-4">
-      <span class="text-sm text-[var(--sr-muted)]">Verification code</span>
-      <strong class="font-mono text-2xl tracking-[0.2em] text-[var(--sr-primary)]">4829</strong>
-    </div>
-    <div class="flex items-center gap-2 text-sm">
-      <FileZipIcon size={22} aria-hidden="true" />
-      <strong class="min-w-0 break-words">design-handoff.zip</strong>
-      <span class="ml-auto shrink-0 text-[var(--sr-muted)]">42.8 MB</span>
-    </div>
-    <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-[var(--sr-surface-variant)]" aria-hidden="true">
-      <div class="demo-fill h-full bg-[var(--sr-secondary)]"></div>
-    </div>
-    <div class="mt-6 flex flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-left">
-      <p data-status role="status" class="text-sm text-[var(--sr-muted)]">Compare the 4-digit code before you accept a transfer.</p>
-      <button hidden type="button" data-action class="min-h-11 min-w-36 shrink-0 cursor-pointer rounded-full bg-[var(--sr-secondary)] px-4 text-sm font-semibold text-[var(--sr-on-secondary)] transition-opacity hover:opacity-90 aria-disabled:cursor-wait">
-        Start demo
-      </button>
-    </div>
+    ))}
   </div>
 </section>
 
-<style>
-  .demo-fill {
-    transform: scaleX(0);
-    transform-origin: left;
-  }
-
-  [data-stage="sending"] .demo-fill,
-  [data-stage="complete"] .demo-fill {
-    transform: scaleX(1);
-  }
-
-  [data-stage="sending"] .demo-fill {
-    transition: transform var(--demo-duration) ease-out;
-  }
-</style>
-
 <script>
-  const demo = document.querySelector<HTMLElement>('[data-transfer-demo]');
-  const action = demo?.querySelector<HTMLButtonElement>('[data-action]');
-  const status = demo?.querySelector<HTMLElement>('[data-status]');
+  const container = document.querySelector<HTMLElement>('[data-app-preview]');
+  if (container) {
+    const tabs = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-preview-tab]'));
+    const panels = Array.from(container.querySelectorAll<HTMLElement>('[data-preview-panel]'));
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  if (demo && action && status) {
-    const durationMs = 360;
-    demo.style.setProperty('--demo-duration', `${durationMs}ms`);
-
-    const showConfirmation = () => {
-      demo.dataset.stage = 'confirm';
-      status.textContent = 'Check that the other screen shows 4829, then confirm.';
-      action.textContent = 'Confirm code';
-    };
-
-    const finish = () => {
-      demo.dataset.stage = 'complete';
-      status.textContent = 'Pixel 9 Pro received design-handoff.zip.';
-      action.textContent = 'Replay demo';
-      action.removeAttribute('aria-disabled');
-    };
-
-    action.addEventListener('click', () => {
-      switch (demo.dataset.stage) {
-        case 'preview':
-        case 'complete':
-          showConfirmation();
-          break;
-        case 'confirm':
-          if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            finish();
-            break;
-          }
-          demo.dataset.stage = 'sending';
-          status.textContent = 'Code matched. Sending design-handoff.zip.';
-          action.setAttribute('aria-disabled', 'true');
-          window.setTimeout(finish, durationMs);
-          break;
+    const syncVideoPlayback = (panel: HTMLElement, active: boolean) => {
+      const video = panel.querySelector<HTMLVideoElement>('video');
+      if (!video) return;
+      if (reducedMotion || !active) {
+        video.pause();
+        if (reducedMotion) {
+          video.removeAttribute('autoplay');
+        }
+        return;
       }
-    });
-    action.hidden = false;
+      video.currentTime = 0;
+      void video.play().catch(() => {});
+    };
+
+    if (reducedMotion) {
+      for (const panel of panels) {
+        syncVideoPlayback(panel, false);
+      }
+    }
+
+    const selectTab = (targetId: string) => {
+      for (const tab of tabs) {
+        const isSelected = tab.dataset.previewTab === targetId;
+        tab.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+        tab.classList.toggle('bg-[var(--sr-surface)]', isSelected);
+        tab.classList.toggle('text-[var(--sr-on-surface)]', isSelected);
+        tab.classList.toggle('shadow-xs', isSelected);
+        tab.classList.toggle('text-[var(--sr-muted)]', !isSelected);
+      }
+
+      for (const panel of panels) {
+        const isActive = panel.dataset.previewPanel === targetId;
+        panel.hidden = !isActive;
+        syncVideoPlayback(panel, isActive);
+      }
+    };
+
+    for (const tab of tabs) {
+      tab.addEventListener('click', () => {
+        const targetId = tab.dataset.previewTab;
+        if (targetId) selectTab(targetId);
+      });
+    }
   }
 </script>

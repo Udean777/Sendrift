@@ -4,8 +4,6 @@
 
 # Sendrift
 
-![Sendrift banner](docs/assets/sendrift-og-banner.jpg)
-
 **Send files, notes, and links between your phone, computer, and browser.**
 
 Find nearby devices or connect across networks with a private invitation. No account required.
@@ -20,10 +18,16 @@ Find nearby devices or connect across networks with a private invitation. No acc
 
 ## Screenshots
 
-| Mobile | Desktop | Web |
-| :---: | :---: | :---: |
-| *Screenshot coming soon* | *Screenshot coming soon* | *Screenshot coming soon* |
-| Nearby devices | Transfer progress | Room connection |
+<p align="center">
+  <img src="docs/assets/preview-desktop.gif" alt="Sendrift Web desktop preview (1280 × 800)" width="780">
+  <br>
+  <sub><strong>Desktop (1280 × 800)</strong> — Full workspace with nearby devices, send controls, and transfer panels</sub>
+</p>
+
+| Tablet (`768 × 1024`) | Mobile (`390 × 844`) |
+| :---: | :---: |
+| <img src="docs/assets/preview-tablet.gif" alt="Sendrift Web tablet preview (768 × 1024)" width="285"> | <img src="docs/assets/preview-mobile.gif" alt="Sendrift Web mobile preview (390 × 844)" width="176"> |
+| Peer selection & quick send | Nearby devices & bottom nav |
 
 ## Install
 
