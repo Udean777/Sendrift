@@ -82,6 +82,95 @@ const schemas = [
         </nav>
       </div>
     </section>
+    <section aria-labelledby="pwa-guides-heading" class="border-b border-[var(--sr-border)] py-14 sm:py-20">
+      <div class="mx-auto max-w-2xl text-center">
+        <h2 id="pwa-guides-heading" class="text-3xl font-semibold tracking-tight sm:text-4xl">
+          Install Sendrift Web as an app
+        </h2>
+        <p class="mt-3 text-lg leading-relaxed text-[var(--sr-muted)]">
+          No App Store or APK needed. Add Sendrift Web to your Home Screen or Dock to launch it in its own window without browser bars.
+        </p>
+      </div>
+      <div class="mt-10 grid items-start gap-6 md:grid-cols-3 md:gap-8">
+        <article class="rounded-2xl border border-[var(--sr-border)] bg-[var(--sr-surface)] p-5 sm:p-6">
+          <div class="flex items-center gap-2.5">
+            <PlatformIcon id="android" />
+            <div>
+              <h3 class="text-xl font-semibold tracking-tight">Android</h3>
+              <p class="text-sm text-[var(--sr-muted)]">Chrome · Install Web App</p>
+            </div>
+          </div>
+          <ol class="mt-4 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-[var(--sr-muted)]">
+            <li>Open <a href="/app" class="font-semibold text-[var(--sr-primary)] underline">Sendrift Web</a> in Chrome and tap <strong>Install app</strong>.</li>
+            <li>Tap <strong>Install</strong> → <strong>Add to home screen</strong> to launch it without an APK.</li>
+          </ol>
+          <div class="mt-5 mx-auto max-w-[14rem]">
+            <video
+              controls
+              preload="none"
+              playsinline
+              poster="/media/install-android-pwa-poster.jpg"
+              aria-label="Video walkthrough showing how to install Sendrift Web on Android Chrome and open it as a standalone app"
+              class="w-full rounded-xl border border-[var(--sr-border)] bg-black"
+            >
+              <source src="/media/install-android-pwa.mp4" type="video/mp4" />
+            </video>
+          </div>
+        </article>
+
+        <article class="rounded-2xl border border-[var(--sr-border)] bg-[var(--sr-surface)] p-5 sm:p-6">
+          <div class="flex items-center gap-2.5">
+            <PlatformIcon id="ios" />
+            <div>
+              <h3 class="text-xl font-semibold tracking-tight">iPhone &amp; iPad</h3>
+              <p class="text-sm text-[var(--sr-muted)]">Safari · Add to Home Screen</p>
+            </div>
+          </div>
+          <ol class="mt-4 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-[var(--sr-muted)]">
+            <li>Open <a href="/app" class="font-semibold text-[var(--sr-primary)] underline">Sendrift Web</a> in Safari and tap <strong>Share</strong> (inside <code class="font-mono text-xs">=</code> on iPhone).</li>
+            <li>Choose <strong>Add to Home Screen</strong>, keep <strong>Open as Web App</strong> on, and tap <strong>Add</strong>.</li>
+          </ol>
+          <div class="mt-5 mx-auto max-w-[14rem]">
+            <video
+              controls
+              preload="none"
+              playsinline
+              poster="/media/install-iphone-pwa-poster.jpg"
+              aria-label="Video walkthrough showing how to install Sendrift Web on iPhone and compare browser vs standalone app"
+              class="w-full rounded-xl border border-[var(--sr-border)] bg-black"
+            >
+              <source src="/media/install-iphone-pwa.mp4" type="video/mp4" />
+            </video>
+          </div>
+        </article>
+
+        <article class="rounded-2xl border border-[var(--sr-border)] bg-[var(--sr-surface)] p-5 sm:p-6">
+          <div class="flex items-center gap-2.5">
+            <PlatformIcon id="macos" />
+            <div>
+              <h3 class="text-xl font-semibold tracking-tight">macOS (Safari)</h3>
+              <p class="text-sm text-[var(--sr-muted)]">macOS Sonoma 14+ · Add to Dock</p>
+            </div>
+          </div>
+          <ol class="mt-4 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-[var(--sr-muted)]">
+            <li>Open <a href="/app" class="font-semibold text-[var(--sr-primary)] underline">Sendrift Web</a> in Safari on macOS Sonoma 14 or later.</li>
+            <li>Choose <strong>File → Add to Dock</strong>, then click <strong>Add</strong> to launch it as a standalone app.</li>
+          </ol>
+          <div class="mt-5">
+            <video
+              controls
+              preload="none"
+              playsinline
+              poster="/media/install-macos-pwa-poster.jpg"
+              aria-label="Video walkthrough showing how to install Sendrift Web to the macOS Dock and compare browser vs standalone app"
+              class="w-full rounded-xl border border-[var(--sr-border)] bg-black"
+            >
+              <source src="/media/install-macos-pwa.mp4" type="video/mp4" />
+            </video>
+          </div>
+        </article>
+      </div>
+    </section>
     <section aria-labelledby="faq-heading" class="mx-auto max-w-3xl py-16 sm:py-24">
       <h2 id="faq-heading" class="mb-8 text-center text-3xl font-bold tracking-tight sm:text-4xl">Frequently asked questions</h2>
       {LANDING_FAQS.map(({ question, answer }) => (

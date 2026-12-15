@@ -15,6 +15,7 @@ import {
   sanitizeTransport,
 } from './protocol';
 
+const CONNECTION_REPLACED = 4001;
 const PEER_TIMEOUT_MS = 75_000;
 const ACTIVITY_UPDATE_INTERVAL_MS = 15_000;
 
@@ -22,6 +23,7 @@ interface PeerAttachment extends PeerSummary {
   roomId: string;
   roomMode: RoomMode;
   lastSeenAtMs?: number;
+  clientInstance?: string;
 }
 
 export class SignalingRoom extends DurableObject<Env> {
@@ -43,22 +45,28 @@ export class SignalingRoom extends DurableObject<Env> {
     const [client, server] = Object.values(pair) as [WebSocket, WebSocket];
 
     const now = Date.now();
+    const transport = sanitizeTransport(url.searchParams.get('transport'));
+    const clientInstance = transport === 'webrtc' ? parseClientInstance(url.searchParams.get('clientInstance')) : undefined;
     const peer: PeerAttachment = {
       peerId: crypto.randomUUID(),
       name: sanitizeDisplayName(url.searchParams.get('name')),
       os: sanitizeOsLabel(url.searchParams.get('os')),
-      transport: sanitizeTransport(url.searchParams.get('transport')),
+      transport,
+      clientInstance,
       joinedAtMs: now,
       lastSeenAtMs: now,
       roomId,
       roomMode,
     };
 
-    const existingPeers = this.livePeers(now).map(toPeerSummary);
-    if (existingPeers.length >= MAX_ROOM_CONNECTIONS) {
+    const existingPeers = this.livePeers(now);
+    const superseded = clientInstance
+      ? existingPeers.filter((existing) => existing.clientInstance === clientInstance)
+      : [];
+    const visiblePeers = existingPeers.filter((existing) => !superseded.includes(existing));
+    if (visiblePeers.length >= MAX_ROOM_CONNECTIONS) {
       return new Response('Room is full', { status: 429, headers: { 'Retry-After': '10' } });
     }
-    await this.ensureExpiryAlarm(now + PEER_TIMEOUT_MS);
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(peer);
     this.peerSockets.set(peer.peerId, server);
@@ -72,14 +80,19 @@ export class SignalingRoom extends DurableObject<Env> {
     });
     this.send(server, {
       type: 'peers',
-      peers: existingPeers,
+      peers: visiblePeers.map(toPeerSummary),
     });
 
+    for (const previous of superseded) {
+      const socket = this.findSocketByPeerId(previous.peerId);
+      if (socket) this.handleDisconnect(socket, 'Connection replaced', CONNECTION_REPLACED);
+    }
     this.broadcastExcept(server, {
       type: 'peer-joined',
       peer: toPeerSummary(peer),
     });
 
+    await this.ensureExpiryAlarm(now + PEER_TIMEOUT_MS);
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -267,7 +280,7 @@ export class SignalingRoom extends DurableObject<Env> {
   private getAttachment(ws: WebSocket): PeerAttachment | null {
     const raw: unknown = ws.deserializeAttachment();
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-    const { peerId, name, os, transport, roomId, roomMode, joinedAtMs, lastSeenAtMs } =
+    const { peerId, name, os, transport, roomId, roomMode, joinedAtMs, lastSeenAtMs, clientInstance } =
       raw as Record<string, unknown>;
     if (
       typeof peerId !== 'string' || !peerId.trim() ||
@@ -279,7 +292,7 @@ export class SignalingRoom extends DurableObject<Env> {
       (lastSeenAtMs !== undefined &&
         (typeof lastSeenAtMs !== 'number' || !Number.isFinite(lastSeenAtMs) || lastSeenAtMs < 0))
     ) return null;
-    return { peerId, name, os, transport, roomId, roomMode, joinedAtMs, lastSeenAtMs };
+    return { peerId, name, os, transport, roomId, roomMode, joinedAtMs, lastSeenAtMs, clientInstance: parseClientInstance(clientInstance) };
   }
 
   private livePeers(now: number): (PeerAttachment & { lastSeenAtMs: number })[] {
@@ -338,6 +351,10 @@ export class SignalingRoom extends DurableObject<Env> {
       // Ignore send failure on closing socket
     }
   }
+}
+
+function parseClientInstance(value: unknown): string | undefined {
+  return typeof value === 'string' && /^[a-f0-9]{32}$/.test(value) ? value : undefined;
 }
 
 function toPeerSummary(attachment: PeerAttachment): PeerSummary {

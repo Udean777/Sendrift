@@ -8,6 +8,40 @@ import {
 export type RoomMode = 'lan' | 'code';
 export type SignalingConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
+const CLIENT_INSTANCE_KEY = 'sendrift-nearby-instance';
+const CONNECTION_REPLACED = 4001;
+let documentInstance: string | undefined;
+
+function getClientInstance(): string {
+  if (documentInstance) return documentInstance;
+
+  // WebKit copies cookies when creating a web app. Its standalone storage starts separately.
+  const appleDevice = /Macintosh|iPhone|iPad|iPod/.test(navigator.userAgent);
+  const copiedInstance = appleDevice
+    ? document.cookie.match(/(?:^|;\s*)sendrift-nearby-instance=([a-f0-9]{32})(?:;|$)/)?.[1]
+    : undefined;
+  let savedInstance: string | null = null;
+  try {
+    savedInstance = localStorage.getItem(CLIENT_INSTANCE_KEY);
+  } catch {
+    // Storage restrictions should not prevent discovery.
+  }
+
+  documentInstance = copiedInstance ?? (savedInstance && /^[a-f0-9]{32}$/.test(savedInstance)
+    ? savedInstance
+    : Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join(''));
+  try {
+    localStorage.setItem(CLIENT_INSTANCE_KEY, documentInstance);
+  } catch {
+    // Keep the identity in memory until the document closes.
+  }
+  if (appleDevice && !copiedInstance) {
+    const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `${CLIENT_INSTANCE_KEY}=${documentInstance}; Path=/app; Max-Age=31536000; SameSite=Strict${secure}`;
+  }
+  return documentInstance;
+}
+
 const GENERIC_TRANSFER_ERROR = 'Unable to complete the transfer right now. Please try again.';
 export const RELAY_LIMIT_ERROR =
   'Total file size is too large for relay transfer. Compress the files or send fewer at once.';
@@ -52,6 +86,7 @@ export class SignalingClient {
   private pendingReceiveBytes = 0;
   private readonly verifiedPeers = new Set<string>();
   private peers: WebPeerDevice[] = [];
+  private selfPeerId: string | null = null;
   private deviceName: string;
   private deviceOs: string;
   private roomCode: string | null;
@@ -69,6 +104,7 @@ export class SignalingClient {
   }
 
   connect(): void {
+    if (this.ws) return;
     this.closedByUser = false;
     this.openSocket(false);
   }
@@ -157,6 +193,7 @@ export class SignalingClient {
       base.searchParams.set('transport', 'webrtc');
       return base.toString();
     }
+    base.searchParams.set('clientInstance', getClientInstance());
     base.searchParams.set('name', this.deviceName);
     base.searchParams.set('os', this.deviceOs);
     if (this.roomCode) {
@@ -173,6 +210,7 @@ export class SignalingClient {
 
     let socket: WebSocket;
     try {
+      this.selfPeerId = null;
       this.pendingSendBytes = 0;
       this.pendingReceiveBytes = 0;
       this.verifiedPeers.clear();
@@ -220,22 +258,26 @@ export class SignalingClient {
     };
 
     socket.onclose = (event) => {
-      if (event.code === 1008 || event.code === 1013) {
-        this.stopOnTerminalClose(socket);
+      if (event.code === CONNECTION_REPLACED || event.code === 1008 || event.code === 1013) {
+        this.stopOnTerminalClose(socket, event.code === CONNECTION_REPLACED);
         return;
       }
       this.retrySocket(socket);
     };
   }
 
-  private stopOnTerminalClose(socket: WebSocket): void {
+  private stopOnTerminalClose(socket: WebSocket, replaced: boolean): void {
     if (this.ws !== socket) return;
     this.ws = null;
     this.clearTimers();
     this.peers = [];
     this.options.onPeersChange([]);
     this.options.onStatusChange('disconnected');
-    this.options.onError(RELAY_LIMIT_ERROR, true);
+    if (replaced) {
+      this.options.onError('Nearby is active in another Sendrift window. Refresh discovery to use this window.');
+    } else {
+      this.options.onError(RELAY_LIMIT_ERROR, true);
+    }
   }
 
   private retrySocket(socket: WebSocket): void {
@@ -258,6 +300,7 @@ export class SignalingClient {
           }
           this.resumeToken = msg.resumeToken ?? null;
         }
+        this.selfPeerId = msg.peerId;
         const socket = this.ws;
         if (socket && this.connectionTimeout !== null) {
           window.clearTimeout(this.connectionTimeout);
@@ -279,14 +322,17 @@ export class SignalingClient {
       }
 
       case 'peers':
-        this.peers = msg.peers;
+        this.peers = [...new Map(
+          msg.peers.filter((peer) => peer.peerId !== this.selfPeerId).map((peer) => [peer.peerId, peer]),
+        ).values()];
         if (this.privateCipher) {
-          for (const peer of msg.peers) this.sendPrivate(peer.peerId, privatePayload(4, new Uint8Array()));
+          for (const peer of this.peers) this.sendPrivate(peer.peerId, privatePayload(4, new Uint8Array()));
         }
         this.publishPeers();
         break;
 
       case 'peer-joined':
+        if (msg.peer.peerId === this.selfPeerId) break;
         this.peers = [...this.peers.filter((p) => p.peerId !== msg.peer.peerId), msg.peer];
         if (this.privateCipher) this.sendPrivate(msg.peer.peerId, privatePayload(4, new Uint8Array()));
         this.publishPeers();

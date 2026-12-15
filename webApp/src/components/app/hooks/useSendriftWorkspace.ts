@@ -80,9 +80,6 @@ export function useSendriftWorkspace({
   useEffect(() => {
     void refreshHistory();
     setDarkTheme(document.documentElement.classList.contains('dark'));
-    if ('serviceWorker' in navigator) {
-      void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
-    }
     if (window.location.search.includes('shared=1') && 'caches' in window) {
       void (async () => {
         try {
@@ -183,7 +180,17 @@ export function useSendriftWorkspace({
     signalingRef.current = client;
     client.connect();
 
+    // Release discovery when leaving the document, including back/forward cache entry.
+    const onPageHide = () => client.disconnect();
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) client.connect();
+    };
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
+
     return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
       client.disconnect();
       engine.destroy();
     };

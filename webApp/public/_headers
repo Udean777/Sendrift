@@ -30,3 +30,15 @@
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(self), microphone=(), geolocation=()
+
+/sw.js
+  Cache-Control: no-cache
+
+/icon-192-maskable.png
+  Cache-Control: public, max-age=604800
+
+/icon-512-maskable.png
+  Cache-Control: public, max-age=604800
+
+/media/*
+  Cache-Control: public, max-age=604800

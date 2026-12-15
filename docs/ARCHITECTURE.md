@@ -1,5 +1,7 @@
 # Sendrift Architecture
 
+> [← Back to README](../README.md) · [Installation](INSTALL.md) · [Development Setup](SETUP.md) · [Web Deployment](WEB_DEPLOYMENT.md)
+
 This document covers the internal architecture, protocol flows, module structure, tech stack, and CI/CD pipelines for Sendrift across **Android**, **iOS**, **Desktop (macOS, Windows, Linux)**, and **Web**. For features, installation, and setup instructions, see [README.md](../README.md), [INSTALL.md](INSTALL.md), and [SETUP.md](SETUP.md).
 
 The native app for iOS and iPadOS is not yet stable. We recommend using [Sendrift Web](https://sendrift.pages.dev/app) on iPhone and iPad.

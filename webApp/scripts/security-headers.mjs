@@ -42,6 +42,7 @@ const policy = [
   "media-src 'self' blob:",
   "frame-src 'self' blob:",
   "object-src 'self' blob:",
+  "worker-src 'self'",
   "manifest-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   `script-src ${scriptSources.join(' ')} ${[...scriptHashes].sort().join(' ')}`,

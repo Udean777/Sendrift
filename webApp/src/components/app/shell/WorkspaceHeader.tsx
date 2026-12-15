@@ -3,6 +3,8 @@ import type { AppTab } from './WorkspaceSidebar';
 import { Icon, SendriftLogo } from '../common/WorkspaceUI';
 
 export interface WorkspaceHeaderProps {
+  installLabel?: string;
+  onInstall?: () => void;
   tab: AppTab;
   sidebarOpen: boolean;
   deviceName: string;
@@ -33,6 +35,8 @@ export function WorkspaceHeader({
   showSidebarBtnRef,
   onShowSidebar,
   onOpenSettings,
+  onInstall,
+  installLabel,
   onToggleTheme,
   onToggleDiscoveryPaused,
   onRefreshDiscovery,
@@ -63,6 +67,7 @@ export function WorkspaceHeader({
         </div>
 
         <div className="sr-inline">
+          {onInstall && <button type="button" className="sr-button" onClick={onInstall}>{installLabel}</button>}
           <button
             type="button"
             className="sr-topbar-meta sr-label sr-muted"
@@ -90,6 +95,7 @@ export function WorkspaceHeader({
             <span className="sr-brand" aria-hidden="true">Sendrift</span>
           </span>
           <div className="sr-inline sr-mobile-header-actions">
+            {onInstall && <button type="button" className="sr-button" onClick={onInstall}>{installLabel}</button>}
             {tab === 'devices' && (
               <button
                 type="button"

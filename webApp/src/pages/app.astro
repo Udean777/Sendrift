@@ -30,3 +30,7 @@ const signalingUrl = import.meta.env.PUBLIC_SIGNALING_URL || 'ws://localhost:878
 
   <SendriftWebApp client:load signalingUrl={signalingUrl} />
 </BaseLayout>
+
+<script>
+  import '@/lib/pwa/installPrompt';
+</script>

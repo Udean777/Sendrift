@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PlatformIcon from '@/components/PlatformIcon.astro';
+import PwaInstallAction from '@/components/PwaInstallAction.astro';
 import CopyCommand from '@/components/CopyCommand.astro';
 import { PLATFORMS, SHA256_COMMANDS } from '@/data/platforms';
 import { DEFAULT_SITE_URL, GITHUB_RELEASES_URL, buildBreadcrumbListJsonLd } from '@/lib/seo';
@@ -60,14 +61,20 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
           </div>
           <div class="min-w-0 space-y-4">
             <p class="text-lg leading-snug text-[var(--sr-muted)]">{platform.summary}</p>
-            <a
-              href={platform.primaryAction.href}
-              target={platform.primaryAction.external ? '_blank' : undefined}
-              rel={platform.primaryAction.external ? 'noopener noreferrer' : undefined}
-              class="inline-flex min-h-11 items-center rounded-lg bg-[var(--sr-primary)] px-4 py-2 font-semibold text-[var(--sr-on-primary)] hover:opacity-90"
-            >
-              {platform.primaryAction.label}
-            </a>
+            <div class="flex flex-wrap items-center gap-2">
+              <a
+                href={platform.primaryAction.href}
+                target={platform.primaryAction.external ? '_blank' : undefined}
+                rel={platform.primaryAction.external ? 'noopener noreferrer' : undefined}
+                class="inline-flex min-h-11 items-center rounded-lg bg-[var(--sr-primary)] px-4 py-2 font-semibold text-[var(--sr-on-primary)] hover:opacity-90"
+              >
+                {platform.primaryAction.label}
+              </a>
+              {(platform.id === 'web' || platform.id === 'ios') && (
+                <PwaInstallAction platform={platform.id} />
+              )}
+            </div>
+            {platform.id === 'android' && <PwaInstallAction platform="android" />}
             {platform.notes.length > 0 && (
               <ul class="list-disc space-y-1 pl-5 leading-relaxed text-[var(--sr-muted)]">
                 {platform.notes.map((note) => <li>{note}</li>)}

@@ -1,27 +1,30 @@
-const SHELL_CACHE = 'sendrift-shell-v1';
+const SHELL_CACHE = 'sendrift-shell-dev';
+const PRECACHE = [];
 const SHARE_CACHE = 'sendrift-share-v1';
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(SHELL_CACHE).then((cache) => cache.addAll(['/app', '/manifest.webmanifest'])).catch(() => undefined),
-  );
-  self.skipWaiting();
+  event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll(PRECACHE)));
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== SHELL_CACHE && k !== SHARE_CACHE).map((k) => caches.delete(k))),
-    ),
-  );
-  self.clients.claim();
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys
+      .filter((key) => key.startsWith('sendrift-shell-') && key !== SHELL_CACHE)
+      .map((key) => caches.delete(key)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  if (event.request.method === 'POST' && url.pathname === '/app' && url.searchParams.get('shared') === '1') {
+  if (event.request.method === 'POST' && /^\/app\/?$/.test(url.pathname) && url.searchParams.get('shared') === '1') {
     event.respondWith(
       (async () => {
         const formData = await event.request.formData();
@@ -49,34 +52,21 @@ self.addEventListener('fetch', (event) => {
 
   if (event.request.method !== 'GET') return;
 
-  if (url.pathname.startsWith('/_astro/') || url.pathname.startsWith('/fonts/')) {
-    event.respondWith(
-      caches.match(event.request).then(
-        (cached) =>
-          cached ||
-          fetch(event.request).then((response) => {
-            if (response.ok) {
-              const copy = response.clone();
-              caches.open(SHELL_CACHE).then((cache) => cache.put(event.request, copy));
-            }
-            return response;
-          }),
-      ),
-    );
+  if (url.pathname.startsWith('/_astro/')) {
+    event.respondWith((async () => {
+      const cache = await caches.open(SHELL_CACHE);
+      return (await cache.match(event.request)) ?? fetch(event.request);
+    })());
     return;
   }
 
-  if (url.pathname === '/app') {
-    event.respondWith(
-      fetch(event.request)
-        .then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(SHELL_CACHE).then((cache) => cache.put(event.request, copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match('/app')),
-    );
+  if (event.request.mode === 'navigate' && /^\/app\/?$/.test(url.pathname)) {
+    event.respondWith(fetch(event.request).catch(async () => {
+      const cache = await caches.open(SHELL_CACHE);
+      const shell = await cache.match('/app');
+      if (!shell) return Response.error();
+      // A hosting redirect can mark the cached response as redirected.
+      return new Response(shell.body, { status: shell.status, headers: shell.headers });
+    }));
   }
 });
