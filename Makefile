@@ -27,7 +27,7 @@ IOS_SIM ?=
 IOS_DEVICE ?=
 IOS_TEAM_ID ?=
 
-.PHONY: help ip web-signal web-app web android desktop ios ios-sim ios-device ios-list dev check
+.PHONY: help ip web-signal web-app web android desktop ios ios-sim ios-device ios-list dev check hooks
 
 help:
 	@echo "Sendrift Multi-Platform Commands (LAN_IP=$(LAN_IP))"
@@ -201,3 +201,7 @@ check:
 	cd webSignaling && bun run typecheck && bun run test && HOME=/tmp bunx wrangler deploy --env="" --dry-run --outdir dist
 	cd webApp && ASTRO_TELEMETRY_DISABLED=1 bun run typecheck && bun run test && ASTRO_TELEMETRY_DISABLED=1 bun run build && bun run verify:seo
 	./gradlew ktlintCheck :shared:testAndroidHostTest :shared:jvmTest :androidApp:lintDebug :androidApp:assembleDebug :desktopApp:compileKotlinJvm --no-daemon
+
+hooks:
+	git config core.hooksPath .githooks
+	@echo "Git hooks enabled from .githooks/"
