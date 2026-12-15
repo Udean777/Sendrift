@@ -4,66 +4,103 @@
 
 # Sendrift
 
-**Send files, notes, and links between your phone, computer, and browser.**
+**Local peer-to-peer file, note, and link sharing across Android, macOS, Windows, Linux, and Web.**
 
-Find nearby devices or connect across networks with a private invitation. No account required.
+No accounts, no cloud storage. Discover nearby devices on your Wi-Fi or pair across networks with an end-to-end encrypted private invitation.
 
 [![Latest release](https://img.shields.io/github/v/release/Udean777/Sendrift?style=flat-square&label=Latest%20release&logo=github)](https://github.com/Udean777/Sendrift/releases/latest)
+[![Web App](https://img.shields.io/badge/Sendrift%20Web-sendrift.pages.dev-B83A21?style=flat-square)](https://sendrift.pages.dev/app)
 
-[Install](#install) · [Screenshots](#screenshots) · [Features](#features) · [Documentation](#documentation)
+[Quick Start](#quick-start) · [Install](#install) · [Previews](#previews) · [Features](#features) · [Documentation](#documentation)
 
 </div>
 
 ---
 
-## Screenshots
+## Quick Start
 
-<p align="center">
-  <img src="docs/assets/preview-desktop.gif" alt="Sendrift Web desktop preview (1280 × 800)" width="780">
-  <br>
-  <sub><strong>Desktop (1280 × 800)</strong> — Full workspace with nearby devices, send controls, and transfer panels</sub>
-</p>
+Use Sendrift instantly in your browser or install it on your device:
 
-| Tablet (`768 × 1024`) | Mobile (`390 × 844`) |
-| :---: | :---: |
-| <img src="docs/assets/preview-tablet.gif" alt="Sendrift Web tablet preview (768 × 1024)" width="285"> | <img src="docs/assets/preview-mobile.gif" alt="Sendrift Web mobile preview (390 × 844)" width="176"> |
-| Peer selection & quick send | Nearby devices & bottom nav |
+- **Any browser (no install):** Open **[sendrift.pages.dev/app](https://sendrift.pages.dev/app)** — or install it as a standalone [Web App (PWA)](docs/INSTALL.md#install-sendrift-web-as-an-app-pwa) on Android, iPhone, iPad, or macOS.
+- **macOS (Homebrew):**
+  ```bash
+  brew tap Udean777/sendrift https://github.com/Udean777/Sendrift.git && brew install --cask Udean777/sendrift/sendrift-app
+  ```
+- **macOS (one-line installer):**
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/Udean777/Sendrift/main/scripts/install-macos.sh | bash
+  ```
+- **Linux (Debian / Ubuntu one-line installer):**
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/Udean777/Sendrift/main/scripts/install-linux.sh | bash
+  ```
+
+### Send your first file
+
+1. Open Sendrift on both devices. Pick a nearby device on the same network, or create a **private invitation** to connect across networks.
+2. Choose files, folders, notes, or links to send.
+3. Match the **4-digit verification code** on both screens and tap **Accept**.
+
+---
 
 ## Install
 
-| Platform | How to get Sendrift |
-| --- | --- |
-| Android | [Download the APK](https://github.com/Udean777/Sendrift/releases), install the [Web App (PWA)](docs/INSTALL.md#install-sendrift-web-as-an-app-pwa), or follow the [Android guide](docs/INSTALL.md#android). |
-| iOS & iPadOS | **Native app not yet stable.** We recommend [Sendrift Web](https://sendrift.pages.dev/app) ([add to Home Screen](docs/INSTALL.md#install-sendrift-web-as-an-app-pwa)). [Developer build instructions](docs/INSTALL.md#ios-build-from-source-via-xcode). |
-| macOS | [Install on Apple Silicon](docs/INSTALL.md#macos-apple-silicon-arm64-macos-13) with Homebrew, the installer script, a DMG, or [Safari Add to Dock](docs/INSTALL.md#install-sendrift-web-as-an-app-pwa). |
-| Windows | [Install with the x64 EXE](docs/INSTALL.md#windows-x64). |
-| Linux | [Install on Debian or Ubuntu](docs/INSTALL.md#linux-debian--ubuntu-x86_64) with the x64 DEB or installer script. |
-| Web | [Use Sendrift in a modern browser](docs/INSTALL.md#web) or [install it as a PWA](docs/INSTALL.md#install-sendrift-web-as-an-app-pwa). |
+| Platform | Recommended | Notes |
+| --- | --- | --- |
+| **Web / PWA** | [Open Sendrift Web](https://sendrift.pages.dev/app) | Installable as a standalone app on [Android, iOS, and macOS](docs/INSTALL.md#install-sendrift-web-as-an-app-pwa). |
+| **Android** | [Download APK](https://github.com/Udean777/Sendrift/releases/latest/download/Sendrift-latest.apk) · [Android Guide](docs/INSTALL.md#android) | Native LAN transfers, foreground service, and system Share Sheet. Or use the [Android PWA](docs/INSTALL.md#install-sendrift-web-as-an-app-pwa). |
+| **macOS** | [DMG / Homebrew / CLI](docs/INSTALL.md#macos-apple-silicon-arm64-macos-13) | Apple Silicon (`arm64`, macOS 13+). Menu bar & Dock reopen integration. |
+| **Windows** | [EXE Installer](docs/INSTALL.md#windows-x64) | Windows 10 / 11 (`x64`). |
+| **Linux** | [DEB / CLI Installer](docs/INSTALL.md#linux-debian--ubuntu-x86_64) | Debian / Ubuntu (`x86_64`). |
+| **iOS & iPadOS** | [Sendrift Web (PWA)](https://sendrift.pages.dev/app) | Native app is not yet stable. [Add to Home Screen guide](docs/INSTALL.md#install-sendrift-web-as-an-app-pwa) · [Xcode build](docs/INSTALL.md#ios-build-from-source-via-xcode). |
 
-## Send your first file
+---
 
-1. Open Sendrift on both devices. Pick a nearby device on the same network, or create a private invitation and share it with the other device.
-2. Select the files you want to send. You can also send notes and links.
-3. Compare the 4-digit verification code on both screens. The recipient has 45 seconds to accept.
+## Previews
+
+<div align="center">
+
+<img src="docs/assets/preview-desktop.gif" alt="Sendrift Web desktop preview (1280 × 800)" width="780">
+<br>
+<sub><strong>Desktop (1280 × 800)</strong> — Nearby devices, drag-and-drop send controls, and live transfer panels</sub>
+
+<br><br>
+
+<table>
+  <tr>
+    <th align="center">Tablet (<code>768 × 1024</code>)</th>
+    <th align="center">Mobile (<code>390 × 844</code>)</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/assets/preview-tablet.gif" alt="Sendrift Web tablet preview (768 × 1024)" width="285"></td>
+    <td align="center"><img src="docs/assets/preview-mobile.gif" alt="Sendrift Web mobile preview (390 × 844)" width="176"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Peer selection &amp; quick send</sub></td>
+    <td align="center"><sub>Nearby devices &amp; bottom nav</sub></td>
+  </tr>
+</table>
+
+</div>
+
+---
 
 ## Features
 
-### Connect and send
+- **Nearby & cross-network discovery:** Auto-discover peers on local Wi-Fi (mDNS/NSD/Network.framework on native, IP-hashed signaling on web) or pair across networks with expiring **private invitations**.
+- **Direct & encrypted:** Native apps transfer directly over LAN TCP; browsers use WebRTC DataChannels. When a relay is required, payloads are forwarded without server persistence—and private invitations use end-to-end AES-GCM encryption.
+- **Files, folders, notes & links:** Send multiple files together, share from the Android Share Sheet, drag-and-drop on desktop/web, or send quick notes and links.
+- **Two-way verification:** Every transfer displays a 4-digit code and requires explicit recipient approval within 45 seconds.
+- **Local-first history:** Search and filter past transfers, copy notes, or reopen links locally with SQLDelight (native) and IndexedDB (web).
 
-- **Nearby discovery.** Find devices on the same network, refresh the list, or pause discovery.
-- **Private invitations.** Pair two devices across networks when the signaling server supports private relay. Invitations expire after 10 minutes. Deployments with legacy rooms enabled also accept 6-character room codes.
-- **Flexible sharing.** Send several files together, drop them into the desktop or web app, or share from the Android share menu.
-- **Direct transfers.** Sendrift connects devices directly when possible. If a relay is needed, it forwards files without keeping a copy. Private invitations provide end-to-end encryption for relayed contents.
-
-### Track and revisit
-
-- **Live progress.** See each file’s progress and transfer speed. Follow transfers through Android notifications or, in the experimental iOS and iPadOS app, Live Activities when enabled.
-- **Local history.** Search and filter past transfers, copy a note, reopen a link, or clear the list.
-- **Native controls.** Reopen Sendrift from the macOS menu bar or Dock. Use light or dark mode, reduced motion, keyboard controls, and screen readers.
+---
 
 ## Documentation
 
-- [Installation](docs/INSTALL.md) covers platform requirements, install steps, and SHA-256 verification.
-- [Development setup](docs/SETUP.md) covers local builds, signing, and CI.
-- [Architecture](docs/ARCHITECTURE.md) covers modules, transfer flows, and wire protocols.
-- [Web deployment](docs/WEB_DEPLOYMENT.md) covers the web app and signaling service.
+### User Guides
+- **[Installation Guide](docs/INSTALL.md)** — Native installers, PWA walkthrough videos (Android, iOS, macOS), and `SHA256SUMS.txt` verification.
+
+### Architecture & Development
+- **[Architecture](docs/ARCHITECTURE.md)** — KMP module map, LAN TCP / WebRTC / Private Relay sequence diagrams, and CI/CD pipelines.
+- **[Local Development & CI/CD Setup](docs/SETUP.md)** — Building Android, Desktop, iOS, and Web locally, signing, and `Makefile` shortcuts.
+- **[Web & Signaling Deployment](docs/WEB_DEPLOYMENT.md)** — Running and deploying `webApp` (Cloudflare Pages) and `webSignaling` (Cloudflare Workers + Durable Objects).

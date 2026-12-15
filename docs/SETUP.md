@@ -1,5 +1,7 @@
 # Local Development & CI/CD Setup
 
+> [← Back to README](../README.md) · [Installation](INSTALL.md) · [Architecture](ARCHITECTURE.md) · [Web Deployment](WEB_DEPLOYMENT.md)
+
 This guide covers building, running, signing, and releasing Sendrift locally and through GitHub Actions. For end-user installation instructions, see [INSTALL.md](INSTALL.md). For system design and protocol flows, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Prerequisites

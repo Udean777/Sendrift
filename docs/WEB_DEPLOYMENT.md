@@ -1,5 +1,7 @@
 # Sendrift Web Deployment Guide
 
+> [← Back to README](../README.md) · [Installation](INSTALL.md) · [Development Setup](SETUP.md) · [Architecture](ARCHITECTURE.md)
+
 This guide covers running **Sendrift Web** (`webApp/` + `webSignaling/`) locally and deploying it to **Cloudflare Pages** + **Cloudflare Workers (Durable Objects)** using **Bun**.
 
 ---

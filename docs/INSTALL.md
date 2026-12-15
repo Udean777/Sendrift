@@ -1,51 +1,59 @@
 # Sendrift Installation Guide
 
-Install Sendrift on Android, macOS, Windows, or Linux, or use it in your browser.
+> [← Back to README](../README.md) · [Development Setup](SETUP.md) · [Architecture](ARCHITECTURE.md) · [Web Deployment](WEB_DEPLOYMENT.md)
 
-The native app for iOS and iPadOS is not yet stable. We recommend using [Sendrift Web](https://sendrift.pages.dev/app) on iPhone and iPad.
+Install Sendrift as a native app on **Android, macOS, Windows, or Linux**, or install **Sendrift Web** as a standalone app (PWA) on **Android, iPhone, iPad, and macOS** without downloading an installer.
 
-All release binaries are published on [GitHub Releases](https://github.com/Udean777/Sendrift/releases).
+All native release binaries and `SHA256SUMS.txt` checksums are published on [GitHub Releases](https://github.com/Udean777/Sendrift/releases).
+
+## Contents
+
+- [Web](#web)
+- [Install Sendrift Web as an App (PWA)](#install-sendrift-web-as-an-app-pwa)
+- [Android](#android)
+- [iOS and iPadOS](#ios-and-ipados)
+- [macOS (Apple Silicon `arm64`, macOS 13+)](#macos-apple-silicon-arm64-macos-13)
+- [Windows (`x64`)](#windows-x64)
+- [Linux (Debian / Ubuntu `x86_64`)](#linux-debian--ubuntu-x86_64)
+- [Verifying Downloads (`SHA256SUMS.txt`)](#verifying-downloads-sha256sums-txt)
 
 ---
 
 ## Web
 
-Open [Sendrift Web](https://sendrift.pages.dev/app) in Chromium, Firefox, or Safari. You can send and receive files without installing an app.
+Open **[Sendrift Web](https://sendrift.pages.dev/app)** in Chromium, Firefox, or Safari to send and receive files directly in your browser.
 
-1. Open **`/app`** on your hosted Sendrift Web instance (for example, your Cloudflare Pages deployment).
-2. Sendrift can find devices automatically through the discovery service. Across networks, open connection settings and select **Create private invitation** when available. Share the invitation link or code, or have the other device scan its QR code. The unused invitation expires after 10 minutes. Deployments with legacy rooms enabled also accept a **6-character room code** or a `/app?room=XXXXXX` link.
-3. If a link leads to **Page not found**, choose **Open Sendrift Web**. If Sendrift stops unexpectedly, choose **Reload workspace**.
-4. Follow the [deployment guide](WEB_DEPLOYMENT.md) to host your own instance.
+1. Open **`/app`** on the hosted instance (or your own deployment).
+2. Sendrift discovers nearby devices on the same network automatically. To pair across networks, open connection settings and choose **Create private invitation**, then share the link, code, or QR code (unused invitations expire after 10 minutes). Deployments with legacy rooms enabled also accept 6-character room codes or `/app?room=XXXXXX`.
+3. If a link leads to **Page not found**, choose **Open Sendrift Web**. If the workspace stops unexpectedly, choose **Reload workspace**.
+4. See [Web Deployment](WEB_DEPLOYMENT.md) to self-host `webApp` and `webSignaling`.
 
-### Install Sendrift Web as an App (PWA)
+---
 
-You can install Sendrift Web on your phone or computer to open it in a standalone window without browser bars:
+## Install Sendrift Web as an App (PWA)
 
-- **Android (Chrome / Edge):**
-  1. Open [Sendrift Web](https://sendrift.pages.dev/app) (or **`/download`**) and tap **Install app** (or **Install Web App (PWA)**).
-  2. Tap **Install** → **Add to home screen** to launch Sendrift in its own window and appear in the Android Share Sheet without sideloading an APK.
-  - Video walkthrough: [install-android-pwa.mp4](assets/install-android-pwa.mp4)
-- **Desktop (Chrome / Edge):** Open **`/download`** or **`/app`** and click **Install Web App** (or use the browser menu → **Install app**).
-- **iPhone & iPad (Safari):**
-  1. Open [Sendrift Web](https://sendrift.pages.dev/app) in Safari and tap **Share** (on iPhone, open the `=` page menu first if needed).
-  2. Tap **Add to Home Screen** (under **View More** if needed), keep **Open as Web App** enabled, and tap **Add**.
-  - Video walkthrough: [install-iphone-pwa.mp4](assets/install-iphone-pwa.mp4)
-- **macOS (Safari, Sonoma 14+):**
-  1. Open [Sendrift Web](https://sendrift.pages.dev/app) in Safari.
-  2. Choose **File → Add to Dock**, then click **Add**.
-  - Video walkthrough: [install-macos-pwa.mp4](assets/install-macos-pwa.mp4)
+Install Sendrift Web to launch it in a standalone window without browser toolbars:
+
+| Platform | Steps | Walkthrough |
+| --- | --- | --- |
+| **Android (Chrome / Edge)** | 1. Open [Sendrift Web](https://sendrift.pages.dev/app) (or `/download`) and tap **Install app**.<br>2. Tap **Install** → **Add to home screen**. Also registers in the Android Share Sheet without sideloading an APK. | [install-android-pwa.mp4](assets/install-android-pwa.mp4) |
+| **iPhone & iPad (Safari)** | 1. Open [Sendrift Web](https://sendrift.pages.dev/app) in Safari and tap **Share** (inside `=` on iPhone).<br>2. Tap **Add to Home Screen** (under **View More** if needed), keep **Open as Web App** on, then tap **Add**. | [install-iphone-pwa.mp4](assets/install-iphone-pwa.mp4) |
+| **macOS (Safari, Sonoma 14+)** | 1. Open [Sendrift Web](https://sendrift.pages.dev/app) in Safari.<br>2. Choose **File → Add to Dock**, then click **Add**. | [install-macos-pwa.mp4](assets/install-macos-pwa.mp4) |
+| **Desktop (Chrome / Edge)** | Open `/download` or `/app` and click **Install Web App** (or use the browser menu → **Install app**). | — |
 
 ---
 
 ## Android
 
-1. Download **`Sendrift-latest.apk`** (or **`Sendrift-v<version>-<code>.apk`**) from [GitHub Releases](https://github.com/Udean777/Sendrift/releases).
-2. Open the downloaded `.apk` file on your Android device.
-3. If prompted, allow your browser or file manager to **Install unknown apps**, then tap **Install**.
-4. Open Sendrift and connect both devices to the same Wi-Fi for automatic discovery. If discovery is paused, tap **Resume discovery**. If discovery reports a network problem, check Wi-Fi and tap **Try again** when offered.
-5. Allow notifications if you want Android to show incoming offers and transfer progress outside the app.
+> Prefer not to sideload an APK? Use the [Android Web App (PWA)](#install-sendrift-web-as-an-app-pwa) above. Choose the native APK for pure offline LAN transfers and background transfer notifications.
 
-*(The signed `.aab` artifact is also published for Google Play Console distribution.)*
+1. Download **`Sendrift-latest.apk`** (or **`Sendrift-v<version>-<code>.apk`**) from [GitHub Releases](https://github.com/Udean777/Sendrift/releases).
+2. Open the `.apk` file on your Android device.
+3. If prompted, allow your browser or file manager to **Install unknown apps**, then tap **Install**.
+4. Connect both devices to the same Wi-Fi for automatic discovery (tap **Resume discovery** if paused, or **Try again** if a network error appears).
+5. Allow notifications so Android can show incoming offers and live transfer progress.
+
+*(Signed `.aab` artifacts are also published on GitHub Releases for Google Play Console distribution.)*
 
 ---
 
@@ -53,17 +61,19 @@ You can install Sendrift Web on your phone or computer to open it in a standalon
 
 ## iOS and iPadOS
 
-The native app for iOS and iPadOS is not yet stable. We recommend using [Sendrift Web](https://sendrift.pages.dev/app) on iPhone and iPad.
+The native app for iOS and iPadOS is not yet stable. We recommend using **[Sendrift Web](https://sendrift.pages.dev/app)** and adding it to your Home Screen ([PWA guide](#install-sendrift-web-as-an-app-pwa)).
 
 ### Developer builds with Xcode
 
-Prebuilt `.ipa` releases for iOS are not published yet. The app targets iOS 18.2 or later. To run Sendrift on an iOS Simulator or your own iPhone or iPad:
+Prebuilt `.ipa` releases are not published yet. The app targets iOS 18.2 or later:
 
 1. Clone this repository on macOS with Xcode 16.2 or later and the corresponding iOS SDK installed.
 2. Open `iosApp/iosApp.xcodeproj` in Xcode.
 3. Select the `iosApp` scheme and run on **iOS Simulator**, or choose your **Personal Team** under **Signing & Capabilities** to install directly to a connected device via USB.
 
 ---
+
+<a id="macos-apple-silicon-arm64-macos-13"></a>
 
 ## macOS (Apple Silicon `arm64`, macOS 13+)
 
@@ -87,11 +97,11 @@ brew tap Udean777/sendrift https://github.com/Udean777/Sendrift.git && brew inst
 2. Open the DMG and drag **`Sendrift.app`** into **`Applications`**.
 3. If macOS Gatekeeper warns that Sendrift cannot be opened or is damaged:
    - **GUI:** Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
-   - **Terminal:** Run:
+   - **Terminal:**
      ```bash
      xattr -cr /Applications/Sendrift.app
      ```
-4. Open **Sendrift** from Applications. If macOS asks for **Local Network** access, allow it so Sendrift can discover nearby devices.
+4. Open **Sendrift** from Applications and allow **Local Network** access when prompted so Sendrift can discover nearby devices.
 
 ---
 
@@ -101,15 +111,17 @@ brew tap Udean777/sendrift https://github.com/Udean777/Sendrift.git && brew inst
 2. Double-click the `.exe` installer.
    - If **Windows Defender SmartScreen** appears (*"Windows protected your PC"*), click **More info** → **Run anyway**.
    - Run the same installer to update an existing copy of Sendrift.
-3. When launching Sendrift for the first time, click **Allow** on the **Windows Firewall** prompt for **Private networks** so local network discovery and transfers work.
+3. On first launch, click **Allow** on the **Windows Firewall** prompt for **Private networks** so local discovery and transfers work.
 
 ---
+
+<a id="linux-debian--ubuntu-x86_64"></a>
 
 ## Linux (Debian / Ubuntu `x86_64`)
 
 ### Option 1: One-Line CLI Installer (Recommended)
 
-Downloads the latest `.deb`, verifies its SHA-256 checksum, and uses `apt-get` to install it and any dependencies:
+Downloads the latest `.deb`, verifies its SHA-256 checksum, and installs it with `apt-get`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Udean777/Sendrift/main/scripts/install-linux.sh | bash
@@ -125,9 +137,11 @@ sudo apt install ./Sendrift-v<version>-Linux-x64.deb
 
 ---
 
+<a id="verifying-downloads-sha256sums-txt"></a>
+
 ## Verifying Downloads (`SHA256SUMS.txt`)
 
-Each GitHub release includes a **`SHA256SUMS.txt`** file. Download both the installer and `SHA256SUMS.txt` into the same directory and verify:
+Each GitHub release includes a **`SHA256SUMS.txt`** file. Save both the installer and `SHA256SUMS.txt` in the same folder and verify:
 
 - **macOS:**
   ```bash
@@ -141,4 +155,4 @@ Each GitHub release includes a **`SHA256SUMS.txt`** file. Download both the inst
   ```powershell
   Get-FileHash .\Sendrift-v<version>-Windows-x64.exe -Algorithm SHA256
   ```
-  Compare the output hash with the corresponding entry in `SHA256SUMS.txt`.
+  Compare the output hash with the matching entry in `SHA256SUMS.txt`.
