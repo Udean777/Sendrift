@@ -52,7 +52,8 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
   textarea.setSelectionRange(0, text.length);
   let copied = false;
   try {
-    copied = document.execCommand('copy');
+    const legacyCopy = (document as unknown as { execCommand?: (command: string) => boolean }).execCommand;
+    copied = typeof legacyCopy === 'function' ? legacyCopy.call(document, 'copy') : false;
   } catch {
     copied = false;
   } finally {
