@@ -159,24 +159,16 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
             <div className="station-identity">
               <button onClick={() => openSettings()}>{workspace.deviceName}</button>
               <button onClick={() => openSettings('connection')}>{networkLabel}</button>
-              <button
-                disabled={busy}
-                onClick={() => setDiscoveryPaused(!discoveryPaused)}
-                aria-label={discoveryPaused ? 'Resume discovery' : 'Pause discovery'}
-              >
-                <Icon name={discoveryPaused ? 'play_arrow' : 'pause'} />
-                {discoveryLabel}
-              </button>
-              <button aria-label="Refresh discovery" disabled={busy} onClick={handleRefreshDiscovery}>
-                <Icon name="refresh" size={18} />
-              </button>
             </div>
             <DevicesPanel
               key={draft}
               peers={workspace.peers}
               paused={discoveryPaused}
               connectionStatus={workspace.connectionStatus}
+              discoveryLabel={discoveryLabel}
               busy={busy}
+              onToggleDiscoveryPaused={() => setDiscoveryPaused(!discoveryPaused)}
+              onRefreshDiscovery={handleRefreshDiscovery}
               onOpenSettings={() => openSettings('connection')}
               onSendItems={workspace.prepareSend}
             />
@@ -271,11 +263,13 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
         networkLabel={networkLabel}
         roomMode={room.roomMode}
         roomCodeInput={room.roomCodeInput}
+        inviteCode={room.inviteCode}
         canCopyInvite={Boolean(room.inviteQr || (room.activeRoomCode && !room.privateRoom))}
         inviteQr={room.inviteQr}
         privateRelayEnabled={workspace.privateRelayEnabled && isPrivateRelaySupported(signalingUrl)}
-        onCopyInviteCode={room.copyInviteCode}
+        onCopyInviteCode={() => void room.copyInviteCode()}
         inviteCopied={room.inviteCopied}
+        codeCopied={room.codeCopied}
         darkTheme={workspace.darkTheme}
         busy={busy}
         onClose={() => setSettingsOpen(false)}

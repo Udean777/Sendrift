@@ -19,7 +19,10 @@ interface DevicesPanelProps {
   peers: WebPeerDevice[];
   paused: boolean;
   connectionStatus: SignalingConnectionStatus;
+  discoveryLabel: string;
   busy: boolean;
+  onToggleDiscoveryPaused: () => void;
+  onRefreshDiscovery: () => void;
   onOpenSettings: () => void;
   onSendItems: (peer: WebPeerDevice, items: TransferItem[]) => void;
 }
@@ -28,7 +31,10 @@ export function DevicesPanel({
   peers,
   paused,
   connectionStatus,
+  discoveryLabel,
   busy,
+  onToggleDiscoveryPaused,
+  onRefreshDiscovery,
   onOpenSettings,
   onSendItems,
 }: DevicesPanelProps) {
@@ -246,6 +252,27 @@ export function DevicesPanel({
         </div>
         <aside>
           <h2>{mode === 'receive' ? 'Nearby devices' : 'Choose a recipient'}</h2>
+          <div className="recipient-status">
+            <button
+              type="button"
+              className={`sr-badge sr-discovery ${online ? 'sr-good' : 'sr-warning'}`}
+              disabled={busy}
+              onClick={onToggleDiscoveryPaused}
+              aria-label={paused ? 'Resume discovery' : 'Pause discovery'}
+            >
+              <Icon name={paused ? 'play_arrow' : 'pause'} size={14} />
+              <span>{discoveryLabel}</span>
+            </button>
+            <button
+              type="button"
+              className="sr-icon-button recipient-refresh"
+              aria-label="Refresh discovery"
+              disabled={busy}
+              onClick={onRefreshDiscovery}
+            >
+              <Icon name="refresh" size={16} />
+            </button>
+          </div>
           <p>
             {paused
               ? 'Resume discovery above to find devices.'
@@ -259,27 +286,50 @@ export function DevicesPanel({
                       ? 'Select a device to review before sending.'
                       : 'Add content first, then select a device.'}
           </p>
-          {online &&
-            peers.map((peer) => (
-              <motion.button
-                initial={reduced ? false : { opacity: 0, x: 14 }}
-                animate={{ opacity: 1, x: 0 }}
-                whileTap={{ scale: 0.98 }}
-                transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-                className="recipient"
-                key={peer.peerId}
-                disabled={busy || !ready || mode === 'receive'}
-                onClick={() => review(peer)}
-              >
-                <Icon name={deviceIcon(peer.os)} size={24} />
-                <span>
-                  {peer.name}
-                  <small>
-                    {peer.os} · {transportLabel(peer)}
-                  </small>
-                </span>
-              </motion.button>
-            ))}
+          {online && peers.length > 0 && (
+            <div className="recipient-list">
+              {peers.map((peer) => {
+                const state = mode === 'receive' ? 'receive' : busy ? 'busy' : ready ? 'ready' : 'waiting';
+                const interactive = state === 'ready';
+                return (
+                  <motion.button
+                    initial={reduced ? false : { opacity: 0, x: 14 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    whileTap={interactive ? { scale: 0.98 } : undefined}
+                    transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+                    className="recipient"
+                    data-state={state}
+                    key={peer.peerId}
+                    disabled={!interactive}
+                    onClick={() => review(peer)}
+                  >
+                    <span className="recipient-avatar">
+                      <Icon name={deviceIcon(peer.os)} size={20} />
+                    </span>
+                    <span className="recipient-meta">
+                      <span className="recipient-name">{peer.name}</span>
+                      <small>
+                        {peer.os} · {transportLabel(peer)}
+                      </small>
+                    </span>
+                    {state === 'ready' ? (
+                      <span className="recipient-cta">
+                        Send
+                        <Icon name="arrow_forward" size={14} />
+                      </span>
+                    ) : state === 'receive' ? (
+                      <span className="sr-badge sr-good">
+                        <span className="sr-status-dot" aria-hidden="true" />
+                        Online
+                      </span>
+                    ) : (
+                      <span className="recipient-hint">{state === 'busy' ? 'Busy' : 'Add items'}</span>
+                    )}
+                  </motion.button>
+                );
+              })}
+            </div>
+          )}
           <button className="sr-button" disabled={busy} onClick={onOpenSettings}>
             Create or join a room
           </button>

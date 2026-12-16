@@ -2,7 +2,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { useState } from 'react';
 import { type TransferHistoryRecord, type TransferRecordStatus, formatBytes } from '../../../lib/transfer/models';
 import { HistoryDetailScreen } from './HistoryDetailScreen';
-import { SendriftConfirmModal } from '../shell/SendriftOverlays';
+import { SendriftConfirmModal, SendriftModal } from '../shell/SendriftOverlays';
 import { Icon } from '../common/WorkspaceUI';
 
 interface HistoryPanelProps {
@@ -37,9 +37,14 @@ export function HistoryPanel({ records, loading = false, onDeleteRecord, onClear
   const reduced = useReducedMotion();
   const [filter, setFilter] = useState<TransferRecordStatus | 'ALL'>('ALL');
   const [direction, setDirection] = useState<'ALL' | 'SENT' | 'RECEIVED'>('ALL');
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState<TransferHistoryRecord | null>(null);
   const search = query.trim().toLowerCase();
+  const activeFilterCount = (filter !== 'ALL' ? 1 : 0) + (direction !== 'ALL' ? 1 : 0);
+  const visibleStatuses = statuses.filter(
+    ({ value }) => value !== 'CANCELLED' || records.some((record) => record.status === value) || filter === value,
+  );
 
   if (selectedRecord) {
     return (
@@ -61,21 +66,64 @@ export function HistoryPanel({ records, loading = false, onDeleteRecord, onClear
   return (
     <section className="sr-history" aria-label="Transfer history">
       <div className="sr-history-toolbar">
-        <div className="sr-search">
-          <label htmlFor="sr-history-search" className="sr-only">Search transfer history</label>
-          <Icon name="search" />
-          <input
-            id="sr-history-search"
-            type="search"
-            value={query}
-            placeholder="Search files, links, or devices"
-            onChange={(event) => setQuery(event.target.value)}
-          />
+        <div className="sr-history-search-row">
+          <div className="sr-search">
+            <label htmlFor="sr-history-search" className="sr-only">Search transfer history</label>
+            <Icon name="search" />
+            <input
+              id="sr-history-search"
+              type="search"
+              value={query}
+              placeholder="Search files, links, or devices"
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </div>
+          <button
+            type="button"
+            className={`sr-icon-button sr-history-filter-trigger${activeFilterCount > 0 ? ' sr-history-filter-active' : ''}`}
+            aria-label={activeFilterCount > 0 ? `Filter history (${activeFilterCount} active)` : 'Filter history'}
+            aria-haspopup="dialog"
+            aria-expanded={filterSheetOpen}
+            onClick={() => setFilterSheetOpen(true)}
+          >
+            <Icon name="sliders" size={18} />
+            {activeFilterCount > 0 && (
+              <span className="sr-history-filter-badge sr-numbers" aria-hidden="true">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
         </div>
+
+        {activeFilterCount > 0 && (
+          <div className="sr-history-active-filters" aria-label="Active filters">
+            {filter !== 'ALL' && (
+              <button
+                type="button"
+                className="sr-active-filter-chip"
+                onClick={() => setFilter('ALL')}
+              >
+                <span>{statuses.find(({ value }) => value === filter)?.label ?? filter}</span>
+                <Icon name="close" size={13} />
+              </button>
+            )}
+            {direction !== 'ALL' && (
+              <button
+                type="button"
+                className="sr-active-filter-chip"
+                onClick={() => setDirection('ALL')}
+              >
+                <span>{direction === 'SENT' ? 'Sent' : 'Received'}</span>
+                <Icon name="close" size={13} />
+              </button>
+            )}
+          </div>
+        )}
+
         <div className="sr-history-toolbar-controls">
           <div className="sr-filter-list" role="group" aria-label="Filter by outcome">
             <button type="button" className="sr-chip" aria-pressed={filter === 'ALL'} onClick={() => setFilter('ALL')}>All</button>
-            {statuses.filter(({ value }) => value !== 'CANCELLED' || records.some((record) => record.status === value)).map(({ value, label }) => (
+            {visibleStatuses.map(({ value, label }) => (
               <button type="button" key={value} className="sr-chip" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>
             ))}
           </div>
@@ -204,6 +252,92 @@ export function HistoryPanel({ records, loading = false, onDeleteRecord, onClear
           )}
         </div>
       )}
+
+      <SendriftModal
+        open={filterSheetOpen}
+        titleId="sr-history-filter-title"
+        variant="sheet"
+        closeOnBackdrop
+        onClose={() => setFilterSheetOpen(false)}
+      >
+        <div className="sr-modal-shell">
+          <header className="sr-modal-header">
+            <div className="sr-column sr-modal-heading">
+              <h2 id="sr-history-filter-title" className="sr-headline">Filter history</h2>
+            </div>
+            <div className="sr-inline">
+              {activeFilterCount > 0 && (
+                <button
+                  type="button"
+                  className="sr-text-button"
+                  onClick={() => {
+                    setFilter('ALL');
+                    setDirection('ALL');
+                  }}
+                >
+                  Reset
+                </button>
+              )}
+              <button
+                type="button"
+                className="sr-icon-button sr-modal-close"
+                aria-label="Close filter sheet"
+                onClick={() => setFilterSheetOpen(false)}
+              >
+                <Icon name="close" size={18} />
+              </button>
+            </div>
+          </header>
+          <div className="sr-modal-body sr-history-filter-sheet-body">
+            <div className="sr-section">
+              <h3 className="sr-section-heading">Outcome</h3>
+              <div className="sr-history-sheet-chips" role="group" aria-label="Filter by outcome">
+                <button type="button" className="sr-chip" aria-pressed={filter === 'ALL'} onClick={() => setFilter('ALL')}>All</button>
+                {visibleStatuses.map(({ value, label }) => (
+                  <button type="button" key={value} className="sr-chip" aria-pressed={filter === value} onClick={() => setFilter(value)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="sr-section">
+              <h3 className="sr-section-heading">Direction</h3>
+              <div className="sr-history-sheet-chips" role="group" aria-label="Filter by direction">
+                {(
+                  [
+                    { value: 'ALL', label: 'All directions' },
+                    { value: 'SENT', label: 'Sent' },
+                    { value: 'RECEIVED', label: 'Received' },
+                  ] as const
+                ).map(({ value, label }) => (
+                  <button type="button" key={value} className="sr-chip" aria-pressed={direction === value} onClick={() => setDirection(value)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {records.length > 0 && (
+              <div className="sr-section">
+                <button
+                  type="button"
+                  className="sr-button sr-danger"
+                  onClick={() => {
+                    setFilterSheetOpen(false);
+                    setConfirmClearOpen(true);
+                  }}
+                >
+                  Clear all history
+                </button>
+              </div>
+            )}
+          </div>
+          <footer className="sr-modal-footer">
+            <button type="button" className="sr-button sr-primary" onClick={() => setFilterSheetOpen(false)}>
+              {filtered.length === 0 ? 'Done' : `Show ${filtered.length} ${filtered.length === 1 ? 'transfer' : 'transfers'}`}
+            </button>
+          </footer>
+        </div>
+      </SendriftModal>
 
       <SendriftConfirmModal
         open={confirmClearOpen}

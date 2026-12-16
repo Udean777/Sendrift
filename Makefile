@@ -14,10 +14,26 @@ SIGNALING_URL ?= ws://$(LAN_IP):$(SIGNALING_PORT)/ws
 WEB_URL ?= http://$(LAN_IP):$(WEB_PORT)/app
 
 ifeq ($(shell uname -s),Darwin)
+DESKTOP_STOP = pkill -f "desktopApp/build/compose/binaries/main/app/Sendrift.app/Contents/MacOS/Sendrift" 2>/dev/null || true
 DESKTOP_LAUNCH = SENDRIFT_SIGNALING_URL="$(SIGNALING_URL)" ./gradlew :desktopApp:createDistributable --no-daemon && open -W desktopApp/build/compose/binaries/main/app/Sendrift.app
 else
+DESKTOP_STOP = pkill -f "id\.sendrift\.com\.desktop" 2>/dev/null || true
 DESKTOP_LAUNCH = SENDRIFT_SIGNALING_URL="$(SIGNALING_URL)" ./gradlew :desktopApp:run --no-daemon
 endif
+
+define kill_port
+	@PIDS="$$(lsof -ti tcp:$(1) -sTCP:LISTEN 2>/dev/null || true)"; \
+	if [ -n "$$PIDS" ]; then \
+		echo "Port $(1) is already in use (PID: $$(echo $$PIDS | tr '\n' ' ')). Stopping existing server..."; \
+		kill $$PIDS 2>/dev/null || true; \
+		sleep 1; \
+		REMAINING="$$(lsof -ti tcp:$(1) -sTCP:LISTEN 2>/dev/null || true)"; \
+		if [ -n "$$REMAINING" ]; then \
+			kill -9 $$REMAINING 2>/dev/null || true; \
+			sleep 0.5; \
+		fi; \
+	fi
+endef
 
 IOS_PROJECT ?= iosApp/iosApp.xcodeproj
 IOS_SCHEME ?= iosApp
@@ -27,7 +43,7 @@ IOS_SIM ?=
 IOS_DEVICE ?=
 IOS_TEAM_ID ?=
 
-.PHONY: help ip web-signal web-app web android desktop ios ios-sim ios-device ios-list dev check hooks
+.PHONY: help ip stop web-signal web-app web android desktop ios ios-sim ios-device ios-list dev check hooks
 
 help:
 	@echo "Sendrift Multi-Platform Commands (LAN_IP=$(LAN_IP))"
@@ -43,6 +59,7 @@ help:
 	@echo "  make ios-device   Build, install & launch iOS app on physical iOS device (override: IOS_DEVICE=<udid> IOS_TEAM_ID=<team>)"
 	@echo "  make ios-list     List available iOS Simulators and connected physical devices"
 	@echo "  make dev          Run Web (signaling + app) + Android + Desktop together"
+	@echo "  make stop         Stop any running local signaling, web, or desktop dev instances"
 	@echo "  make check        Run all automated checks (Bun + Gradle)"
 
 ip:
@@ -50,15 +67,26 @@ ip:
 	@echo "Signaling URL   : $(SIGNALING_URL)"
 	@echo "Web App URL     : $(WEB_URL)"
 
+stop:
+	$(call kill_port,$(SIGNALING_PORT))
+	$(call kill_port,$(WEB_PORT))
+	@$(DESKTOP_STOP)
+	@if adb get-state >/dev/null 2>&1; then adb shell am force-stop id.sendrift.com 2>/dev/null || true; fi
+	@echo "Stopped local Sendrift dev processes."
+
 web-signal:
+	$(call kill_port,$(SIGNALING_PORT))
 	@echo "Starting webSignaling at ws://$(LAN_IP):$(SIGNALING_PORT)/ws ..."
 	cd webSignaling && bunx wrangler dev --var LOCAL_LAN:true --ip 0.0.0.0 --port $(SIGNALING_PORT)
 
 web-app:
+	$(call kill_port,$(WEB_PORT))
 	@echo "Starting webApp at $(WEB_URL) (signaling: $(SIGNALING_URL)) ..."
 	cd webApp && PUBLIC_SIGNALING_URL="$(SIGNALING_URL)" bunx astro dev --host 0.0.0.0 --port $(WEB_PORT)
 
 web:
+	$(call kill_port,$(SIGNALING_PORT))
+	$(call kill_port,$(WEB_PORT))
 	@echo "Starting Sendrift Web stack on LAN_IP=$(LAN_IP)..."
 	@echo "  Signaling : $(SIGNALING_URL)"
 	@echo "  Web App   : $(WEB_URL)"
@@ -70,9 +98,11 @@ web:
 android:
 	@echo "Installing & launching Android Debug APK with signaling=$(SIGNALING_URL) ..."
 	SENDRIFT_SIGNALING_URL="$(SIGNALING_URL)" ./gradlew :androidApp:installDebug --no-daemon
+	adb shell am force-stop id.sendrift.com 2>/dev/null || true
 	adb shell am start -n id.sendrift.com/.MainActivity
 
 desktop:
+	@$(DESKTOP_STOP)
 	@echo "Launching Desktop app with signaling=$(SIGNALING_URL) ..."
 	$(DESKTOP_LAUNCH)
 
@@ -138,6 +168,7 @@ ios-sim:
 	WRAPPER="$$(printf '%s\n' "$$SETTINGS" | awk -F ' = ' '/^[[:space:]]*WRAPPER_NAME = / { print $$2; exit }')"; \
 	APP_PATH="$$BUILD_DIR/$$WRAPPER"; \
 	echo "Installing $$APP_PATH ($$BUNDLE_ID) ..."; \
+	xcrun simctl terminate "$$SIM_UDID" "$$BUNDLE_ID" 2>/dev/null || true; \
 	xcrun simctl install "$$SIM_UDID" "$$APP_PATH"; \
 	echo "Launching $$BUNDLE_ID on Simulator ..."; \
 	xcrun simctl launch "$$SIM_UDID" "$$BUNDLE_ID"
@@ -181,6 +212,9 @@ ios-device:
 	xcrun devicectl device process launch --device "$$DEVICE_ID" "$$BUNDLE_ID"
 
 dev:
+	$(call kill_port,$(SIGNALING_PORT))
+	$(call kill_port,$(WEB_PORT))
+	@$(DESKTOP_STOP)
 	@echo "Starting full Sendrift local stack on LAN_IP=$(LAN_IP)..."
 	@echo "  Signaling : $(SIGNALING_URL)"
 	@echo "  Web App   : $(WEB_URL)"
@@ -190,6 +224,7 @@ dev:
 	sleep 2; \
 	if adb get-state >/dev/null 2>&1; then \
 		SENDRIFT_SIGNALING_URL="$(SIGNALING_URL)" ./gradlew :androidApp:installDebug --no-daemon && \
+		adb shell am force-stop id.sendrift.com 2>/dev/null || true && \
 		adb shell am start -n id.sendrift.com/.MainActivity; \
 	else \
 		echo "No USB Android device detected via adb; skipping Android install."; \

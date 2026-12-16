@@ -16,11 +16,13 @@ export interface SettingsModalProps {
   networkLabel: string;
   roomMode: RoomMode;
   roomCodeInput: string;
+  inviteCode?: string | null;
   canCopyInvite: boolean;
   inviteQr: string | null;
   privateRelayEnabled: boolean;
   onCopyInviteCode: () => void;
   inviteCopied: boolean;
+  codeCopied?: boolean;
   darkTheme: boolean;
   busy: boolean;
   onClose: () => void;
@@ -41,11 +43,13 @@ export function SettingsModal({
   networkLabel,
   roomMode,
   roomCodeInput,
+  inviteCode = null,
   canCopyInvite,
   inviteQr,
   privateRelayEnabled,
   onCopyInviteCode,
   inviteCopied,
+  codeCopied = false,
   darkTheme,
   busy,
   onClose,
@@ -222,12 +226,22 @@ export function SettingsModal({
 
                   {inCustomRoom ? (
                     <>
-                      {inviteQr && (
+                      {(inviteQr || inviteCode) && (
                         <div className="sr-qr-share-card">
-                          <div className="sr-qr-frame">
-                            <img src={inviteQr} alt="Room invitation QR code" width={192} height={192} />
-                          </div>
-                          <p className="sr-small sr-muted">Scan with another device to join this room</p>
+                          {inviteQr && (
+                            <div className="sr-qr-frame">
+                              <img src={inviteQr} alt="Room invitation QR code" width={192} height={192} />
+                            </div>
+                          )}
+                          {inviteCode && (
+                            <div className="sr-invite-code-box">
+                              <span className="sr-label sr-muted">Invitation code</span>
+                              <code className="sr-invite-code-value">{inviteCode}</code>
+                            </div>
+                          )}
+                          <p className="sr-small sr-muted">
+                            {inviteQr ? 'Scan with another device or share the code above to join' : 'Share this code to join'}
+                          </p>
                         </div>
                       )}
 
@@ -238,10 +252,10 @@ export function SettingsModal({
                             <span>{inviteCopied ? 'Link copied' : 'Copy invite link'}</span>
                           </button>
                         )}
-                        {inviteQr && (
+                        {inviteCode && (
                           <button type="button" className="sr-button" onClick={onCopyInviteCode}>
                             <Icon name="content_copy" size={16} />
-                            <span>Copy code</span>
+                            <span>{codeCopied ? 'Code copied' : 'Copy code'}</span>
                           </button>
                         )}
                       </div>

@@ -276,7 +276,7 @@ fun SendriftCard(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surface,
     borderColor: Color = SendriftThemeExtras.palette.border,
-    cornerRadius: Dp = 20.dp,
+    cornerRadius: Dp = 12.dp,
     contentPadding: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -312,7 +312,7 @@ fun StatusPill(
     Row(
         modifier =
             modifier
-                .clip(CircleShape)
+                .clip(RoundedCornerShape(8.dp))
                 .background(animatedContainer)
                 .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -384,49 +384,57 @@ fun PillActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
+    borderColor: Color? = null,
     enabled: Boolean = true,
 ) {
     val reducedMotion = rememberReducedMotion()
     val interactionSource = remember { MutableInteractionSource() }
-    val alpha = if (enabled) 1f else 0.5f
+    val alpha = if (enabled) 1f else 0.56f
     val animatedBg by animateColorAsState(
         targetValue = background.copy(alpha = alpha),
         animationSpec = SendriftMotion.colorSpec(reducedMotion),
         label = "pillBtnBg",
     )
-    Row(
+    Surface(
         modifier =
             modifier
-                .heightIn(min = 48.dp)
+                .heightIn(min = 44.dp)
                 .tactilePress(interactionSource = interactionSource, enabled = enabled, pressedScale = 0.97f)
-                .focusRing(interactionSource = interactionSource, shape = CircleShape)
-                .clip(CircleShape)
-                .background(animatedBg)
+                .focusRing(interactionSource = interactionSource, shape = RoundedCornerShape(28.dp))
+                .clip(RoundedCornerShape(28.dp))
                 .clickable(
                     interactionSource = interactionSource,
                     indication = androidx.compose.material3.ripple(),
                     enabled = enabled,
                     role = Role.Button,
                     onClick = onClick,
-                ).padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+                ),
+        shape = RoundedCornerShape(28.dp),
+        color = animatedBg,
+        border = borderColor?.let { BorderStroke(1.dp, it.copy(alpha = alpha)) },
     ) {
-        if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = foreground.copy(alpha = alpha),
-                modifier = Modifier.size(16.dp),
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = foreground.copy(alpha = alpha),
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = foreground.copy(alpha = alpha),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.width(8.dp))
         }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = foreground.copy(alpha = alpha),
-            maxLines = 1,
-        )
     }
 }
 

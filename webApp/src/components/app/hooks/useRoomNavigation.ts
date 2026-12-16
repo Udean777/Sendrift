@@ -17,9 +17,11 @@ export interface RoomNavigationState {
   roomMode: RoomMode;
   setRoomMode: (mode: RoomMode) => void;
   activeRoomCode: string | null;
+  inviteCode: string | null;
   roomCodeInput: string;
   setRoomCodeInput: (value: string) => void;
   inviteCopied: boolean;
+  codeCopied: boolean;
   privateRoom: boolean;
   inviteQr: string | null;
   copyInviteCode: () => Promise<void>;
@@ -27,6 +29,36 @@ export interface RoomNavigationState {
   joinRoom: (codeInput: string) => void;
   generateRoom: () => void;
   copyInviteLink: () => Promise<void>;
+}
+
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to legacy execCommand copy.
+    }
+  }
+  if (typeof document === 'undefined') return false;
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.top = '-9999px';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  textarea.select();
+  textarea.setSelectionRange(0, text.length);
+  let copied = false;
+  try {
+    copied = document.execCommand('copy');
+  } catch {
+    copied = false;
+  } finally {
+    document.body.removeChild(textarea);
+  }
+  return copied;
 }
 
 export function readInitialRoomFromUrl(): string | null {
@@ -48,10 +80,12 @@ export function useRoomNavigation({
   const [activeRoomCode, setActiveRoomCode] = useState<string | null>(null);
   const [roomCodeInput, setRoomCodeInput] = useState('');
   const [inviteCopied, setInviteCopied] = useState(false);
+  const [codeCopied, setCodeCopied] = useState(false);
   const [guestInvite, setGuestInvite] = useState<string | null>(null);
   const [inviteQr, setInviteQr] = useState<string | null>(null);
   const revision = useRef(0);
   const privateRoom = parsePrivateInvite(activeRoomCode ?? '') !== null;
+  const inviteCode = guestInvite ?? (!privateRoom ? activeRoomCode : null);
 
   useEffect(() => {
     setRoomMode(welcomeRoomMode);
@@ -156,32 +190,36 @@ export function useRoomNavigation({
     const url = new URL(window.location.href);
     if (guestInvite) url.hash = `invite=${guestInvite}`;
     else url.searchParams.set('room', activeRoomCode);
-    try {
-      await navigator.clipboard.writeText(url.toString());
+    const copied = await copyTextToClipboard(url.toString());
+    if (copied) {
       setInviteCopied(true);
       window.setTimeout(() => setInviteCopied(false), 2000);
-    } catch {
-      onToast('Couldn’t copy the invite link. Share the invitation code instead.');
+    } else {
+      onToast('Couldn’t copy the invite link. Share the invitation code instead.', 'error');
     }
   }, [activeRoomCode, privateRoom, guestInvite, onToast]);
 
   const copyInviteCode = useCallback(async () => {
-    if (!guestInvite) return;
-    try {
-      await navigator.clipboard.writeText(guestInvite);
+    if (!inviteCode) return;
+    const copied = await copyTextToClipboard(inviteCode);
+    if (copied) {
+      setCodeCopied(true);
+      window.setTimeout(() => setCodeCopied(false), 2000);
       onToast('Invitation code copied.', 'success');
-    } catch {
+    } else {
       onToast('Couldn’t copy the invitation code.', 'error');
     }
-  }, [guestInvite, onToast]);
+  }, [inviteCode, onToast]);
 
   return {
     roomMode,
     setRoomMode,
     activeRoomCode,
+    inviteCode,
     roomCodeInput,
     setRoomCodeInput,
     inviteCopied,
+    codeCopied,
     privateRoom,
     inviteQr,
     copyInviteCode,
