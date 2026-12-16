@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Sendrift Salute">
+<defs>
+<linearGradient id="b" x2="0" y2="1">
+<stop stop-color="#5841AA"/>
+<stop offset=".48" stop-color="#302363"/>
+<stop offset="1" stop-color="#111632"/>
+</linearGradient>
+<linearGradient id="s" x2="0" y2="1">
+<stop stop-color="#FFF9FF"/>
+<stop offset=".52" stop-color="#D4CAFF"/>
+<stop offset="1" stop-color="#947EFF"/>
+</linearGradient>
+<linearGradient id="v" x2="0" y2="1">
+<stop stop-color="#70DBF9"/>
+<stop offset=".6" stop-color="#5044AB"/>
+<stop offset="1" stop-color="#242354"/>
+</linearGradient>
+</defs>
+<circle cx="120" cy="120" r="100" fill="url(#b)"/>
+<path d="M49 162Q120 94 191 110" fill="none" stroke="#6BEDCF" stroke-width="3" opacity=".6"/>
+<path d="M77 178 85 142Q104 123 135 132L163 162 158 191Q110 209 77 178Z" fill="url(#s)" stroke="#181640" stroke-width="6"/>
+<path d="M146 155 171 136 177 91" fill="none" stroke="#181640" stroke-width="25" stroke-linecap="round"/>
+<path d="M146 155 171 136 177 91" fill="none" stroke="url(#s)" stroke-width="16" stroke-linecap="round"/>
+<path d="M167 95l2-16 14-10 7 8-11 16z" fill="#EEEAFF" stroke="#181640" stroke-width="4" stroke-linejoin="round"/>
+<g transform="translate(112 107) rotate(-17)">
+<circle r="33" fill="url(#s)" stroke="#181640" stroke-width="5"/>
+<path d="M-9-23C9-30 30-15 30 2S14 24 1 19C-14 14-20-14-9-23Z" fill="url(#v)" stroke="#27215D" stroke-width="3"/>
+<path d="M-4-19Q12-24 23-9" fill="none" stroke="#B9F8FF" stroke-width="4" stroke-linecap="round"/>
+</g>
+<path d="M98 158l18-8 8 17-18 8z" fill="#5BE9CC"/>
+</svg>

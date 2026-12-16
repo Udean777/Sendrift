@@ -41,8 +41,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -65,66 +69,205 @@ fun SendriftLogoMark(
         val h = this.size.height
         val sx = w / 100f
         val sy = h / 100f
+        val outlineColor = monochromeTint ?: Color(0xFF1A1238)
+        val mintColor = monochromeTint ?: Color(0xFF64F7DE)
+        val lavenderColor = monochromeTint ?: Color(0xFFA68BFF)
+
+        val bgBrush =
+            if (monochromeTint != null) {
+                Brush.verticalGradient(listOf(monochromeTint.copy(alpha = 0.16f), monochromeTint.copy(alpha = 0.28f)))
+            } else {
+                Brush.verticalGradient(
+                    0f to Color(0xFF6044E5),
+                    0.58f to Color(0xFF302085),
+                    1f to Color(0xFF171338),
+                )
+            }
 
         drawRoundRect(
-            color = Color(0xFF1A201E),
+            brush = bgBrush,
             topLeft = Offset.Zero,
             size = Size(w, h),
-            cornerRadius = CornerRadius(24f * sx, 24f * sy),
-        )
-
-        val topColor = monochromeTint ?: Color(0xFFBD4120)
-        val bottomColor = monochromeTint ?: Color(0xFF236246)
-        val bridgeColor = monochromeTint ?: Color(0xFF183D2E)
-        val arrowColor = Color(0xFFFEFBF5)
-
-        drawRoundRect(
-            color = topColor,
-            topLeft = Offset(18f * sx, 16f * sy),
-            size = Size(64f * sx, 32f * sy),
-            cornerRadius = CornerRadius(16f * sx, 16f * sy),
+            cornerRadius = CornerRadius(23f * sx, 23f * sy),
         )
         drawRoundRect(
-            color = bottomColor,
-            topLeft = Offset(18f * sx, 52f * sy),
-            size = Size(64f * sx, 32f * sy),
-            cornerRadius = CornerRadius(16f * sx, 16f * sy),
-        )
-        drawRect(
-            color = bridgeColor,
-            topLeft = Offset(27f * sx, 42f * sy),
-            size = Size(46f * sx, 16f * sy),
+            color = Color(0x47DDD2FF),
+            topLeft = Offset(1.25f * sx, 1.25f * sy),
+            size = Size(97.5f * sx, 97.5f * sy),
+            cornerRadius = CornerRadius(21.75f * sx, 21.75f * sy),
+            style = Stroke(width = 2.4f * sx),
         )
 
-        val topArrow =
-            Path().apply {
-                moveTo(28f * sx, 50f * sy)
-                cubicTo(28f * sx, 39.5f * sy, 35.5f * sx, 34f * sy, 46f * sx, 34f * sy)
-                lineTo(60f * sx, 34f * sy)
-                lineTo(60f * sx, 28.5f * sy)
-                lineTo(72f * sx, 38.5f * sy)
-                lineTo(60f * sx, 48.5f * sy)
-                lineTo(60f * sx, 42.5f * sy)
-                lineTo(45.5f * sx, 42.5f * sy)
-                cubicTo(40f * sx, 42.5f * sy, 36.5f * sx, 45.5f * sy, 35f * sx, 50f * sy)
-                close()
-            }
-        drawPath(topArrow, color = arrowColor)
+        // Pulse arcs
+        drawArc(
+            color = mintColor,
+            startAngle = 142f,
+            sweepAngle = 76f,
+            useCenter = false,
+            topLeft = Offset(12f * sx, 13f * sy),
+            size = Size(76f * sx, 76f * sy),
+            style = Stroke(width = 3.0f * sx, cap = StrokeCap.Round),
+        )
+        drawArc(
+            color = mintColor,
+            startAngle = -38f,
+            sweepAngle = 76f,
+            useCenter = false,
+            topLeft = Offset(12f * sx, 13f * sy),
+            size = Size(76f * sx, 76f * sy),
+            style = Stroke(width = 3.0f * sx, cap = StrokeCap.Round),
+        )
+        drawArc(
+            color = lavenderColor,
+            startAngle = 144f,
+            sweepAngle = 72f,
+            useCenter = false,
+            topLeft = Offset(19f * sx, 20f * sy),
+            size = Size(62f * sx, 62f * sy),
+            style = Stroke(width = 2.6f * sx, cap = StrokeCap.Round),
+        )
+        drawArc(
+            color = lavenderColor,
+            startAngle = -36f,
+            sweepAngle = 72f,
+            useCenter = false,
+            topLeft = Offset(19f * sx, 20f * sy),
+            size = Size(62f * sx, 62f * sy),
+            style = Stroke(width = 2.6f * sx, cap = StrokeCap.Round),
+        )
 
-        val bottomArrow =
+        // Antenna
+        drawLine(
+            color = outlineColor,
+            start = Offset(50f * sx, 22f * sy),
+            end = Offset(50f * sx, 33f * sy),
+            strokeWidth = 3.8f * sx,
+            cap = StrokeCap.Round,
+        )
+        drawCircle(
+            color = mintColor,
+            radius = 4.4f * sx,
+            center = Offset(50f * sx, 19.5f * sy),
+        )
+        drawCircle(
+            color = outlineColor,
+            radius = 4.4f * sx,
+            center = Offset(50f * sx, 19.5f * sy),
+            style = Stroke(width = 2.0f * sx),
+        )
+
+        // Ear pods
+        val earFill = monochromeTint?.copy(alpha = 0.25f) ?: Color(0xFFE6E0FF)
+        drawRoundRect(
+            color = earFill,
+            topLeft = Offset(23f * sx, 48.5f * sy),
+            size = Size(7.2f * sx, 14.5f * sy),
+            cornerRadius = CornerRadius(3.6f * sx, 3.6f * sy),
+        )
+        drawRoundRect(
+            color = outlineColor,
+            topLeft = Offset(23f * sx, 48.5f * sy),
+            size = Size(7.2f * sx, 14.5f * sy),
+            cornerRadius = CornerRadius(3.6f * sx, 3.6f * sy),
+            style = Stroke(width = 2.2f * sx),
+        )
+        drawRoundRect(
+            color = earFill,
+            topLeft = Offset(69.8f * sx, 48.5f * sy),
+            size = Size(7.2f * sx, 14.5f * sy),
+            cornerRadius = CornerRadius(3.6f * sx, 3.6f * sy),
+        )
+        drawRoundRect(
+            color = outlineColor,
+            topLeft = Offset(69.8f * sx, 48.5f * sy),
+            size = Size(7.2f * sx, 14.5f * sy),
+            cornerRadius = CornerRadius(3.6f * sx, 3.6f * sy),
+            style = Stroke(width = 2.2f * sx),
+        )
+
+        // Helmet shell
+        val helmetBrush =
+            if (monochromeTint != null) {
+                Brush.verticalGradient(listOf(Color.White, Color.White))
+            } else {
+                Brush.verticalGradient(
+                    0f to Color(0xFFFFFFFF),
+                    0.68f to Color(0xFFE4DEFF),
+                    1f to Color(0xFFC0B5F2),
+                    startY = 32f * sy,
+                    endY = 79f * sy,
+                )
+            }
+        drawOval(
+            brush = helmetBrush,
+            topLeft = Offset(26.5f * sx, 33f * sy),
+            size = Size(47f * sx, 45f * sy),
+        )
+        drawOval(
+            color = outlineColor,
+            topLeft = Offset(26.5f * sx, 33f * sy),
+            size = Size(47f * sx, 45f * sy),
+            style = Stroke(width = 2.6f * sx),
+        )
+
+        // Visor
+        val visorBrush =
+            if (monochromeTint != null) {
+                Brush.linearGradient(listOf(monochromeTint.copy(alpha = 0.22f), monochromeTint.copy(alpha = 0.36f)))
+            } else {
+                Brush.linearGradient(
+                    0f to Color(0xFF359A9B),
+                    0.48f to Color(0xFF1D3354),
+                    1f to Color(0xFF281852),
+                    start = Offset(34f * sx, 40f * sy),
+                    end = Offset(66f * sx, 70f * sy),
+                )
+            }
+        drawRoundRect(
+            brush = visorBrush,
+            topLeft = Offset(31.5f * sx, 40.5f * sy),
+            size = Size(37f * sx, 29.5f * sy),
+            cornerRadius = CornerRadius(14.5f * sx, 14.5f * sy),
+        )
+        drawRoundRect(
+            color = outlineColor,
+            topLeft = Offset(31.5f * sx, 40.5f * sy),
+            size = Size(37f * sx, 29.5f * sy),
+            cornerRadius = CornerRadius(14.5f * sx, 14.5f * sy),
+            style = Stroke(width = 2.4f * sx),
+        )
+
+        // Visor gloss
+        val glossPath =
             Path().apply {
-                moveTo(72f * sx, 50f * sy)
-                cubicTo(72f * sx, 60.5f * sy, 64.5f * sx, 66f * sy, 54f * sx, 66f * sy)
-                lineTo(40f * sx, 66f * sy)
-                lineTo(40f * sx, 71.5f * sy)
-                lineTo(28f * sx, 61.5f * sy)
-                lineTo(40f * sx, 51.5f * sy)
-                lineTo(40f * sx, 57.5f * sy)
-                lineTo(54.5f * sx, 57.5f * sy)
-                cubicTo(60f * sx, 57.5f * sy, 63.5f * sx, 54.5f * sy, 65f * sx, 50f * sy)
+                moveTo(35.8f * sx, 52.8f * sy)
+                cubicTo(36f * sx, 46.2f * sy, 39.8f * sx, 43.7f * sy, 44.2f * sx, 43.3f * sy)
+            }
+        drawPath(
+            path = glossPath,
+            color = Color(0xB8D8FFFA),
+            style = Stroke(width = 2.5f * sx, cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
+
+        // Neon eyes & smile
+        drawOval(
+            color = mintColor,
+            topLeft = Offset(39.3f * sx, 51.3f * sy),
+            size = Size(5.4f * sx, 7.4f * sy),
+        )
+        drawOval(
+            color = mintColor,
+            topLeft = Offset(55.3f * sx, 51.3f * sy),
+            size = Size(5.4f * sx, 7.4f * sy),
+        )
+        val smilePath =
+            Path().apply {
+                moveTo(45.2f * sx, 61.6f * sy)
+                cubicTo(46.8f * sx, 65.4f * sy, 53.2f * sx, 65.4f * sy, 54.8f * sx, 61.6f * sy)
+                cubicTo(51.8f * sx, 62.6f * sy, 48.2f * sx, 62.6f * sy, 45.2f * sx, 61.6f * sy)
                 close()
             }
-        drawPath(bottomArrow, color = arrowColor)
+        drawPath(smilePath, color = mintColor)
     }
 }
 

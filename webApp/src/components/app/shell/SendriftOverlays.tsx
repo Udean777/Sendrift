@@ -36,6 +36,18 @@ function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+function isEditableElement(el: Element | null): el is HTMLElement {
+  if (!(el instanceof HTMLElement)) return false;
+  if (el.isContentEditable) return true;
+  const tag = el.tagName;
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (tag === 'INPUT') {
+    const type = (el as HTMLInputElement).type;
+    return type !== 'button' && type !== 'checkbox' && type !== 'radio' && type !== 'submit' && type !== 'reset' && type !== 'file';
+  }
+  return false;
+}
+
 export function SendriftModal({
   open = true,
   titleId,
@@ -56,6 +68,7 @@ export function SendriftModal({
   const [rendered, setRendered] = useState(open);
   const [closing, setClosing] = useState(false);
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
@@ -149,10 +162,96 @@ export function SendriftModal({
     };
   }, [rendered, closing]);
 
+  useEffect(() => {
+    if (!rendered || closing) return;
+    const root = rootRef.current;
+    const surface = surfaceRef.current;
+    if (!root || !surface) return;
+
+    const vv = window.visualViewport;
+    let lastWidth = Math.round(vv?.width ?? window.innerWidth);
+    let maxHeight = Math.round(Math.max(window.innerHeight, vv?.height ?? window.innerHeight));
+    let scrollTimer: number | null = null;
+
+    const scrollFocusedIntoView = () => {
+      if (scrollTimer !== null) window.clearTimeout(scrollTimer);
+      scrollTimer = window.setTimeout(() => {
+        const active = document.activeElement;
+        if (isEditableElement(active) && surface.contains(active)) {
+          active.scrollIntoView({
+            block: 'nearest',
+            behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+          });
+        }
+      }, 80);
+    };
+
+    const syncViewport = () => {
+      const width = Math.round(vv?.width ?? window.innerWidth);
+      const height = Math.round(vv?.height ?? window.innerHeight);
+      const offsetTop = Math.max(0, Math.round(vv?.offsetTop ?? 0));
+
+      if (Math.abs(width - lastWidth) > 20) {
+        lastWidth = width;
+        maxHeight = Math.max(window.innerHeight, height);
+      } else {
+        maxHeight = Math.max(maxHeight, window.innerHeight, height);
+      }
+
+      const insetFromLayout = Math.max(0, Math.round(window.innerHeight - height - offsetTop));
+      const insetFromMax = Math.max(0, Math.round(maxHeight - height));
+      const activeInModal = isEditableElement(document.activeElement) && surface.contains(document.activeElement);
+      const keyboardOpen = insetFromLayout > 100 || (activeInModal && insetFromMax > 100);
+
+      root.style.setProperty('--sr-vv-top', `${offsetTop}px`);
+      root.style.setProperty('--sr-vv-height', `${height}px`);
+      root.style.setProperty('--sr-keyboard-inset', `${Math.max(insetFromLayout, keyboardOpen ? insetFromMax : 0)}px`);
+
+      if (keyboardOpen) {
+        root.setAttribute('data-keyboard-open', 'true');
+        if (activeInModal) scrollFocusedIntoView();
+      } else {
+        root.removeAttribute('data-keyboard-open');
+      }
+    };
+
+    const handleFocusIn = (event: FocusEvent) => {
+      if (isEditableElement(event.target as Element | null)) {
+        syncViewport();
+        scrollFocusedIntoView();
+      }
+    };
+
+    const handleFocusOut = () => {
+      window.setTimeout(syncViewport, 80);
+    };
+
+    syncViewport();
+    vv?.addEventListener('resize', syncViewport);
+    vv?.addEventListener('scroll', syncViewport);
+    window.addEventListener('resize', syncViewport);
+    surface.addEventListener('focusin', handleFocusIn);
+    surface.addEventListener('focusout', handleFocusOut);
+
+    return () => {
+      if (scrollTimer !== null) window.clearTimeout(scrollTimer);
+      vv?.removeEventListener('resize', syncViewport);
+      vv?.removeEventListener('scroll', syncViewport);
+      window.removeEventListener('resize', syncViewport);
+      surface.removeEventListener('focusin', handleFocusIn);
+      surface.removeEventListener('focusout', handleFocusOut);
+      root.style.removeProperty('--sr-vv-top');
+      root.style.removeProperty('--sr-vv-height');
+      root.style.removeProperty('--sr-keyboard-inset');
+      root.removeAttribute('data-keyboard-open');
+    };
+  }, [rendered, closing]);
+
   if (!rendered || !portalTarget) return null;
 
   return createPortal(
     <div
+      ref={rootRef}
       className={`sr-modal-root sr-modal-variant-${variant}`}
       data-closing={closing ? 'true' : undefined}
     >
@@ -261,15 +360,19 @@ export function SendriftConfirmModal({
 }) {
   return (
     <SendriftModal open={open} titleId="sr-confirm-modal-title" closeOnBackdrop onClose={onCancel}>
-      <div className="sr-form">
-        <div className="sr-between">
-          <h2 id="sr-confirm-modal-title" className="sr-headline">{title}</h2>
-          <button type="button" className="sr-icon-button" aria-label="Close dialog" onClick={onCancel}>
-            <Icon name="close" />
+      <div className="sr-modal-shell">
+        <header className="sr-modal-header">
+          <div className="sr-column sr-modal-heading">
+            <h2 id="sr-confirm-modal-title" className="sr-headline">{title}</h2>
+          </div>
+          <button type="button" className="sr-icon-button sr-modal-close" aria-label="Close dialog" onClick={onCancel}>
+            <Icon name="close" size={18} />
           </button>
+        </header>
+        <div className="sr-modal-body">
+          <p className="sr-small sr-muted">{description}</p>
         </div>
-        <p className="sr-small sr-muted">{description}</p>
-        <div className="sr-confirm-actions">
+        <footer className="sr-modal-footer">
           <button type="button" className="sr-button" onClick={onCancel}>
             {cancelLabel}
           </button>
@@ -280,7 +383,7 @@ export function SendriftConfirmModal({
           >
             {confirmLabel}
           </button>
-        </div>
+        </footer>
       </div>
     </SendriftModal>
   );

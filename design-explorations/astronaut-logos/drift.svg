@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Sendrift Drift">
+<defs>
+<linearGradient id="b" x2="0" y2="1">
+<stop stop-color="#5841AA"/>
+<stop offset=".48" stop-color="#302363"/>
+<stop offset="1" stop-color="#111632"/>
+</linearGradient>
+<linearGradient id="s" x2="0" y2="1">
+<stop stop-color="#FFF9FF"/>
+<stop offset=".52" stop-color="#D4CAFF"/>
+<stop offset="1" stop-color="#947EFF"/>
+</linearGradient>
+<linearGradient id="v" x2="0" y2="1">
+<stop stop-color="#70DBF9"/>
+<stop offset=".6" stop-color="#5044AB"/>
+<stop offset="1" stop-color="#242354"/>
+</linearGradient>
+</defs>
+<path d="M22 120 72 33h96l50 87-50 87H72Z" fill="url(#b)"/>
+<path d="m54 167 34-24m-23 52 48-34m-3 37 26-18" stroke="#64EED1" stroke-width="6" stroke-linecap="round"/>
+<g transform="translate(135 101) rotate(40)">
+<path d="M-35 21h19v47h-19z" fill="#8A78FF" stroke="#181640" stroke-width="5"/>
+<path d="M-20 61v23h17l3-20 6 20h17V55M-18 31Q0 21 20 32l5 33h-49z" fill="url(#s)" stroke="#181640" stroke-width="5" stroke-linejoin="round"/>
+<path d="M17 37 35 47 44 30" fill="none" stroke="#DAD2FF" stroke-width="12" stroke-linecap="round"/>
+<circle r="33" fill="url(#s)" stroke="#181640" stroke-width="5"/>
+<path d="M-9-23C9-30 30-15 30 2S14 24 1 19C-14 14-20-14-9-23Z" fill="url(#v)" stroke="#27215D" stroke-width="3"/>
+<path d="M-4-19Q12-24 23-9" fill="none" stroke="#B9F8FF" stroke-width="4" stroke-linecap="round"/>
+<path d="M-9 47H9v9H-9z" fill="#68ECCF"/>
+</g>
+</svg>

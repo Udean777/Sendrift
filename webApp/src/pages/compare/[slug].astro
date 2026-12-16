@@ -39,7 +39,7 @@ const schemas = [
         {entry.headline}
       </h1>
       <p class="text-xl leading-snug text-pretty text-[var(--sr-muted)]">{entry.lead}</p>
-      <p class="rounded-xl border border-[var(--sr-border)] bg-[var(--sr-surface)] p-4 text-base leading-relaxed text-[var(--sr-ink)]">
+      <p class="sr-spotlight-card rounded-xl p-4 text-base leading-relaxed text-[var(--sr-ink)]">
         <strong class="font-semibold">Quick verdict:</strong> {entry.verdict}
       </p>
     </header>
@@ -48,8 +48,8 @@ const schemas = [
       <h2 id="matrix-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">
         Feature & architecture comparison
       </h2>
-      <div class="mt-6 overflow-x-auto rounded-xl border border-[var(--sr-border)] bg-[var(--sr-surface)]">
-        <table class="w-full min-w-[36rem] border-collapse text-left text-sm sm:text-base">
+      <div data-reveal class="mt-6 overflow-x-auto rounded-xl border border-[var(--sr-border)] bg-[var(--sr-surface)]">
+        <table class="sr-compare-table w-full min-w-[36rem] border-collapse text-left text-sm sm:text-base">
           <thead>
             <tr class="border-b border-[var(--sr-border)] bg-[var(--sr-surface-variant)]">
               <th class="px-4 py-3.5 font-semibold text-[var(--sr-ink)]">Capability</th>
@@ -70,14 +70,14 @@ const schemas = [
       </div>
     </section>
 
-    <section class="grid gap-8 border-t border-[var(--sr-border)] py-10 md:grid-cols-2 md:gap-12">
-      <div>
+    <section class="grid gap-6 border-t border-[var(--sr-border)] py-10 md:grid-cols-2 md:gap-8">
+      <div class="sr-spotlight-card rounded-2xl p-6">
         <h2 class="text-2xl font-bold tracking-tight">When to choose Sendrift</h2>
         <ul class="mt-4 list-disc space-y-2.5 pl-5 text-base leading-relaxed text-[var(--sr-muted)]">
           {entry.bestForSendrift.map((point) => <li>{point}</li>)}
         </ul>
       </div>
-      <div>
+      <div class="sr-spotlight-card rounded-2xl p-6">
         <h2 class="text-2xl font-bold tracking-tight">When to choose {entry.competitorName}</h2>
         <ul class="mt-4 list-disc space-y-2.5 pl-5 text-base leading-relaxed text-[var(--sr-muted)]">
           {entry.bestForCompetitor.map((point) => <li>{point}</li>)}
@@ -89,12 +89,12 @@ const schemas = [
       <h2 id="compare-faq-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">
         Frequently asked questions
       </h2>
-      <div class="mt-4">
+      <div class="mt-5 space-y-3">
         {entry.faqs.map(({ question, answer }) => (
-          <details class="border-b border-[var(--sr-border)]">
-            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 py-5 font-semibold">
+          <details class="sr-faq-item sr-spotlight-card group rounded-2xl px-5">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-semibold">
               {question}
-              <span class="text-xl text-[var(--sr-muted)]" aria-hidden="true">+</span>
+              <span class="font-mono text-lg text-[var(--sr-muted)] group-open:text-[var(--sr-primary)]" aria-hidden="true">+</span>
             </summary>
             <p class="pb-5 leading-relaxed text-[var(--sr-muted)]">{answer}</p>
           </details>
@@ -102,7 +102,7 @@ const schemas = [
       </div>
     </section>
 
-    <section class="border-t border-[var(--sr-border)] pt-8">
+    <section class="sr-spotlight-card rounded-2xl p-6 sm:p-7">
       <h2 class="text-lg font-bold text-[var(--sr-ink)]">Try Sendrift now</h2>
       <p class="mt-1 text-sm text-[var(--sr-muted)]">
         Start a transfer in your browser or download the native app for local Wi-Fi speed.
@@ -110,13 +110,13 @@ const schemas = [
       <div class="mt-4 flex flex-wrap gap-3">
         <a
           href="/app"
-          class="inline-flex min-h-11 items-center rounded-lg bg-[var(--sr-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--sr-on-primary)] no-underline transition hover:opacity-90"
+          class="sr-btn-glossy inline-flex min-h-11 items-center rounded-xl px-5 py-2.5 text-sm font-bold text-[var(--sr-on-primary)] no-underline"
         >
           Open Sendrift Web
         </a>
         <a
           href="/download"
-          class="inline-flex min-h-11 items-center rounded-lg border border-[var(--sr-control-border)] bg-[var(--sr-surface-variant)] px-4 py-2.5 text-sm font-semibold text-[var(--sr-ink)] no-underline transition hover:border-[var(--sr-primary)]"
+          class="sr-btn-glossy-ghost inline-flex min-h-11 items-center rounded-xl px-5 py-2.5 text-sm font-semibold text-[var(--sr-ink)] no-underline"
         >
           Download apps
         </a>

@@ -1,0 +1,1033 @@
+---
+const stars = [
+  { x: 6, y: 12, size: 10, delay: 0, dur: 4.8, kind: 'spark' },
+  { x: 18, y: 28, size: 4, delay: 1.2, dur: 3.9, kind: 'dot' },
+  { x: 92, y: 14, size: 11, delay: 0.7, dur: 5.2, kind: 'spark' },
+  { x: 84, y: 34, size: 5, delay: 2.1, dur: 4.4, kind: 'dot' },
+  { x: 11, y: 58, size: 9, delay: 1.6, dur: 5.6, kind: 'spark' },
+  { x: 94, y: 62, size: 8, delay: 2.9, dur: 4.6, kind: 'spark' },
+  { x: 24, y: 82, size: 4, delay: 0.4, dur: 4.1, kind: 'dot' },
+  { x: 78, y: 86, size: 10, delay: 1.9, dur: 5.4, kind: 'spark' },
+  { x: 48, y: 9, size: 4, delay: 2.5, dur: 3.8, kind: 'dot' },
+  { x: 65, y: 21, size: 3.5, delay: 3.1, dur: 4.9, kind: 'dot' },
+  { x: 5, y: 89, size: 5, delay: 0.9, dur: 4.3, kind: 'dot' },
+  { x: 89, y: 46, size: 4, delay: 1.4, dur: 3.7, kind: 'dot' },
+] as const;
+---
+
+<div class="sr-space-backdrop" data-space-backdrop aria-hidden="true">
+  <div class="sr-space-nebula sr-space-nebula-a"></div>
+  <div class="sr-space-nebula sr-space-nebula-b"></div>
+
+  <svg class="sr-space-orbits" data-space-orbits viewBox="0 0 1440 900" fill="none" preserveAspectRatio="xMidYMid slice">
+    <g stroke="currentColor" stroke-linecap="round">
+      <circle cx="1290" cy="140" r="320" stroke-width="1" stroke-dasharray="4 10" opacity="0.18" />
+      <circle cx="1290" cy="140" r="220" stroke-width="1" opacity="0.11" />
+      <circle cx="130" cy="790" r="360" stroke-width="1" stroke-dasharray="3 12" opacity="0.16" />
+      <circle cx="130" cy="790" r="240" stroke-width="1" opacity="0.09" />
+    </g>
+    <circle cx="1072" cy="175" r="4" fill="var(--sr-primary)" opacity="0.45" />
+    <circle cx="368" cy="760" r="3.5" fill="var(--sr-secondary)" opacity="0.4" />
+  </svg>
+
+  <div class="sr-space-stars" data-space-stars>
+    {stars.map((star) =>
+      star.kind === 'spark' ? (
+        <span
+          class="sr-star sr-star-spark"
+          style={`left:${star.x}%;top:${star.y}%;width:${star.size}px;height:${star.size}px;--twinkle-delay:${star.delay}s;--twinkle-dur:${star.dur}s`}
+        />
+      ) : (
+        <span
+          class="sr-star sr-star-dot"
+          style={`left:${star.x}%;top:${star.y}%;width:${star.size}px;height:${star.size}px;--twinkle-delay:${star.delay}s;--twinkle-dur:${star.dur}s`}
+        />
+      ),
+    )}
+  </div>
+
+  <!-- Free-floating articulated Sendrift astronaut with zero-G multi-pose animation -->
+  <div class="sr-space-astronaut" data-space-astronaut>
+    <svg
+      class="sr-astronaut-svg"
+      data-bg-astronaut-svg
+      viewBox="70 0 400 460"
+      fill="none"
+    >
+      <defs>
+        <linearGradient id="sr-bg-helmet" x1="50" y1="32" x2="50" y2="79" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#FFFFFF" />
+          <stop offset="68%" stop-color="#E4DEFF" />
+          <stop offset="100%" stop-color="#C0B5F2" />
+        </linearGradient>
+        <linearGradient id="sr-bg-visor" x1="34" y1="40" x2="66" y2="70" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#359A9B" />
+          <stop offset="48%" stop-color="#1D3354" />
+          <stop offset="100%" stop-color="#281852" />
+        </linearGradient>
+        <linearGradient id="sr-bg-suit" x2="0" y2="1">
+          <stop stop-color="#fff" />
+          <stop offset=".68" stop-color="#f4f2ff" />
+          <stop offset="1" stop-color="#c1b6f4" />
+        </linearGradient>
+        <radialGradient id="sr-bg-thruster-grad" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#76f7db" stop-opacity="0.9" />
+          <stop offset="55%" stop-color="#a68bff" stop-opacity="0.45" />
+          <stop offset="100%" stop-color="#a68bff" stop-opacity="0" />
+        </radialGradient>
+      </defs>
+
+      <!-- Subtle glowing aura & click sonar pulse ring -->
+      <circle cx="270" cy="235" r="126" fill="var(--sr-primary)" opacity="0.09" />
+      <circle data-bg-pulse cx="270" cy="225" r="46" stroke="#76f7db" stroke-width="6" opacity="0" />
+
+      <g data-bg-pilot>
+        <!-- Zero-G micro-thruster puffs from the backpack -->
+        <g data-bg-thruster opacity="0.28">
+          <circle cx="204" cy="312" r="22" fill="url(#sr-bg-thruster-grad)" />
+          <circle cx="188" cy="336" r="14" fill="url(#sr-bg-thruster-grad)" />
+          <circle cx="174" cy="356" r="8" fill="#76f7db" opacity="0.65" />
+        </g>
+
+        <g stroke="#1a1238" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+          <!-- Backpack -->
+          <rect x="188" y="196" width="152" height="108" rx="25" fill="#8574df" />
+          <path d="M203 215v46" stroke="#c8bdff" stroke-width="9" />
+
+          <!-- Left (trailing) articulated leg: hip (238, 308) + knee (226, 356) -->
+          <g data-bg-left-leg>
+            <!-- Upper leg (thigh) -->
+            <path d="M214 302q2 32-8 56l44 8q10-26 10-60Z" fill="url(#sr-bg-suit)" />
+            <!-- Lower leg + boot pivoting around knee (226, 356) -->
+            <g data-bg-left-shin>
+              <path d="M206 349q18-10 42 4l-6 31-43-7Z" fill="url(#sr-bg-suit)" />
+              <path d="M203 356l45 7-3 17-45-7Z" fill="#7761df" />
+              <path d="M200 372l46 7-4 28q-2 10-13 9l-56-8q-11-2-9-12 3-17 31-14Z" fill="url(#sr-bg-suit)" />
+              <path d="M170 397l68 10" stroke="#7563c1" stroke-width="7.5" />
+            </g>
+          </g>
+
+          <!-- Right (leading) articulated leg: hip (298, 308) + knee (312, 356) -->
+          <g data-bg-right-leg>
+            <!-- Upper leg (thigh) -->
+            <path d="M276 306q10 30 14 58l44-7q-4-32-20-60Z" fill="url(#sr-bg-suit)" />
+            <!-- Lower leg + boot pivoting around knee (312, 356) -->
+            <g data-bg-right-shin>
+              <path d="M289 354q22-12 45-2l5 31-44 7Z" fill="url(#sr-bg-suit)" />
+              <path d="M291 362l45-7 3 17-45 7Z" fill="#7761df" />
+              <path d="M293 378l46-7 4 10q27-5 29 16 2 10-9 12l-57 8q-11 1-12-9Z" fill="url(#sr-bg-suit)" />
+              <path d="M300 406l70-10" stroke="#7563c1" stroke-width="7.5" />
+            </g>
+          </g>
+
+          <!-- Left arm pivoting around left shoulder (220, 226) -->
+          <g data-bg-left-arm>
+            <path
+              d="M226 212q-22-8-46 14-20 18-32 42l31 20q14-20 28-32l24-12q10-6 6-20-3-8-11-12Z"
+              fill="url(#sr-bg-suit)"
+            />
+            <path d="M168 242l27 18" stroke="#7761df" stroke-width="11" />
+            <path d="M150 264q-18 5-17 22 1 18 21 17 17-1 22-17 4-13-6-20-8-5-20-2Z" fill="url(#sr-bg-suit)" />
+            <path d="M142 282l14 4m-11 8 11 3" stroke="#9c91cd" stroke-width="4" />
+          </g>
+
+          <!-- Right arm pivoting around right shoulder (320, 226) -->
+          <g data-bg-right-arm>
+            <path
+              d="M314 212q22-8 46 14 20 18 32 42l-31 20q-14-20-28-32l-24-12q-10-6-6-20 3-8 11-12Z"
+              fill="url(#sr-bg-suit)"
+            />
+            <path d="M372 242l-27 18" stroke="#7761df" stroke-width="11" />
+            <path d="M390 264q18 5 17 22-1 18-21 17-17-1-22-17-4-13 6-20 8-5 20-2Z" fill="url(#sr-bg-suit)" />
+            <path d="M398 282l-14 4m11 8-11 3" stroke="#9c91cd" stroke-width="4" />
+          </g>
+
+          <!-- Torso -->
+          <path d="M210 248q-2-44 44-48h32q44 4 44 48l-8 61q-8 26-52 26t-52-26Z" fill="url(#sr-bg-suit)" />
+          <path d="M222 301q47 13 96 0" stroke="#7160cd" stroke-width="14" />
+          <!-- Chest mission patch -->
+          <rect x="249" y="241" width="42" height="28" rx="9" fill="#e6e0ff" stroke-width="5" />
+          <circle cx="262" cy="255" r="4.5" fill="#64F7DE" stroke="none" />
+          <path d="M273 255h10" stroke="#7761df" stroke-width="5" />
+          <rect x="230" y="186" width="80" height="35" rx="16" fill="#9d91e2" />
+        </g>
+
+        <!-- Head / Helmet pivoting around neck (270, 194) -->
+        <g data-bg-head>
+          <g transform="translate(128 -29) scale(3.1)">
+            <g data-bg-waves>
+              <path d="M27.5 23A38 38 0 0 0 22.5 76.5" stroke="#64F7DE" stroke-width="2.8" stroke-linecap="round" />
+              <path d="M72.5 23A38 38 0 0 1 77.5 76.5" stroke="#64F7DE" stroke-width="2.8" stroke-linecap="round" />
+              <path d="M30 29A30 30 0 0 0 26.5 71" stroke="#A68BFF" stroke-width="2.5" stroke-linecap="round" />
+              <path d="M70 29A30 30 0 0 1 73.5 71" stroke="#A68BFF" stroke-width="2.5" stroke-linecap="round" />
+            </g>
+
+            <path d="M48.2 30L49.2 21.5H50.8L51.8 30Z" fill="#DCE2FF" stroke="#1A1238" stroke-width="1.8" stroke-linejoin="round" />
+            <path d="M43.5 33.5C44.2 29.2 55.8 29.2 56.5 33.5Z" fill="#F0EDFF" stroke="#1A1238" stroke-width="2" stroke-linejoin="round" />
+            <circle cx="50" cy="19.5" r="4.3" fill="#68F7DF" stroke="#1A1238" stroke-width="1.9" />
+            <circle cx="48.8" cy="18.2" r="1.2" fill="#E8FFFB" />
+
+            <rect x="23" y="48.5" width="7.2" height="14.5" rx="3.6" fill="#E6E0FF" stroke="#1A1238" stroke-width="2.2" />
+            <rect x="69.8" y="48.5" width="7.2" height="14.5" rx="3.6" fill="#E6E0FF" stroke="#1A1238" stroke-width="2.2" />
+
+            <ellipse cx="50" cy="55.5" rx="23.5" ry="22.5" fill="url(#sr-bg-helmet)" stroke="#1A1238" stroke-width="2.6" />
+            <path d="M38.5 36.2L40.6 40.2M61.5 36.2L59.4 40.2" stroke="#9A8FC7" stroke-width="1.6" stroke-linecap="round" />
+
+            <rect x="31.5" y="40.5" width="37" height="29.5" rx="14.5" fill="url(#sr-bg-visor)" stroke="#1A1238" stroke-width="2.4" />
+            <path d="M35.5 53C35.8 46.2 39.8 43.6 44.2 43.3" stroke="#D8FFFA" stroke-opacity="0.72" stroke-width="2.6" stroke-linecap="round" />
+            <circle cx="48.2" cy="43.8" r="1.15" fill="#D8FFFA" fill-opacity="0.72" />
+
+            <g data-bg-face>
+              <g data-bg-eyes>
+                <ellipse cx="42" cy="55" rx="2.7" ry="3.7" fill="#64F7DE" />
+                <ellipse cx="58" cy="55" rx="2.7" ry="3.7" fill="#64F7DE" />
+              </g>
+              <path d="M45.2 61.6C46.8 65.4 53.2 65.4 54.8 61.6C51.8 62.6 48.2 62.6 45.2 61.6Z" fill="#64F7DE" />
+            </g>
+          </g>
+        </g>
+
+        <!-- Zero-G floating golden Sendrift folder orbiting near the astronaut -->
+        <g data-bg-folder stroke="#1a1238" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round">
+          <g transform="scale(0.62)">
+            <path d="M-66 -44q0-7 7-7h40l14 12h63q8 0 8 8l-5 60H-61Z" fill="#ffac46" />
+            <path d="M-72 -22H72l-10 54q-1 6-8 6H-54q-7 0-8-6Z" fill="#ffda75" />
+            <path d="M-12 8l12-12 12 12M0-3v20" stroke-width="6" />
+          </g>
+        </g>
+      </g>
+    </svg>
+  </div>
+
+  <!-- Synchronously restore last known position before first paint to prevent any flash or reset on navigation -->
+  <script is:inline>
+    (() => {
+      try {
+        const el = document.querySelector('[data-space-astronaut]');
+        if (!el) return;
+        const raw = sessionStorage.getItem('sendrift-space-astronaut-v1');
+        if (!raw) {
+          const x = Math.max(16, window.innerWidth * 0.84);
+          const y = Math.max(72, window.innerHeight * 0.68);
+          el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+          return;
+        }
+        const saved = JSON.parse(raw);
+        if (saved && typeof saved.x === 'number' && typeof saved.y === 'number' && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+          const dt = typeof saved.savedAt === 'number' ? Math.max(0, Math.min(1.5, (Date.now() - saved.savedAt) / 1000)) : 0;
+          const vx = typeof saved.vx === 'number' && Number.isFinite(saved.vx) ? saved.vx : 0;
+          const vy = typeof saved.vy === 'number' && Number.isFinite(saved.vy) ? saved.vy : 0;
+          const x = Math.max(12, Math.min(window.innerWidth - 76, saved.x + vx * dt));
+          const y = Math.max(64, Math.min(window.innerHeight - 90, saved.y + vy * dt));
+          el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+        }
+      } catch (_) {}
+    })();
+  </script>
+
+  <span class="sr-shooting-star"></span>
+</div>
+
+<script>
+  import { animate, springValue } from 'motion';
+
+  interface FloatingPose {
+    name: string;
+    bodyTilt: number;
+    headTilt: number;
+    /** Angle for the arm currently holding the folder (mirrored automatically for left vs right) */
+    holdArm: number;
+    /** Angle for the free arm (mirrored automatically for left vs right) */
+    freeArm: number;
+    /** Base hip angle for left/right legs before swimming kick oscillation */
+    leftLeg: number;
+    rightLeg: number;
+    /** Swimming flutter-kick hip & knee amplitudes */
+    kickAmp: number;
+    kneeAmp: number;
+    /** Free-arm waving/swimming oscillation amplitude */
+    waveAmp: number;
+    thruster: number;
+    spinRate: number;
+  }
+
+  // Distinct zero-gravity poses; holding hand switches dynamically with float direction
+  const POSES: readonly FloatingPose[] = [
+    {
+      // Weightless stargazer back-float with relaxed swimming flutter
+      name: 'drift',
+      bodyTilt: -16,
+      headTilt: 9,
+      holdArm: 10,
+      freeArm: -28,
+      leftLeg: 8,
+      rightLeg: -8,
+      kickAmp: 22,
+      kneeAmp: 26,
+      waveAmp: 12,
+      thruster: 0.2,
+      spinRate: 0,
+    },
+    {
+      // Playful zero-G wave with the free hand while holding the folder in the other
+      name: 'wave',
+      bodyTilt: 6,
+      headTilt: -8,
+      holdArm: 14,
+      freeArm: -100,
+      leftLeg: -6,
+      rightLeg: 6,
+      kickAmp: 18,
+      kneeAmp: 24,
+      waveAmp: 22,
+      thruster: 0.24,
+      spinRate: 0,
+    },
+    {
+      // Active space-swim courier glide with strong flutter kick & thruster glow
+      name: 'glide',
+      bodyTilt: 28,
+      headTilt: -15,
+      holdArm: -24,
+      freeArm: -56,
+      leftLeg: 14,
+      rightLeg: 10,
+      kickAmp: 30,
+      kneeAmp: 34,
+      waveAmp: 14,
+      thruster: 0.84,
+      spinRate: 0,
+    },
+    {
+      // Carefree zero-G slow tumble with lively swimming kicks
+      name: 'tumble',
+      bodyTilt: -8,
+      headTilt: 6,
+      holdArm: -8,
+      freeArm: -48,
+      leftLeg: -10,
+      rightLeg: -10,
+      kickAmp: 26,
+      kneeAmp: 30,
+      waveAmp: 15,
+      thruster: 0.36,
+      spinRate: 26,
+    },
+  ];
+
+  const wrapper = document.querySelector<HTMLElement>('[data-space-astronaut]');
+  const svg = wrapper?.querySelector<SVGSVGElement>('[data-bg-astronaut-svg]');
+
+  if (wrapper && svg) {
+    const pilot = svg.querySelector<SVGGElement>('[data-bg-pilot]');
+    const head = svg.querySelector<SVGGElement>('[data-bg-head]');
+    const face = svg.querySelector<SVGGElement>('[data-bg-face]');
+    const eyes = svg.querySelector<SVGGElement>('[data-bg-eyes]');
+    const leftArm = svg.querySelector<SVGGElement>('[data-bg-left-arm]');
+    const rightArm = svg.querySelector<SVGGElement>('[data-bg-right-arm]');
+    const leftLeg = svg.querySelector<SVGGElement>('[data-bg-left-leg]');
+    const leftShin = svg.querySelector<SVGGElement>('[data-bg-left-shin]');
+    const rightLeg = svg.querySelector<SVGGElement>('[data-bg-right-leg]');
+    const rightShin = svg.querySelector<SVGGElement>('[data-bg-right-shin]');
+    const folder = svg.querySelector<SVGGElement>('[data-bg-folder]');
+    const thruster = svg.querySelector<SVGGElement>('[data-bg-thruster]');
+    const waves = svg.querySelector<SVGGElement>('[data-bg-waves]');
+    const pulse = svg.querySelector<SVGCircleElement>('[data-bg-pulse]');
+
+    if (
+      pilot &&
+      head &&
+      face &&
+      eyes &&
+      leftArm &&
+      rightArm &&
+      leftLeg &&
+      leftShin &&
+      rightLeg &&
+      rightShin &&
+      folder &&
+      thruster &&
+      waves &&
+      pulse
+    ) {
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+      const STORAGE_KEY = 'sendrift-space-astronaut-v1';
+
+      interface SavedAstronautState {
+        x: number;
+        y: number;
+        vx: number;
+        vy: number;
+        targetX: number;
+        targetY: number;
+        lastZone: number;
+        poseIndex: number;
+        holdSide: 'left' | 'right';
+        spinAngle: number;
+        elapsed: number;
+        swimPhase: number;
+        waypointAge: number;
+        maxWaypointDuration: number;
+        savedAt: number;
+      }
+
+      const isFiniteNum = (value: unknown): value is number =>
+        typeof value === 'number' && Number.isFinite(value);
+
+      const loadSavedState = (): SavedAstronautState | null => {
+        try {
+          const raw = sessionStorage.getItem(STORAGE_KEY);
+          if (!raw) return null;
+          const parsed: unknown = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object') return null;
+          const d = parsed as Record<string, unknown>;
+          if (
+            !isFiniteNum(d.x) ||
+            !isFiniteNum(d.y) ||
+            !isFiniteNum(d.vx) ||
+            !isFiniteNum(d.vy) ||
+            !isFiniteNum(d.targetX) ||
+            !isFiniteNum(d.targetY) ||
+            !isFiniteNum(d.lastZone) ||
+            !isFiniteNum(d.poseIndex) ||
+            !isFiniteNum(d.spinAngle) ||
+            !isFiniteNum(d.elapsed) ||
+            !isFiniteNum(d.swimPhase) ||
+            !isFiniteNum(d.waypointAge) ||
+            !isFiniteNum(d.maxWaypointDuration) ||
+            !isFiniteNum(d.savedAt)
+          ) {
+            return null;
+          }
+          const side = d.holdSide === 'right' ? 'right' : 'left';
+          const poseIdx = ((Math.floor(d.poseIndex) % POSES.length) + POSES.length) % POSES.length;
+          const zone = Math.max(0, Math.min(3, Math.floor(d.lastZone)));
+          return {
+            x: d.x,
+            y: d.y,
+            vx: Math.max(-180, Math.min(180, d.vx)),
+            vy: Math.max(-180, Math.min(180, d.vy)),
+            targetX: d.targetX,
+            targetY: d.targetY,
+            lastZone: zone,
+            poseIndex: poseIdx,
+            holdSide: side,
+            spinAngle: d.spinAngle % 360,
+            elapsed: Math.max(0, d.elapsed),
+            swimPhase: Math.max(0, d.swimPhase),
+            waypointAge: Math.max(0, d.waypointAge),
+            maxWaypointDuration: Math.max(4, Math.min(20, d.maxWaypointDuration)),
+            savedAt: d.savedAt,
+          };
+        } catch {
+          return null;
+        }
+      };
+
+      // Full-viewport zero-G roaming bounds
+      const getBounds = () => {
+        const rect = wrapper.getBoundingClientRect();
+        const w = rect.width || 110;
+        const h = rect.height || 126;
+        const padX = Math.max(12, window.innerWidth * 0.025);
+        const padTop = Math.max(68, window.innerHeight * 0.08);
+        const padBottom = Math.max(20, window.innerHeight * 0.04);
+        return {
+          minX: padX,
+          maxX: Math.max(padX + 10, window.innerWidth - w - padX),
+          minY: padTop,
+          maxY: Math.max(padTop + 10, window.innerHeight - h - padBottom),
+          w,
+          h,
+        };
+      };
+
+      let bounds = getBounds();
+      const restored = loadSavedState();
+      const navGap = restored ? Math.max(0, Math.min(1.5, (Date.now() - restored.savedAt) / 1000)) : 0;
+
+      let poseIndex = restored ? restored.poseIndex : 0;
+      let holdSide: 'left' | 'right' = restored ? restored.holdSide : 'left';
+      let spinAngle = restored ? restored.spinAngle : 0;
+      let elapsed = restored ? restored.elapsed + navGap : 0;
+      let swimPhase = restored ? restored.swimPhase + navGap * 4.2 : 0;
+      let hopTimer = 0;
+      let nextBlinkAt = elapsed + 2.8 + Math.random() * 2.4;
+
+      let x = restored
+        ? Math.min(Math.max(restored.x + restored.vx * navGap, bounds.minX), bounds.maxX)
+        : bounds.maxX * 0.92;
+      let y = restored
+        ? Math.min(Math.max(restored.y + restored.vy * navGap, bounds.minY), bounds.maxY)
+        : bounds.maxY * 0.72;
+      let vx = restored ? restored.vx : -28;
+      let vy = restored ? restored.vy : -18;
+      let lastZone = restored ? restored.lastZone : 3;
+      let targetX = restored
+        ? Math.min(Math.max(restored.targetX, bounds.minX), bounds.maxX)
+        : bounds.minX + (bounds.maxX - bounds.minX) * 0.14;
+      let targetY = restored
+        ? Math.min(Math.max(restored.targetY, bounds.minY), bounds.maxY)
+        : bounds.minY + (bounds.maxY - bounds.minY) * 0.22;
+      let waypointAge = restored ? restored.waypointAge + navGap : 0;
+      let maxWaypointDuration = restored ? restored.maxWaypointDuration : 11;
+
+      const initialPose = POSES[poseIndex];
+      const poseSpring = { stiffness: 38, damping: 14 };
+
+      const sBodyTilt = springValue<number>(initialPose.bodyTilt, poseSpring);
+      const sHeadTilt = springValue<number>(initialPose.headTilt, poseSpring);
+      const sLeftArm = springValue<number>(
+        holdSide === 'left' ? -initialPose.holdArm : -initialPose.freeArm,
+        poseSpring,
+      );
+      const sRightArm = springValue<number>(
+        holdSide === 'left' ? initialPose.freeArm : initialPose.holdArm,
+        poseSpring,
+      );
+      const sLeftLeg = springValue<number>(initialPose.leftLeg, poseSpring);
+      const sRightLeg = springValue<number>(initialPose.rightLeg, poseSpring);
+      const sKickAmp = springValue<number>(initialPose.kickAmp, poseSpring);
+      const sKneeAmp = springValue<number>(initialPose.kneeAmp, poseSpring);
+      const sWaveAmp = springValue<number>(initialPose.waveAmp, poseSpring);
+      const sThruster = springValue<number>(initialPose.thruster, poseSpring);
+
+      // 0 = folder held in left hand, 1 = folder held in right hand
+      const handBlend = springValue<number>(holdSide === 'right' ? 1 : 0, { stiffness: 62, damping: 16 });
+      const gazeX = springValue<number>(0, { stiffness: 110, damping: 18 });
+      const gazeY = springValue<number>(0, { stiffness: 110, damping: 18 });
+      const hop = springValue<number>(0, { stiffness: 220, damping: 14 });
+
+      const saveState = () => {
+        try {
+          const payload: SavedAstronautState = {
+            x,
+            y,
+            vx,
+            vy,
+            targetX,
+            targetY,
+            lastZone,
+            poseIndex,
+            holdSide,
+            spinAngle,
+            elapsed,
+            swimPhase,
+            waypointAge,
+            maxWaypointDuration,
+            savedAt: Date.now(),
+          };
+          sessionStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        } catch {
+          // Ignore storage quota or private-mode restrictions
+        }
+      };
+
+      const syncArmTargets = () => {
+        const p = POSES[poseIndex];
+        if (holdSide === 'left') {
+          // Left hand holds the folder; right hand is free to wave/swim
+          sLeftArm.set(-p.holdArm);
+          sRightArm.set(p.freeArm);
+          handBlend.set(0);
+        } else {
+          // Right hand holds the folder; left hand is free to wave/swim (mirrored sign)
+          sLeftArm.set(-p.freeArm);
+          sRightArm.set(p.holdArm);
+          handBlend.set(1);
+        }
+      };
+
+      const applyPose = (index: number) => {
+        poseIndex = ((index % POSES.length) + POSES.length) % POSES.length;
+        const p = POSES[poseIndex];
+        sBodyTilt.set(p.bodyTilt);
+        sHeadTilt.set(p.headTilt);
+        sLeftLeg.set(p.leftLeg);
+        sRightLeg.set(p.rightLeg);
+        sKickAmp.set(p.kickAmp);
+        sKneeAmp.set(p.kneeAmp);
+        sWaveAmp.set(p.waveAmp);
+        sThruster.set(p.thruster);
+        syncArmTargets();
+      };
+
+      const setHoldSide = (side: 'left' | 'right') => {
+        if (side === holdSide) return;
+        holdSide = side;
+        syncArmTargets();
+      };
+
+      const pickNextWaypoint = () => {
+        bounds = getBounds();
+        const candidates = [0, 1, 2, 3].filter((z) => z !== lastZone);
+        const zone = candidates[Math.floor(Math.random() * candidates.length)];
+        lastZone = zone;
+
+        const spanX = bounds.maxX - bounds.minX;
+        const spanY = bounds.maxY - bounds.minY;
+        const col = zone % 2;
+        const row = Math.floor(zone / 2);
+
+        const rx = col === 0 ? 0.02 + Math.random() * 0.34 : 0.64 + Math.random() * 0.34;
+        const ry = row === 0 ? 0.02 + Math.random() * 0.36 : 0.60 + Math.random() * 0.38;
+
+        targetX = bounds.minX + spanX * rx;
+        targetY = bounds.minY + spanY * ry;
+        waypointAge = 0;
+        maxWaypointDuration = 8.5 + Math.random() * 5.5;
+      };
+
+      const renderFrame = (dt: number) => {
+        const isReduced = reduced.matches;
+        let speed = 0;
+
+        if (!isReduced) {
+          elapsed += dt;
+          waypointAge += dt;
+
+          const dxTarget = targetX - x;
+          const dyTarget = targetY - y;
+          const dist = Math.hypot(dxTarget, dyTarget);
+
+          if (dist < 85 || waypointAge > maxWaypointDuration) {
+            pickNextWaypoint();
+            applyPose(poseIndex + 1 + Math.floor(Math.random() * (POSES.length - 1)));
+          }
+
+          const invDist = dist > 1 ? 1 / dist : 0;
+          const swirlX = Math.cos(elapsed * 0.48) * 14;
+          const swirlY = Math.sin(elapsed * 0.62) * 14;
+          const desiredVx = dxTarget * invDist * 56 + swirlX;
+          const desiredVy = dyTarget * invDist * 56 + swirlY;
+
+          const steer = Math.min(1, dt * 0.85);
+          vx += (desiredVx - vx) * steer;
+          vy += (desiredVy - vy) * steer;
+
+          speed = Math.hypot(vx, vy);
+          const maxSpeed = 165;
+          if (speed > maxSpeed) {
+            vx = (vx / speed) * maxSpeed;
+            vy = (vy / speed) * maxSpeed;
+            speed = maxSpeed;
+          }
+
+          x += vx * dt;
+          y += vy * dt;
+
+          // Soft cosmic cushion at viewport edges
+          if (x < bounds.minX) {
+            x = bounds.minX;
+            vx = Math.abs(vx) * 0.75 + 14;
+          } else if (x > bounds.maxX) {
+            x = bounds.maxX;
+            vx = -Math.abs(vx) * 0.75 - 14;
+          }
+          if (y < bounds.minY) {
+            y = bounds.minY;
+            vy = Math.abs(vy) * 0.75 + 12;
+          } else if (y > bounds.maxY) {
+            y = bounds.maxY;
+            vy = -Math.abs(vy) * 0.75 - 12;
+          }
+
+          // Switch which hand holds the folder based on horizontal drift direction (with hysteresis)
+          if (vx > 16) setHoldSide('right');
+          else if (vx < -16) setHoldSide('left');
+
+          // Speed-responsive swimming flutter-kick cadence
+          const swimRate = 3.1 + Math.min(3.8, speed * 0.032) + hop.get() * 5.2;
+          swimPhase += dt * swimRate;
+
+          // Continuous gentle tumble spin when in tumble pose, smoothly unwinding otherwise
+          const activeSpinRate = POSES[poseIndex].spinRate;
+          if (activeSpinRate > 0) {
+            spinAngle = (spinAngle + activeSpinRate * dt) % 360;
+          } else if (Math.abs(spinAngle) > 0.2) {
+            const shortest = ((spinAngle + 180) % 360) - 180;
+            spinAngle = shortest * Math.max(0, 1 - dt * 2.2);
+          }
+
+          if (elapsed >= nextBlinkAt) {
+            nextBlinkAt = elapsed + 3.4 + Math.random() * 3.2;
+            animate(eyes, { scaleY: [1, 0.1, 1] }, { duration: 0.22, ease: 'easeInOut' });
+          }
+        } else {
+          x = bounds.maxX * 0.94;
+          y = bounds.maxY * 0.82;
+        }
+
+        wrapper.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+
+        const boost = hop.get();
+        const driftSin = isReduced ? 0 : Math.sin(elapsed * 1.15);
+        const driftCos = isReduced ? 0 : Math.cos(elapsed * 0.92);
+        const waveOsc = isReduced ? 0 : Math.sin(elapsed * 4.6) * sWaveAmp.get();
+        const bankAngle = isReduced ? 0 : Math.max(-18, Math.min(18, vx * 0.22));
+        const totalRot = sBodyTilt.get() + bankAngle + driftCos * 5 + spinAngle - boost * 22;
+
+        pilot.setAttribute(
+          'transform',
+          `translate(${driftCos * 5} ${driftSin * 9 - boost * 28}) rotate(${totalRot.toFixed(2)} 270 235)`,
+        );
+
+        head.setAttribute(
+          'transform',
+          `rotate(${(sHeadTilt.get() + driftSin * 4 + gazeX.get() * 6).toFixed(2)} 270 194)`,
+        );
+
+        // Free arm gets lively waving/swimming oscillation; holding arm gets gentle steady bob
+        const leftArmOsc = holdSide === 'left' ? driftSin * 5 : -waveOsc + driftCos * 6;
+        const rightArmOsc = holdSide === 'right' ? -driftSin * 5 : waveOsc - driftCos * 6;
+        const leftArmDeg = sLeftArm.get() + leftArmOsc - boost * 18;
+        const rightArmDeg = sRightArm.get() + rightArmOsc + boost * 18;
+
+        leftArm.setAttribute('transform', `rotate(${leftArmDeg.toFixed(2)} 220 226)`);
+        rightArm.setAttribute('transform', `rotate(${rightArmDeg.toFixed(2)} 320 226)`);
+
+        // Dynamic two-segment swimming flutter kick (alternating hips + phase-lagged knees)
+        const kickAmp = isReduced ? 0 : sKickAmp.get() + Math.min(10, speed * 0.08) + boost * 16;
+        const kneeAmp = isReduced ? 0 : sKneeAmp.get() + Math.min(12, speed * 0.09) + boost * 14;
+
+        const leftHipDeg = sLeftLeg.get() + Math.sin(swimPhase) * kickAmp;
+        const rightHipDeg = sRightLeg.get() + Math.sin(swimPhase + Math.PI) * kickAmp;
+
+        // Knees trail behind hips by ~1.25 rad for natural fluid swimming motion
+        const leftKneeDeg = isReduced ? 12 : 10 + (Math.sin(swimPhase - 1.25) * 0.5 + 0.5) * kneeAmp;
+        const rightKneeDeg = isReduced ? -12 : -10 - (Math.sin(swimPhase + Math.PI - 1.25) * 0.5 + 0.5) * kneeAmp;
+
+        leftLeg.setAttribute('transform', `rotate(${leftHipDeg.toFixed(2)} 238 308)`);
+        leftShin.setAttribute('transform', `rotate(${leftKneeDeg.toFixed(2)} 226 356)`);
+        rightLeg.setAttribute('transform', `rotate(${rightHipDeg.toFixed(2)} 298 308)`);
+        rightShin.setAttribute('transform', `rotate(${rightKneeDeg.toFixed(2)} 312 356)`);
+
+        // Compute exact glove anchor positions via forward kinematics so the folder stays held in hand
+        const lRad = (leftArmDeg * Math.PI) / 180;
+        const lGloveX = 220 + (-68 * Math.cos(lRad) - 56 * Math.sin(lRad));
+        const lGloveY = 226 + (-68 * Math.sin(lRad) + 56 * Math.cos(lRad));
+
+        const rRad = (rightArmDeg * Math.PI) / 180;
+        const rGloveX = 320 + (68 * Math.cos(rRad) - 56 * Math.sin(rRad));
+        const rGloveY = 226 + (68 * Math.sin(rRad) + 56 * Math.cos(rRad));
+
+        // Smooth hand-to-hand transfer arc when switching holding hand
+        const t = Math.max(0, Math.min(1, handBlend.get()));
+        const tossArc = Math.sin(t * Math.PI) * 26;
+        const fx = lGloveX + (rGloveX - lGloveX) * t;
+        const fy = lGloveY + (rGloveY - lGloveY) * t - tossArc;
+        const lRot = leftArmDeg * 0.55 - 12;
+        const rRot = rightArmDeg * 0.55 + 12;
+        const frot = lRot + (rRot - lRot) * t + Math.sin(t * Math.PI) * (holdSide === 'right' ? 22 : -22);
+
+        folder.setAttribute('transform', `translate(${fx.toFixed(1)} ${fy.toFixed(1)}) rotate(${frot.toFixed(1)})`);
+
+        // Eyes & smile follow pointer smoothly
+        face.setAttribute(
+          'transform',
+          `translate(${(gazeX.get() * 2.6).toFixed(2)} ${(gazeY.get() * 2.0 - boost * 1.8).toFixed(2)})`,
+        );
+
+        // Antenna signal waves & micro-thruster glow
+        const waveOpacity = 0.48 + 0.45 * Math.abs(Math.sin(elapsed * 1.8)) + boost * 0.35;
+        waves.style.opacity = String(Math.min(1, waveOpacity));
+
+        const thrusterOpacity = Math.min(1, sThruster.get() + boost * 0.7 + Math.abs(driftSin) * 0.14);
+        thruster.style.opacity = isReduced ? '0' : String(thrusterOpacity.toFixed(2));
+        const thrusterScale = 0.88 + Math.abs(Math.sin(elapsed * 5.2)) * 0.24 + boost * 0.45;
+        thruster.setAttribute(
+          'transform',
+          `translate(204 312) scale(${thrusterScale.toFixed(2)}) translate(-204 -312)`,
+        );
+      };
+
+      // Set eyes transform-origin for clean blink scaling
+      eyes.style.transformOrigin = '50px 55px';
+
+      let rafId = 0;
+      let lastTime = 0;
+      let lastPersistAt = 0;
+
+      const tick = (now: number) => {
+        const dt = lastTime ? Math.min(0.05, (now - lastTime) / 1000) : 0.016;
+        lastTime = now;
+        renderFrame(dt);
+        if (now - lastPersistAt > 300) {
+          lastPersistAt = now;
+          saveState();
+        }
+        rafId = requestAnimationFrame(tick);
+      };
+
+      const syncLoop = () => {
+        cancelAnimationFrame(rafId);
+        lastTime = 0;
+        renderFrame(0);
+        if (!document.hidden && !reduced.matches) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          saveState();
+        }
+      };
+
+      // Pointer gaze tracking relative to the astronaut's live position
+      window.addEventListener(
+        'pointermove',
+        (event) => {
+          if (reduced.matches || event.pointerType === 'touch') return;
+          const cx = x + bounds.w * 0.5;
+          const cy = y + bounds.h * 0.4;
+          const dx = event.clientX - cx;
+          const dy = event.clientY - cy;
+          const norm = Math.hypot(dx, dy) || 1;
+          gazeX.set((dx / norm) * Math.min(1, norm / 260));
+          gazeY.set((dy / norm) * Math.min(1, norm / 260));
+        },
+        { passive: true },
+      );
+
+      document.documentElement.addEventListener('pointerleave', () => {
+        gazeX.set(0);
+        gazeY.set(0);
+      });
+
+      // Subtle zero-G scroll momentum nudge
+      let lastScrollY = window.scrollY;
+      window.addEventListener(
+        'scroll',
+        () => {
+          if (reduced.matches) return;
+          const currentY = window.scrollY;
+          const delta = currentY - lastScrollY;
+          lastScrollY = currentY;
+          vy = Math.max(-135, Math.min(135, vy - delta * 0.045));
+        },
+        { passive: true },
+      );
+
+      // Click / tap: thruster boost, pose switch, sonar ring & launch to a new side
+      svg.addEventListener('click', () => {
+        if (reduced.matches) return;
+        window.clearTimeout(hopTimer);
+        hop.set(1);
+        hopTimer = window.setTimeout(() => hop.set(0), 280);
+
+        applyPose(poseIndex + 1);
+        pickNextWaypoint();
+
+        const dx = targetX - x;
+        const dy = targetY - y;
+        const dist = Math.hypot(dx, dy) || 1;
+        vx = (dx / dist) * 145;
+        vy = (dy / dist) * 145;
+        setHoldSide(vx >= 0 ? 'right' : 'left');
+
+        animate(pulse, { r: [42, 152], opacity: [0.9, 0] }, { duration: 0.76, ease: 'easeOut' });
+      });
+
+      window.addEventListener('resize', () => {
+        bounds = getBounds();
+        x = Math.min(Math.max(x, bounds.minX), bounds.maxX);
+        y = Math.min(Math.max(y, bounds.minY), bounds.maxY);
+        if (reduced.matches) renderFrame(0);
+      });
+
+      reduced.addEventListener('change', () => {
+        gazeX.jump(0);
+        gazeY.jump(0);
+        hop.jump(0);
+        syncLoop();
+      });
+
+      document.addEventListener('visibilitychange', syncLoop);
+      window.addEventListener('pagehide', saveState);
+      window.addEventListener('beforeunload', saveState);
+      document.addEventListener(
+        'click',
+        (event) => {
+          if (event.target instanceof Element && event.target.closest('a[href]')) {
+            saveState();
+          }
+        },
+        { capture: true },
+      );
+      syncLoop();
+    }
+  }
+</script>
+
+<style>
+  .sr-space-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    contain: layout style;
+    color: var(--sr-primary);
+  }
+
+  .sr-space-nebula {
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(80px);
+    opacity: 0.14;
+    will-change: transform;
+  }
+
+  :global(:root.dark) .sr-space-nebula {
+    opacity: 0.2;
+  }
+
+  .sr-space-nebula-a {
+    top: -12rem;
+    right: -8rem;
+    width: min(44rem, 78vw);
+    height: min(44rem, 78vw);
+    background: radial-gradient(circle, color-mix(in srgb, var(--sr-primary) 55%, transparent) 0%, transparent 70%);
+  }
+
+  .sr-space-nebula-b {
+    bottom: -14rem;
+    left: -10rem;
+    width: min(40rem, 72vw);
+    height: min(40rem, 72vw);
+    background: radial-gradient(circle, color-mix(in srgb, var(--sr-secondary) 48%, transparent) 0%, transparent 70%);
+  }
+
+  .sr-space-orbits {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    color: var(--sr-muted);
+    will-change: transform;
+  }
+
+  .sr-space-stars {
+    position: absolute;
+    inset: 0;
+    will-change: transform;
+  }
+
+  .sr-star {
+    position: absolute;
+    display: block;
+    opacity: 0.22;
+  }
+
+  :global(:root.dark) .sr-star {
+    opacity: 0.42;
+  }
+
+  .sr-star-spark {
+    background: var(--sr-primary);
+    clip-path: polygon(
+      50% 0,
+      61% 39%,
+      100% 50%,
+      61% 61%,
+      50% 100%,
+      39% 61%,
+      0 50%,
+      39% 39%
+    );
+  }
+
+  .sr-star-dot {
+    border-radius: 9999px;
+    background: var(--sr-secondary);
+  }
+
+  .sr-space-astronaut {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: clamp(5rem, 8.5vw, 7.5rem);
+    opacity: 0.44;
+    pointer-events: auto;
+    cursor: pointer;
+    transition: opacity 220ms ease, filter 220ms ease;
+    will-change: transform;
+  }
+
+  :global(:root.dark) .sr-space-astronaut {
+    opacity: 0.56;
+  }
+
+  .sr-space-astronaut:hover {
+    opacity: 0.96;
+    filter: drop-shadow(0 10px 26px color-mix(in srgb, var(--sr-primary) 38%, transparent));
+  }
+
+  @media (max-width: 640px) {
+    .sr-space-astronaut {
+      width: 4.25rem;
+      opacity: 0.3;
+    }
+
+    :global(:root.dark) .sr-space-astronaut {
+      opacity: 0.38;
+    }
+  }
+
+  .sr-astronaut-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  .sr-shooting-star {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .sr-star {
+      animation: sr-twinkle var(--twinkle-dur, 4.5s) ease-in-out var(--twinkle-delay, 0s) infinite;
+    }
+
+    :global(:root.dark) .sr-shooting-star {
+      display: block;
+      position: absolute;
+      top: 14%;
+      left: -12%;
+      width: 6.5rem;
+      height: 1.5px;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, transparent, #76f7db 75%, #ffffff);
+      opacity: 0;
+      transform: rotate(16deg);
+      animation: sr-comet 15s ease-in 4s infinite;
+    }
+  }
+
+  @keyframes sr-twinkle {
+    0%, 100% {
+      opacity: 0.16;
+      transform: scale(0.85);
+    }
+    50% {
+      opacity: 0.65;
+      transform: scale(1.18);
+    }
+  }
+
+  @keyframes sr-comet {
+    0%, 88% {
+      opacity: 0;
+      transform: translate3d(0, 0, 0) rotate(16deg);
+    }
+    91% {
+      opacity: 0.72;
+    }
+    96% {
+      opacity: 0;
+      transform: translate3d(118vw, 32vh, 0) rotate(16deg);
+    }
+    100% {
+      opacity: 0;
+      transform: translate3d(118vw, 32vh, 0) rotate(16deg);
+    }
+  }
+</style>

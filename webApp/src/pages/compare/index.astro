@@ -28,9 +28,9 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
       </p>
     </header>
 
-    <div class="mt-10 divide-y divide-[var(--sr-border)] border-y border-[var(--sr-border)]">
+    <div class="mt-10 space-y-5">
       {COMPARISONS.map((item) => (
-        <article class="grid gap-4 py-8 md:grid-cols-[16rem_1fr] md:gap-12">
+        <article class="sr-spotlight-card grid gap-4 rounded-2xl p-6 sm:p-8 md:grid-cols-[16rem_1fr] md:gap-12">
           <div>
             <h2 class="text-2xl font-semibold tracking-tight">
               <a href={`/compare/${item.slug}`} class="no-underline hover:text-[var(--sr-primary)]">

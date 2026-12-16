@@ -7,17 +7,119 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
   description="Find downloads, transfer instructions, and Sendrift Web on the homepage."
   noindex
 >
-  <section class="mx-auto grid min-h-[55vh] max-w-5xl place-items-center px-4 py-12 sm:px-6">
-    <div class="w-full max-w-2xl text-center">
-      <p class="mb-5 font-mono text-lg font-semibold text-[var(--sr-primary)]">Error 404</p>
-      <h1 class="font-semibold text-[clamp(2.5rem,6vw,4.5rem)] leading-[1.05] tracking-[-0.045em]">Page not found</h1>
-      <p class="mx-auto mt-5 max-w-sm text-xl leading-snug text-pretty text-[var(--sr-muted)]">
-        Check the address or head back to the Sendrift homepage.
+  <section class="mx-auto grid min-h-[68svh] max-w-3xl place-items-center px-5 py-12 text-center">
+    <div class="w-full">
+      <svg data-radar-404 class="mx-auto w-full max-w-xl cursor-pointer" viewBox="0 0 600 260" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="digit" x2="0" y2="1">
+            <stop stop-color="var(--sr-ink)" />
+            <stop offset=".52" stop-color="var(--sr-primary)" />
+            <stop offset="1" stop-color="var(--sr-primary)" stop-opacity=".42" />
+          </linearGradient>
+          <radialGradient id="field">
+            <stop stop-color="var(--sr-secondary)" stop-opacity=".2" />
+            <stop offset=".72" stop-color="var(--sr-primary)" stop-opacity=".09" />
+            <stop offset="1" stop-color="var(--sr-primary)" stop-opacity="0" />
+          </radialGradient>
+          <linearGradient id="sweep" x2="0" y2="1">
+            <stop stop-color="#50D9FA" stop-opacity="0" />
+            <stop offset="1" stop-color="#50D9FA" stop-opacity=".42" />
+          </linearGradient>
+          <path id="four" d="M112 51 38 150v13h130M135 101v105" stroke="url(#digit)" stroke-width="29" stroke-linejoin="round" />
+        </defs>
+        <use href="#four" />
+        <use href="#four" x="394" />
+        <g transform="translate(300 130)">
+          <circle r="130" fill="url(#field)" />
+          <g stroke="var(--sr-primary)">
+            <circle r="110" stroke-dasharray="1 6.2" stroke-width="5" opacity=".55" />
+            <circle r="96" stroke-width="2" opacity=".65" />
+            <circle r="64" opacity=".34" />
+            <circle r="32" opacity=".34" />
+            <path d="M-103 0H103M0-103V103" opacity=".28" />
+            <circle class="orbit" r="101" pathLength="100" stroke-dasharray="14 36" stroke-width="4" stroke-linecap="round" />
+          </g>
+          <g class="scan">
+            <path d="M0 0V-95A95 95 0 0 1 95 0Z" fill="url(#sweep)" />
+            <path d="M0 0H95" stroke="#50D9FA" stroke-width="2" />
+          </g>
+          <circle data-sonar-404 r="18" stroke="var(--sr-primary)" stroke-width="2" opacity="0" />
+          <circle class="echo" r="18" stroke="var(--sr-secondary)" />
+          <circle r="7" fill="var(--sr-secondary)" />
+          <g transform="translate(54 -34)">
+            <circle class="ping" r="9" stroke="var(--sr-secondary)" />
+            <circle r="5" fill="var(--sr-secondary)" />
+          </g>
+          <circle cx="-43" cy="47" r="4" fill="var(--sr-primary)" />
+          <circle cx="-25" cy="-20" r="3" fill="#50D9FA" />
+        </g>
+      </svg>
+      <h1 class="mt-4 text-[clamp(2.5rem,6vw,4rem)] leading-[1.05] font-semibold tracking-[-0.045em]">
+        <span class="sr-only">Error 404. </span>Page not found
+      </h1>
+      <p class="mx-auto mt-4 max-w-md text-pretty text-[var(--sr-muted)]">
+        Check the address or open Sendrift Web to send a file.
       </p>
-      <div class="mt-7 flex justify-center flex-wrap gap-3">
-        <a href="/" class="inline-flex min-h-11 items-center rounded-lg bg-[var(--sr-primary)] px-4 py-2 text-sm font-semibold text-[var(--sr-on-primary)] no-underline transition hover:opacity-90 active:scale-[0.97]">Go to homepage</a>
-        <a href="/app" class="inline-flex min-h-11 items-center rounded-lg border border-[var(--sr-control-border)] px-4 py-2 text-sm font-semibold no-underline transition-colors hover:bg-[var(--sr-surface-variant)]">Open Sendrift Web</a>
+      <div class="mt-7 flex flex-wrap justify-center gap-3">
+        <a href="/" class="sr-btn-glossy sr-btn-pulse inline-flex min-h-11 items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-[var(--sr-on-primary)] no-underline">
+          <span aria-hidden="true">←</span> Go to homepage
+        </a>
+        <a href="/app" class="sr-btn-glossy-ghost inline-flex min-h-11 items-center rounded-xl px-5 py-2.5 text-sm font-semibold no-underline">Open Sendrift Web</a>
       </div>
     </div>
   </section>
 </BaseLayout>
+
+<script>
+  import { animate, springValue } from 'motion';
+
+  const radar = document.querySelector<SVGSVGElement>('[data-radar-404]');
+  const sonar = radar?.querySelector<SVGCircleElement>('[data-sonar-404]');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+  if (radar && !reduced.matches) {
+    const rx = springValue<number>(0, { stiffness: 160, damping: 20 });
+    const ry = springValue<number>(0, { stiffness: 160, damping: 20 });
+
+    const sync = () => {
+      radar.style.transform = `translate3d(${rx.get() * 10}px, ${ry.get() * 8}px, 0)`;
+    };
+    rx.on('change', sync);
+    ry.on('change', sync);
+
+    radar.addEventListener('pointermove', (event) => {
+      if (event.pointerType === 'touch') return;
+      const box = radar.getBoundingClientRect();
+      rx.set((2 * (event.clientX - box.left)) / box.width - 1);
+      ry.set((2 * (event.clientY - box.top)) / box.height - 1);
+    });
+    radar.addEventListener('pointerleave', () => {
+      rx.set(0);
+      ry.set(0);
+    });
+    radar.addEventListener('click', () => {
+      if (sonar) {
+        animate(sonar, { r: [16, 108], opacity: [0.9, 0] }, { duration: 0.72, ease: 'easeOut' });
+      }
+      animate(radar, { scale: [1, 1.03, 1] }, { type: 'spring', stiffness: 360, damping: 20 });
+    });
+  }
+</script>
+
+<style>
+  @media (prefers-reduced-motion: no-preference) {
+    .scan { animation: rotate 5s linear infinite; }
+    .orbit { animation: rotate 14s linear infinite reverse; }
+    .echo { animation: expand 2.5s ease-out infinite; }
+    .ping { animation: expand 5s -0.45s ease-out infinite; }
+  }
+
+  @keyframes rotate {
+    to { transform: rotate(1turn); }
+  }
+
+  @keyframes expand {
+    from { transform: scale(.6); opacity: .9; }
+    60%, 100% { transform: scale(3.5); opacity: 0; }
+  }
+</style>

@@ -195,74 +195,126 @@ struct SendriftLogoMark: View {
         Canvas { context, canvasSize in
             let sx = canvasSize.width / 100.0
             let sy = canvasSize.height / 100.0
+            let outline = Color(red: 26/255, green: 18/255, blue: 56/255)
+            let mint = Color(red: 100/255, green: 247/255, blue: 222/255)
+            let lavender = Color(red: 166/255, green: 139/255, blue: 255/255)
 
+            // Glossy purple-indigo badge
             let bgRect = CGRect(x: 0, y: 0, width: canvasSize.width, height: canvasSize.height)
+            let bgPath = Path(roundedRect: bgRect, cornerSize: CGSize(width: 23 * sx, height: 23 * sy))
+            let bgGradient = Gradient(stops: [
+                .init(color: Color(red: 96/255, green: 68/255, blue: 229/255), location: 0.0),
+                .init(color: Color(red: 48/255, green: 32/255, blue: 133/255), location: 0.58),
+                .init(color: Color(red: 23/255, green: 19/255, blue: 56/255), location: 1.0)
+            ])
             context.fill(
-                Path(roundedRect: bgRect, cornerSize: CGSize(width: 24 * sx, height: 24 * sy)),
-                with: .color(Color(red: 26/255, green: 32/255, blue: 30/255))
+                bgPath,
+                with: .linearGradient(bgGradient, startPoint: CGPoint(x: 50 * sx, y: 0), endPoint: CGPoint(x: 50 * sx, y: 100 * sy))
+            )
+            let rimRect = CGRect(x: 1.25 * sx, y: 1.25 * sy, width: 97.5 * sx, height: 97.5 * sy)
+            context.stroke(
+                Path(roundedRect: rimRect, cornerSize: CGSize(width: 21.75 * sx, height: 21.75 * sy)),
+                with: .color(Color(red: 221/255, green: 210/255, blue: 255/255).opacity(0.28)),
+                lineWidth: 2.4 * sx
             )
 
-            let topRect = CGRect(x: 18 * sx, y: 16 * sy, width: 64 * sx, height: 32 * sy)
+            // Pulse arcs
+            let arcCenter = CGPoint(x: 50 * sx, y: 51 * sy)
+            var leftOuter = Path()
+            leftOuter.addArc(center: arcCenter, radius: 38 * sx, startAngle: .degrees(142), endAngle: .degrees(218), clockwise: false)
+            context.stroke(leftOuter, with: .color(mint), style: StrokeStyle(lineWidth: 3.0 * sx, lineCap: .round))
+
+            var rightOuter = Path()
+            rightOuter.addArc(center: arcCenter, radius: 38 * sx, startAngle: .degrees(-38), endAngle: .degrees(38), clockwise: false)
+            context.stroke(rightOuter, with: .color(mint), style: StrokeStyle(lineWidth: 3.0 * sx, lineCap: .round))
+
+            var leftInner = Path()
+            leftInner.addArc(center: arcCenter, radius: 31 * sx, startAngle: .degrees(144), endAngle: .degrees(216), clockwise: false)
+            context.stroke(leftInner, with: .color(lavender), style: StrokeStyle(lineWidth: 2.6 * sx, lineCap: .round))
+
+            var rightInner = Path()
+            rightInner.addArc(center: arcCenter, radius: 31 * sx, startAngle: .degrees(-36), endAngle: .degrees(36), clockwise: false)
+            context.stroke(rightInner, with: .color(lavender), style: StrokeStyle(lineWidth: 2.6 * sx, lineCap: .round))
+
+            // Antenna
+            var stem = Path()
+            stem.move(to: CGPoint(x: 50 * sx, y: 22 * sy))
+            stem.addLine(to: CGPoint(x: 50 * sx, y: 33 * sy))
+            context.stroke(stem, with: .color(outline), style: StrokeStyle(lineWidth: 3.8 * sx, lineCap: .round))
+
+            let orbRect = CGRect(x: 45.6 * sx, y: 15.1 * sy, width: 8.8 * sx, height: 8.8 * sy)
+            let orbPath = Path(ellipseIn: orbRect)
+            context.fill(orbPath, with: .color(mint))
+            context.stroke(orbPath, with: .color(outline), lineWidth: 2.0 * sx)
+
+            // Ear pods
+            let earFill = Color(red: 230/255, green: 224/255, blue: 255/255)
+            let leftEar = Path(roundedRect: CGRect(x: 23 * sx, y: 48.5 * sy, width: 7.2 * sx, height: 14.5 * sy), cornerSize: CGSize(width: 3.6 * sx, height: 3.6 * sy))
+            context.fill(leftEar, with: .color(earFill))
+            context.stroke(leftEar, with: .color(outline), lineWidth: 2.2 * sx)
+
+            let rightEar = Path(roundedRect: CGRect(x: 69.8 * sx, y: 48.5 * sy, width: 7.2 * sx, height: 14.5 * sy), cornerSize: CGSize(width: 3.6 * sx, height: 3.6 * sy))
+            context.fill(rightEar, with: .color(earFill))
+            context.stroke(rightEar, with: .color(outline), lineWidth: 2.2 * sx)
+
+            // Helmet shell
+            let helmetPath = Path(ellipseIn: CGRect(x: 26.5 * sx, y: 33 * sy, width: 47 * sx, height: 45 * sy))
+            let helmetGradient = Gradient(stops: [
+                .init(color: .white, location: 0.0),
+                .init(color: Color(red: 228/255, green: 222/255, blue: 255/255), location: 0.68),
+                .init(color: Color(red: 192/255, green: 181/255, blue: 242/255), location: 1.0)
+            ])
             context.fill(
-                Path(roundedRect: topRect, cornerSize: CGSize(width: 16 * sx, height: 16 * sy)),
-                with: .color(Color(red: 189/255, green: 65/255, blue: 32/255))
+                helmetPath,
+                with: .linearGradient(helmetGradient, startPoint: CGPoint(x: 50 * sx, y: 32 * sy), endPoint: CGPoint(x: 50 * sx, y: 79 * sy))
             )
+            context.stroke(helmetPath, with: .color(outline), lineWidth: 2.6 * sx)
 
-            let bottomRect = CGRect(x: 18 * sx, y: 52 * sy, width: 64 * sx, height: 32 * sy)
+            // Visor
+            let visorPath = Path(roundedRect: CGRect(x: 31.5 * sx, y: 40.5 * sy, width: 37 * sx, height: 29.5 * sy), cornerSize: CGSize(width: 14.5 * sx, height: 14.5 * sy))
+            let visorGradient = Gradient(stops: [
+                .init(color: Color(red: 53/255, green: 154/255, blue: 155/255), location: 0.0),
+                .init(color: Color(red: 29/255, green: 51/255, blue: 84/255), location: 0.48),
+                .init(color: Color(red: 40/255, green: 24/255, blue: 82/255), location: 1.0)
+            ])
             context.fill(
-                Path(roundedRect: bottomRect, cornerSize: CGSize(width: 16 * sx, height: 16 * sy)),
-                with: .color(Color(red: 35/255, green: 98/255, blue: 70/255))
+                visorPath,
+                with: .linearGradient(visorGradient, startPoint: CGPoint(x: 34 * sx, y: 40 * sy), endPoint: CGPoint(x: 66 * sx, y: 70 * sy))
+            )
+            context.stroke(visorPath, with: .color(outline), lineWidth: 2.4 * sx)
+
+            // Visor gloss
+            var gloss = Path()
+            gloss.move(to: CGPoint(x: 35.8 * sx, y: 52.8 * sy))
+            gloss.addCurve(
+                to: CGPoint(x: 44.2 * sx, y: 43.3 * sy),
+                control1: CGPoint(x: 36 * sx, y: 46.2 * sy),
+                control2: CGPoint(x: 39.8 * sx, y: 43.7 * sy)
+            )
+            context.stroke(
+                gloss,
+                with: .color(Color(red: 216/255, green: 255/255, blue: 250/255).opacity(0.72)),
+                style: StrokeStyle(lineWidth: 2.5 * sx, lineCap: .round, lineJoin: .round)
             )
 
-            let bridgeRect = CGRect(x: 27 * sx, y: 42 * sy, width: 46 * sx, height: 16 * sy)
-            context.fill(
-                Path(bridgeRect),
-                with: .color(Color(red: 24/255, green: 61/255, blue: 46/255))
-            )
+            // Neon eyes & smile
+            context.fill(Path(ellipseIn: CGRect(x: 39.3 * sx, y: 51.3 * sy, width: 5.4 * sx, height: 7.4 * sy)), with: .color(mint))
+            context.fill(Path(ellipseIn: CGRect(x: 55.3 * sx, y: 51.3 * sy, width: 5.4 * sx, height: 7.4 * sy)), with: .color(mint))
 
-            var topArrow = Path()
-            topArrow.move(to: CGPoint(x: 28 * sx, y: 50 * sy))
-            topArrow.addCurve(
-                to: CGPoint(x: 46 * sx, y: 34 * sy),
-                control1: CGPoint(x: 28 * sx, y: 39.5 * sy),
-                control2: CGPoint(x: 35.5 * sx, y: 34 * sy)
+            var smile = Path()
+            smile.move(to: CGPoint(x: 45.2 * sx, y: 61.6 * sy))
+            smile.addCurve(
+                to: CGPoint(x: 54.8 * sx, y: 61.6 * sy),
+                control1: CGPoint(x: 46.8 * sx, y: 65.4 * sy),
+                control2: CGPoint(x: 53.2 * sx, y: 65.4 * sy)
             )
-            topArrow.addLine(to: CGPoint(x: 60 * sx, y: 34 * sy))
-            topArrow.addLine(to: CGPoint(x: 60 * sx, y: 28.5 * sy))
-            topArrow.addLine(to: CGPoint(x: 72 * sx, y: 38.5 * sy))
-            topArrow.addLine(to: CGPoint(x: 60 * sx, y: 48.5 * sy))
-            topArrow.addLine(to: CGPoint(x: 60 * sx, y: 42.5 * sy))
-            topArrow.addLine(to: CGPoint(x: 45.5 * sx, y: 42.5 * sy))
-            topArrow.addCurve(
-                to: CGPoint(x: 35 * sx, y: 50 * sy),
-                control1: CGPoint(x: 40 * sx, y: 42.5 * sy),
-                control2: CGPoint(x: 36.5 * sx, y: 45.5 * sy)
+            smile.addCurve(
+                to: CGPoint(x: 45.2 * sx, y: 61.6 * sy),
+                control1: CGPoint(x: 51.8 * sx, y: 62.6 * sy),
+                control2: CGPoint(x: 48.2 * sx, y: 62.6 * sy)
             )
-            topArrow.closeSubpath()
-
-            var bottomArrow = Path()
-            bottomArrow.move(to: CGPoint(x: 72 * sx, y: 50 * sy))
-            bottomArrow.addCurve(
-                to: CGPoint(x: 54 * sx, y: 66 * sy),
-                control1: CGPoint(x: 72 * sx, y: 60.5 * sy),
-                control2: CGPoint(x: 64.5 * sx, y: 66 * sy)
-            )
-            bottomArrow.addLine(to: CGPoint(x: 40 * sx, y: 66 * sy))
-            bottomArrow.addLine(to: CGPoint(x: 40 * sx, y: 71.5 * sy))
-            bottomArrow.addLine(to: CGPoint(x: 28 * sx, y: 61.5 * sy))
-            bottomArrow.addLine(to: CGPoint(x: 40 * sx, y: 51.5 * sy))
-            bottomArrow.addLine(to: CGPoint(x: 40 * sx, y: 57.5 * sy))
-            bottomArrow.addLine(to: CGPoint(x: 54.5 * sx, y: 57.5 * sy))
-            bottomArrow.addCurve(
-                to: CGPoint(x: 65 * sx, y: 50 * sy),
-                control1: CGPoint(x: 60 * sx, y: 57.5 * sy),
-                control2: CGPoint(x: 63.5 * sx, y: 54.5 * sy)
-            )
-            bottomArrow.closeSubpath()
-
-            let ivory = Color(red: 254/255, green: 251/255, blue: 245/255)
-            context.fill(topArrow, with: .color(ivory))
-            context.fill(bottomArrow, with: .color(ivory))
+            smile.closeSubpath()
+            context.fill(smile, with: .color(mint))
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)

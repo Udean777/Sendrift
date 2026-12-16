@@ -99,5 +99,5 @@ for (const route of expectedRoutes) {
 assert(sitemap.includes('<lastmod>'), 'sitemap-0.xml missing <lastmod> timestamps');
 
 console.log(
-  `SEO & Island Verification Passed (${staticSeoPages.length} static zero-JS pages + app/index.html + ${requiredStaticAssets.length} edge assets).`,
+  `SEO & Island Verification Passed (${staticSeoPages.length} static pages without React hydration + app/index.html + ${requiredStaticAssets.length} edge assets).`,
 );

@@ -41,15 +41,16 @@ const PREVIEWS = [
 <section
   data-app-preview
   aria-label="Sendrift Web preview across desktop, tablet, and mobile"
-  class="mx-auto max-w-5xl overflow-hidden rounded-3xl border border-[var(--sr-border)] bg-[var(--sr-surface)] shadow-[0_18px_60px_-30px_var(--sr-border)]"
+  class="sr-glass-shell mx-auto max-w-5xl"
 >
+  <div class="overflow-hidden rounded-[15px] bg-[var(--sr-surface)]">
   <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--sr-border)] px-4 py-3.5 sm:px-6">
     <div class="flex items-center gap-2 font-bold">
       <img src="/favicon.svg" alt="" width="24" height="24" />
       <span>Sendrift Web</span>
     </div>
 
-    <div role="tablist" aria-label="Preview viewport size" class="inline-flex items-center gap-1 rounded-full border border-[var(--sr-border)] bg-[var(--sr-surface-variant)] p-1">
+    <div role="tablist" aria-label="Preview viewport size" class="inline-flex items-center gap-1 rounded-full border border-[var(--sr-border)] bg-[var(--sr-surface-variant)]/80 p-1 shadow-[inset_0_1px_0_color-mix(in_srgb,#ffffff_10%,transparent)]">
       {PREVIEWS.map((preview, index) => (
         <button
           type="button"
@@ -59,10 +60,10 @@ const PREVIEWS = [
           aria-controls={`preview-panel-${preview.id}`}
           data-preview-tab={preview.id}
           class:list={[
-            'inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition sm:text-sm',
+            'inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition sm:text-sm',
             index === 0
-              ? 'bg-[var(--sr-surface)] text-[var(--sr-on-surface)] shadow-xs'
-              : 'text-[var(--sr-muted)] hover:text-[var(--sr-on-surface)]',
+              ? 'sr-btn-glossy text-[var(--sr-on-primary)]'
+              : 'text-[var(--sr-muted)] hover:text-[var(--sr-ink)]',
           ]}
         >
           {preview.id === 'desktop' && <DesktopIcon size={16} aria-hidden="true" />}
@@ -75,9 +76,10 @@ const PREVIEWS = [
 
     <a
       href="/app"
-      class="hidden items-center gap-1 text-sm font-semibold text-[var(--sr-primary)] hover:underline sm:inline-flex"
+      class="group sr-btn-glossy-ghost hidden min-h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-[var(--sr-ink)] no-underline sm:inline-flex"
     >
-      Try live app <ArrowUpRightIcon size={15} aria-hidden="true" />
+      <span>Try live app</span>
+      <ArrowUpRightIcon size={14} aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
     </a>
   </div>
 
@@ -112,6 +114,7 @@ const PREVIEWS = [
       </div>
     ))}
   </div>
+  </div>
 </section>
 
 <script>
@@ -145,10 +148,10 @@ const PREVIEWS = [
       for (const tab of tabs) {
         const isSelected = tab.dataset.previewTab === targetId;
         tab.setAttribute('aria-selected', isSelected ? 'true' : 'false');
-        tab.classList.toggle('bg-[var(--sr-surface)]', isSelected);
-        tab.classList.toggle('text-[var(--sr-on-surface)]', isSelected);
-        tab.classList.toggle('shadow-xs', isSelected);
+        tab.classList.toggle('sr-btn-glossy', isSelected);
+        tab.classList.toggle('text-[var(--sr-on-primary)]', isSelected);
         tab.classList.toggle('text-[var(--sr-muted)]', !isSelected);
+        tab.classList.toggle('hover:text-[var(--sr-ink)]', !isSelected);
       }
 
       for (const panel of panels) {

@@ -22,12 +22,12 @@ const schemas = [
   activeNav="how-it-works"
 >
   <article class="mx-auto max-w-5xl px-4 py-9 sm:px-6 sm:py-14 lg:py-16">
-    <header class="space-y-5 border-b border-[var(--sr-border)] pb-8">
+    <header class="guide-intro">
       <h1 class="font-semibold text-[clamp(2.5rem,6vw,4.5rem)] leading-[1.05] tracking-[-0.045em]">
         How a Sendrift transfer works
       </h1>
       <p class="max-w-2xl text-xl leading-snug text-pretty text-[var(--sr-muted)]">
-        Open Sendrift on both devices. If you’re on different networks, share a private invitation when your signaling server supports it.
+        Open Sendrift on both devices. In Sendrift Web, choose files or paste text first, then select the recipient. On the other device, open Receive to check your device name. If you’re on different networks, share a private invitation when your signaling server supports it.
       </p>
       <p>
         The native app for iOS and iPadOS is not yet stable. On iPhone and iPad, we recommend
@@ -36,15 +36,19 @@ const schemas = [
     </header>
 
     <div class="mt-8 grid items-start gap-8 md:grid-cols-[12rem_1fr] md:gap-14">
-      <nav aria-label="Transfer stages" class="flex flex-wrap gap-x-5 md:sticky md:top-24 md:flex-col font-semibold text-[var(--sr-primary)]">
+      <nav
+        aria-label="Transfer stages"
+        data-scrollspy-nav="vertical"
+        class="relative flex flex-wrap gap-x-5 md:sticky md:top-24 md:flex-col font-semibold text-[var(--sr-primary)]"
+      >
         <a class="inline-flex min-h-11 items-center hover:underline focus-visible:outline" href="#discovery">Find devices</a>
         <a class="inline-flex min-h-11 items-center hover:underline focus-visible:outline" href="#confirmation">Check the code</a>
         <a class="inline-flex min-h-11 items-center hover:underline focus-visible:outline" href="#streaming">Send the files</a>
         <a class="inline-flex min-h-11 items-center hover:underline" href="#transfer-limits">Transfer limits</a>
       </nav>
 
-      <div class="min-w-0 space-y-10">
-        <section id="discovery" tabindex="-1" class="scroll-mt-24 space-y-4">
+      <div class="min-w-0 space-y-6">
+        <section id="discovery" tabindex="-1" class="sr-spotlight-card scroll-mt-24 space-y-4 rounded-2xl p-6 sm:p-7">
           <h2 class="text-3xl font-semibold leading-tight tracking-tight">1. Find the other device</h2>
           <div class="space-y-5">
             <div class="min-w-0">
@@ -62,7 +66,7 @@ const schemas = [
           </div>
         </section>
 
-        <section id="confirmation" tabindex="-1" class="scroll-mt-24 space-y-4">
+        <section id="confirmation" tabindex="-1" class="sr-spotlight-card scroll-mt-24 space-y-4 rounded-2xl p-6 sm:p-7">
           <h2 class="text-3xl font-semibold leading-tight tracking-tight">2. Compare the 4-digit code</h2>
           <ol class="list-decimal space-y-2.5 pl-5 text-lg leading-relaxed text-[var(--sr-muted)]">
             <li>
@@ -77,14 +81,14 @@ const schemas = [
           </ol>
         </section>
 
-        <section id="streaming" tabindex="-1" class="scroll-mt-24 space-y-4">
+        <section id="streaming" tabindex="-1" class="sr-spotlight-card scroll-mt-24 space-y-4 rounded-2xl p-6 sm:p-7">
           <h2 class="text-3xl font-semibold leading-tight tracking-tight">3. Follow the transfer</h2>
           <p class="text-lg leading-relaxed text-[var(--sr-muted)]">
             Once the recipient accepts, both devices can see the progress or cancel the transfer. Native apps can send directly over the local network using TCP. Two browsers can connect over an encrypted WebRTC data channel. Transfers between a browser and an installed app use a WebSocket relay. The relay forwards the contents without saving a copy. Private invitations protect relayed contents with end-to-end encryption. Legacy rooms use separate TLS connections to the relay.
           </p>
         </section>
 
-        <section id="transfer-limits" tabindex="-1" class="scroll-mt-24 space-y-4">
+        <section id="transfer-limits" tabindex="-1" class="sr-spotlight-card scroll-mt-24 space-y-4 rounded-2xl p-6 sm:p-7">
           <h2 class="text-3xl font-semibold leading-tight tracking-tight">Transfer limits</h2>
           <ul class="list-disc space-y-2 pl-5 text-lg leading-relaxed text-[var(--sr-muted)]">
             <li>
@@ -99,7 +103,7 @@ const schemas = [
           </ul>
         </section>
 
-        <section class="border-t border-[var(--sr-border)] pt-8">
+        <section class="sr-spotlight-card rounded-2xl p-6 sm:p-7">
           <h2 class="text-lg font-bold text-[var(--sr-ink)]">Send a file</h2>
           <p class="mt-1 text-sm text-[var(--sr-muted)]">
             Use your browser or install Sendrift on your device.
@@ -107,13 +111,13 @@ const schemas = [
           <div class="mt-4 flex flex-wrap gap-3">
             <a
               href="/app"
-              class="inline-flex min-h-11 items-center rounded-lg bg-[var(--sr-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--sr-on-primary)] no-underline transition hover:opacity-90 active:scale-[0.97]"
+              class="sr-btn-glossy sr-btn-pulse inline-flex min-h-11 items-center rounded-xl px-5 py-2.5 text-sm font-bold text-[var(--sr-on-primary)] no-underline"
             >
               Send from your browser
             </a>
             <a
               href="/download"
-              class="inline-flex min-h-11 items-center rounded-lg border border-[var(--sr-control-border)] bg-[var(--sr-surface-variant)] px-4 py-2.5 text-sm font-semibold text-[var(--sr-ink)] no-underline transition hover:border-[var(--sr-primary)] active:scale-[0.97]"
+              class="sr-btn-glossy-ghost inline-flex min-h-11 items-center rounded-xl px-5 py-2.5 text-sm font-semibold text-[var(--sr-ink)] no-underline"
             >
               Get the app
             </a>

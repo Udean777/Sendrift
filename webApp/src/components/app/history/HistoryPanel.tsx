@@ -1,3 +1,4 @@
+import { motion, useReducedMotion } from 'motion/react';
 import { useState } from 'react';
 import { type TransferHistoryRecord, type TransferRecordStatus, formatBytes } from '../../../lib/transfer/models';
 import { HistoryDetailScreen } from './HistoryDetailScreen';
@@ -33,6 +34,7 @@ function recordDate(value: number) {
 
 export function HistoryPanel({ records, loading = false, onDeleteRecord, onClearAll }: HistoryPanelProps) {
   const [query, setQuery] = useState('');
+  const reduced = useReducedMotion();
   const [filter, setFilter] = useState<TransferRecordStatus | 'ALL'>('ALL');
   const [direction, setDirection] = useState<'ALL' | 'SENT' | 'RECEIVED'>('ALL');
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
@@ -54,6 +56,8 @@ export function HistoryPanel({ records, loading = false, onDeleteRecord, onClear
     && (direction === 'ALL' || direction === record.direction)
     && `${record.summary} ${record.peerName} ${record.peerOs}`.toLowerCase().includes(search));
 
+  const animated = !reduced && filtered.length <= 24;
+  const HistoryRow = animated ? motion.li : 'li';
   return (
     <section className="sr-history" aria-label="Transfer history">
       <div className="sr-history-toolbar">
@@ -136,7 +140,16 @@ export function HistoryPanel({ records, loading = false, onDeleteRecord, onClear
                         : 'upload';
             const tone = record.status === 'FAILED' ? 'sr-danger' : icon === 'image' ? 'sr-good' : icon === 'download' && record.status === 'COMPLETED' ? 'sr-accent-fill' : 'sr-badge-neutral';
             return (
-              <li key={record.id} className="sr-card sr-history-record">
+              <HistoryRow
+                key={record.id}
+                className="sr-card sr-history-record"
+                {...(animated ? {
+                  layout: 'position' as const,
+                  initial: { opacity: 0.6, y: 10 },
+                  animate: { opacity: 1, y: 0 },
+                  transition: { duration: 0.22 },
+                } : {})}
+              >
                 <div className="sr-history-heading">
                   <button
                     type="button"
@@ -168,7 +181,7 @@ export function HistoryPanel({ records, loading = false, onDeleteRecord, onClear
                     </button>
                   </div>
                 </div>
-              </li>
+              </HistoryRow>
             );
           })}
         </ul>

@@ -1,0 +1,179 @@
+---
+import { readFileSync } from 'node:fs';
+
+// Inline the same local artwork used by Receive so its layers can move independently.
+const artwork = readFileSync('public/courier.svg', 'utf8');
+---
+<figure class="courier" aria-label="File transfer demo">
+  <div class="scene" aria-hidden="true">
+    <Fragment set:html={artwork} />
+    <svg class="flight" viewBox="0 0 540 460" fill="none" stroke-linejoin="round" stroke-linecap="round">
+      <path data-route d="M261 291 C96 290 12 445 82 407 S501 282 475 107" pathLength="1" stroke="#76f7db" stroke-width="5" stroke-dasharray="1" stroke-dashoffset="1"/>
+      <g transform="translate(475 107)">
+        <circle data-pulse r="36" stroke="#76f7db" stroke-width="4" opacity="0"/>
+        <rect x="-25" y="-42" width="50" height="84" rx="11" fill="#20193f" stroke="#b7afff" stroke-width="4"/>
+        <path d="M-6 32H6" stroke="#fff" stroke-width="4"/>
+        <path data-check d="M-13 0l9 9 18-21" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" stroke="#76f7db" stroke-width="6"/>
+      </g>
+      {[0,1,2].map(() => (
+        <g data-parcel opacity="0" stroke="#20193f" stroke-width="3">
+          <path d="M-17-22H5L17-10V22H-17Z" fill="#ffdf82"/>
+          <path d="M5-22V-10H17M-9 1H9M-9 10H3"/>
+        </g>
+      ))}
+    </svg>
+  </div>
+</figure>
+
+<script>
+  import { animate, springValue } from 'motion';
+  const root = document.querySelector<HTMLElement>('.courier');
+  if (root) {
+    const get = <T extends Element>(selector: string) => {
+      const element = root.querySelector<T>(selector);
+      if (!element) throw new Error('Missing courier layer ' + selector);
+      return element;
+    };
+    const scene = get<HTMLElement>('.scene');
+    const route = get<SVGPathElement>('[data-route]');
+    const length = route.getTotalLength();
+    const parcels = root.querySelectorAll<SVGGElement>('[data-parcel]');
+    const pulse = get<SVGCircleElement>('[data-pulse]');
+    const check = get<SVGPathElement>('[data-check]');
+    const pilot = get<SVGGElement>('[data-pilot]');
+    const leftLeg = get<SVGGElement>('[data-trailing-leg]');
+    const rightLeg = get<SVGGElement>('[data-leading-leg]');
+    const face = get<SVGGElement>('[data-face]');
+    const stars = get<SVGGElement>('[data-stars]');
+    const orbit = get<SVGGElement>('[data-orbit]');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const x = springValue<number>(0, { stiffness: 150, damping: 19 });
+    const y = springValue<number>(0, { stiffness: 150, damping: 19 });
+    const boost = springValue<number>(0, { stiffness: 260, damping: 16 });
+    let progress = 0;
+    const clamp = (n: number) => Math.min(1, Math.max(0, n));
+
+    let phase = 0;
+    let visible = false;
+    const cycleSeconds = 5.6;
+    const loop = animate(0, cycleSeconds, {
+      autoplay: false,
+      duration: cycleSeconds,
+      ease: 'linear',
+      repeat: Infinity,
+      onUpdate(seconds) {
+        if (reduced.matches) {
+          syncLoop();
+          return;
+        }
+        phase = (seconds / cycleSeconds) * Math.PI * 2;
+        // Hold the delivery check briefly, then fade out before the next launch.
+        draw(clamp(seconds / 3.2), clamp((5 - seconds) / 0.8));
+      },
+    });
+
+    function syncLoop() {
+      if (visible && !document.hidden && !reduced.matches) loop.play();
+      else loop.pause();
+      if (reduced.matches) draw(1, 1);
+    }
+
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      syncLoop();
+    }).observe(scene);
+
+    function pose() {
+      const dx = x.get(),
+        dy = y.get(),
+        hop = boost.get();
+      const kick = reduced.matches ? 0 : Math.sin(Math.PI * clamp(progress / 0.28));
+      const drift = reduced.matches ? 0 : Math.sin(phase);
+      const roll = reduced.matches ? 0 : Math.cos(phase);
+      leftLeg.setAttribute('transform', `rotate(${roll * 6 + hop * 18} 237 310)`);
+      rightLeg.setAttribute('transform', `rotate(${-roll * 4 - hop * 14} 298 310)`);
+      pilot.setAttribute(
+        'transform',
+        `translate(${dx * 9 + roll * 3} ${dy * 8 - kick * 12 + drift * 8 - hop * 26}) rotate(${dx * 4 + kick * 6 + roll * 2.5 - hop * 10} 270 230)`,
+      );
+      face.setAttribute('transform', 'translate(' + dx * 2 + ' ' + (dy * 1.5 - hop * 2) + ')');
+      stars.setAttribute('transform', 'translate(' + -dx * 17 + ' ' + (-dy * 13 + hop * 10) + ')');
+      orbit.setAttribute('transform', 'rotate(' + (dy * 5 - dx * 4 + hop * 14) + ' 270 230)');
+    }
+    x.on('change', pose);
+    y.on('change', pose);
+    boost.on('change', pose);
+    let boostTimer = 0;
+    scene.style.cursor = 'pointer';
+    scene.addEventListener('click', () => {
+      if (reduced.matches) return;
+      window.clearTimeout(boostTimer);
+      boost.set(1);
+      boostTimer = window.setTimeout(() => boost.set(0), 220);
+      animate(pulse, { opacity: [0.95, 0], r: [24, 66] }, { duration: 0.65, ease: 'easeOut' });
+    });
+    scene.addEventListener('pointermove', (event) => {
+      if (reduced.matches || event.pointerType === 'touch') return;
+      const box = scene.getBoundingClientRect();
+      x.set((2 * (event.clientX - box.left)) / box.width - 1);
+      y.set((2 * (event.clientY - box.top)) / box.height - 1);
+    });
+    scene.addEventListener('pointerleave', () => {
+      x.set(0);
+      y.set(0);
+    });
+
+    function draw(value: number, opacity: number) {
+      progress = value;
+      route.style.opacity = check.style.opacity = String(opacity);
+      route.style.strokeDashoffset = String(1 - clamp(value / 0.72));
+      parcels.forEach((parcel, index) => {
+        const t = clamp((value - index * 0.07) / 0.72);
+        const point = route.getPointAtLength(length * t);
+        const scale = reduced.matches ? 0 : Math.min(1, t * 9, (1 - t) * 9);
+        parcel.setAttribute(
+          'transform',
+          `translate(${point.x} ${point.y}) rotate(${-22 + 42 * t}) scale(${scale})`,
+        );
+        parcel.style.opacity = String(1 - index * 0.18);
+      });
+      const arrival = clamp((value - 0.86) / 0.14);
+      pulse.setAttribute('r', String(30 + arrival * 30));
+      pulse.style.opacity = reduced.matches ? '0' : String(Math.sin(arrival * Math.PI));
+      check.style.strokeDashoffset = String(1 - arrival);
+      pose();
+    }
+    reduced.addEventListener('change', () => {
+      x.jump(0);
+      y.jump(0);
+      syncLoop();
+    });
+    document.addEventListener('visibilitychange', syncLoop);
+    syncLoop();
+  }
+</script>
+<style>
+  .courier {
+    min-width: 0;
+  }
+  .scene {
+    position: relative;
+    aspect-ratio: 540/460;
+  }
+  .scene :global(svg) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .flight {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  @media (max-width: 800px) {
+    .courier {
+      width: min(100%, 360px);
+      margin: auto;
+    }
+  }
+</style>

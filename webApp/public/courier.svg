@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 460" fill="none">
+  <defs>
+    <linearGradient id="helmet" x1="50" y1="32" x2="50" y2="79" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="68%" stop-color="#E4DEFF" />
+      <stop offset="100%" stop-color="#C0B5F2" />
+    </linearGradient>
+    <linearGradient id="visor" x1="34" y1="40" x2="66" y2="70" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#359A9B" />
+      <stop offset="48%" stop-color="#1D3354" />
+      <stop offset="100%" stop-color="#281852" />
+    </linearGradient>
+    <linearGradient id="suit" x2="0" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset=".68" stop-color="#f4f2ff"/>
+      <stop offset="1" stop-color="#c1b6f4"/>
+    </linearGradient>
+  </defs>
+  <g data-sky="">
+    <circle cx="270" cy="230" r="182" fill="#6852ee"/>
+    <g data-orbit="" stroke="#afa2ff" stroke-width="2">
+      <circle cx="270" cy="230" r="207" stroke-dasharray="3 10"/>
+      <ellipse cx="270" cy="230" rx="271" ry="84" transform="rotate(-28 270 230)"/>
+    </g>
+    <g data-stars="" fill="#76f7db">
+      <path id="star" d="M60 80q0 24 22 24-22 0-22 24 0-24-22-24 22 0 22-24"/>
+      <use href="#star" x="406" y="228"/><use href="#star" x="323" y="-64"/>
+      <circle cx="91" cy="383" r="7"/><circle cx="485" cy="118" r="10"/>
+    </g>
+  </g>
+  <g data-pilot="">
+    <g transform="rotate(9 270 235)" stroke="#1a1238" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+      <!-- The backpack sits behind both shoulders. -->
+      <rect x="185" y="195" width="153" height="109" rx="25" fill="#8574df"/>
+      <path d="M200 214v47" stroke="#c8bdff" stroke-width="9"/>
+      <g data-trailing-leg="">
+        <g transform="rotate(29 237 310)">
+          <path d="M214 303Q216 339 204 383L253 388Q265 344 261 306Z" fill="url(#suit)"/>
+          <path d="M217 345Q235 342 252 349" stroke="#aaa0df" stroke-width="9"/>
+          <path d="M208 359l51 7-3 18-52-7Z" fill="#7761df"/>
+          <path d="M205 375l51 7-4 32q-2 10-13 9l-62-9q-12-2-10-13 3-18 34-15Z" fill="url(#suit)"/>
+          <path d="M171 402l76 11" stroke="#7563c1" stroke-width="8"/>
+        </g>
+      </g>
+      <g data-leading-leg="">
+        <path d="M262 314q27 34 31 79l48-6q1-63-36-99Z" fill="url(#suit)"/>
+        <path d="M291 353q19-11 45-9" stroke="#aaa0df" stroke-width="9"/>
+        <path d="M289 369l51-8 3 18-51 9z" fill="#7761df"/>
+        <path d="M291 385l53-9 4 11q30-5 32 18 2 11-10 13l-63 9q-12 1-13-10Z" fill="url(#suit)"/>
+        <path d="M298 416l78-11" stroke="#7563c1" stroke-width="8"/>
+      </g>
+      <path d="M209 249q-2-45 45-49h32q45 4 45 49l-8 61q-8 26-52 26t-53-26Z" fill="url(#suit)"/>
+      <path d="M221 302q47 13 99 0" stroke="#7160cd" stroke-width="14"/>
+      <rect x="231" y="186" width="82" height="36" rx="16" fill="#9d91e2"/>
+      <!-- Bent sleeves end behind the folder, with the thumbs in front. -->
+      <g id="courier-sleeve">
+        <path d="M225 219q-21-14-37 8-32 47-6 68 14 12 40 6l4-35-14-4 16-19" fill="url(#suit)"/>
+        <path d="M181 245l29 15" stroke="#7761df" stroke-width="10"/>
+        <path d="M194 271l-4 25" stroke="#9485da" stroke-width="8"/>
+      </g>
+      <use href="#courier-sleeve" transform="translate(540 0) scale(-1 1)"/>
+      <path d="M204 239q0-7 7-7h40l14 12h63q8 0 8 8l-5 60H209Z" fill="#ffac46"/>
+      <path d="M198 261h144l-10 54q-1 6-8 6H216q-7 0-8-6Z" fill="#ffda75"/>
+      <path d="M258 291l12-12 12 12m-12-11v20" stroke-width="6"/>
+      <g id="courier-glove">
+        <path d="M218 271q12-14 18-3 3 6-3 14 7 22-17 22-24 0-22-21 1-16 24-12Z" fill="url(#suit)"/>
+        <path d="M196 284l14 1m-11 9 12 1" stroke="#9c91cd" stroke-width="4"/>
+      </g>
+      <use href="#courier-glove" transform="translate(540 0) scale(-1 1)"/>
+    </g>
+    <g transform="translate(128 -29) scale(3.1)">
+    <!-- Pulse Waves -->
+    <path d="M27.5 23A38 38 0 0 0 22.5 76.5" stroke="#64F7DE" stroke-width="2.8" stroke-linecap="round" />
+    <path d="M72.5 23A38 38 0 0 1 77.5 76.5" stroke="#64F7DE" stroke-width="2.8" stroke-linecap="round" />
+    <path d="M30 29A30 30 0 0 0 26.5 71" stroke="#A68BFF" stroke-width="2.5" stroke-linecap="round" />
+    <path d="M70 29A30 30 0 0 1 73.5 71" stroke="#A68BFF" stroke-width="2.5" stroke-linecap="round" />
+
+    <!-- Antenna -->
+    <path d="M48.2 30L49.2 21.5H50.8L51.8 30Z" fill="#DCE2FF" stroke="#1A1238" stroke-width="1.8" stroke-linejoin="round" />
+    <path d="M43.5 33.5C44.2 29.2 55.8 29.2 56.5 33.5Z" fill="#F0EDFF" stroke="#1A1238" stroke-width="2" stroke-linejoin="round" />
+    <circle cx="50" cy="19.5" r="4.3" fill="#68F7DF" stroke="#1A1238" stroke-width="1.9" />
+    <circle cx="48.8" cy="18.2" r="1.2" fill="#E8FFFB" />
+
+    <!-- Ear Pods -->
+    <rect x="23" y="48.5" width="7.2" height="14.5" rx="3.6" fill="#E6E0FF" stroke="#1A1238" stroke-width="2.2" />
+    <rect x="69.8" y="48.5" width="7.2" height="14.5" rx="3.6" fill="#E6E0FF" stroke="#1A1238" stroke-width="2.2" />
+
+    <!-- Helmet Shell -->
+    <ellipse cx="50" cy="55.5" rx="23.5" ry="22.5" fill="url(#helmet)" stroke="#1A1238" stroke-width="2.6" />
+    <path d="M38.5 36.2L40.6 40.2M61.5 36.2L59.4 40.2" stroke="#9A8FC7" stroke-width="1.6" stroke-linecap="round" />
+
+    <!-- Visor -->
+    <rect x="31.5" y="40.5" width="37" height="29.5" rx="14.5" fill="url(#visor)" stroke="#1A1238" stroke-width="2.4" />
+    <path d="M35.5 53C35.8 46.2 39.8 43.6 44.2 43.3" stroke="#D8FFFA" stroke-opacity="0.72" stroke-width="2.6" stroke-linecap="round" />
+    <circle cx="48.2" cy="43.8" r="1.15" fill="#D8FFFA" fill-opacity="0.72" />
+
+    <g data-face="">
+    <ellipse cx="42" cy="55" rx="2.7" ry="3.7" fill="#64F7DE" />
+    <ellipse cx="58" cy="55" rx="2.7" ry="3.7" fill="#64F7DE" />
+    <path d="M45.2 61.6C46.8 65.4 53.2 65.4 54.8 61.6C51.8 62.6 48.2 62.6 45.2 61.6Z" fill="#64F7DE" />
+  </g>
+  </g>
+  </g>
+</svg>

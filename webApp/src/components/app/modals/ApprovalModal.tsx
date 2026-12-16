@@ -52,12 +52,18 @@ export function ApprovalModal({
   const to = isIncoming ? { name: deviceName, os: deviceOs } : peer;
   const cancel = isIncoming ? onDeclineIncoming : waiting ? onCancelActive : onCancelConfirmingSend;
   const totalBytes = items.reduce((sum, item) => sum + item.sizeBytes, 0);
+  const canCompress =
+    state.kind === 'ConfirmingSend' &&
+    Boolean(onCompressStagedItems) &&
+    items.some((item) => item.file) &&
+    !(items.length === 1 && items[0].fileName.toLowerCase().endsWith('.zip'));
   const dialogTitle = isIncoming ? 'Incoming transfer' : waiting ? 'Waiting for approval' : 'Confirm transfer';
   const dialogSubtitle = isIncoming
     ? `${peer.name} wants to share ${items.length} ${items.length === 1 ? 'item' : 'items'}`
     : waiting
-      ? `Waiting for ${peer.name} to accept your request`
-      : `Review items before sending to ${peer.name}`;
+      ? `Waiting for ${peer.name} to accept`
+      : `To ${peer.name}`;
+  const statusLabel = seconds === null ? 'Review' : waiting ? 'Waiting' : 'Verify code';
 
   return (
     <SendriftModal
@@ -69,23 +75,13 @@ export function ApprovalModal({
     >
       <header className="sr-confirmation-header">
         <div className="sr-confirmation-title-group">
-          <button
-            type="button"
-            className="sr-icon-button sr-confirmation-back"
-            aria-label="Go back"
-            onClick={cancel}
-          >
-            <Icon name="arrow_back" size={18} />
-          </button>
           <div className="sr-column sr-confirmation-heading">
-            <h2 id="sr-approval-title" className="sr-headline">{dialogTitle}</h2>
-            <span className="sr-small sr-muted sr-confirmation-subtitle">{dialogSubtitle}</span>
+            <h2 id="sr-approval-title" className="sr-headline sr-truncate">{dialogTitle}</h2>
+            <span className="sr-small sr-muted sr-confirmation-subtitle sr-truncate">{dialogSubtitle}</span>
           </div>
         </div>
         <div className="sr-inline sr-confirmation-header-actions">
-          <span className="sr-badge sr-warning">
-            {seconds === null ? 'Review items' : waiting ? 'Waiting for the recipient' : 'Check the code'}
-          </span>
+          <span className="sr-badge sr-warning">{statusLabel}</span>
           <button
             type="button"
             className="sr-icon-button sr-confirmation-close"
@@ -142,7 +138,7 @@ export function ApprovalModal({
         )}
 
         <section className="sr-section sr-confirmation-items" aria-labelledby="items-heading">
-          <div className="sr-between">
+          <div className="sr-between sr-confirmation-items-header">
             <h3 id="items-heading" className="sr-title">Items to {isIncoming ? 'receive' : 'send'}</h3>
             <span className="sr-metric sr-muted">
               {items.length} {items.length === 1 ? 'item' : 'items'} · {formatBytes(totalBytes)}
@@ -161,12 +157,12 @@ export function ApprovalModal({
                       <span className="sr-label sr-muted">{label}</span>
                     </div>
                   </div>
-                  <div className="sr-inline">
+                  <div className="sr-inline sr-payload-item-end">
                     <span className="sr-metric sr-muted">{item.kind === 'LINK' ? 'URL' : formatBytes(item.sizeBytes)}</span>
                     {state.kind === 'ConfirmingSend' && items.length > 1 && onRemoveStagedItem && (
                       <button
                         type="button"
-                        className="sr-icon-button"
+                        className="sr-icon-button sr-payload-remove"
                         aria-label={`Remove ${name}`}
                         onClick={() => onRemoveStagedItem(item.id)}
                       >
@@ -188,31 +184,30 @@ export function ApprovalModal({
       </div>
 
       <footer className="sr-confirmation-footer">
-        <span className="sr-small sr-muted sr-confirmation-footer-meta">
+        <span
+          className={`sr-small sr-muted sr-confirmation-footer-meta${now > 0 && seconds !== null ? ' sr-confirmation-footer-meta-live' : ''}`}
+        >
           {now > 0 && seconds !== null
             ? `Offer expires in ${seconds}s`
             : `${items.length} ${items.length === 1 ? 'item' : 'items'} · ${formatBytes(totalBytes)}`}
         </span>
-        <div className="sr-confirmation-footer-actions">
+        <div className={`sr-confirmation-footer-actions${canCompress ? ' sr-confirmation-footer-actions-triple' : ''}`}>
           <button type="button" className={`sr-button ${isIncoming ? 'sr-danger' : ''}`} onClick={cancel}>
             {isIncoming ? 'Decline' : waiting ? 'Cancel request' : 'Cancel'}
           </button>
-          {state.kind === 'ConfirmingSend' &&
-            onCompressStagedItems &&
-            items.some((item) => item.file) &&
-            !(items.length === 1 && items[0].fileName.toLowerCase().endsWith('.zip')) && (
-              <button
-                type="button"
-                className="sr-button"
-                disabled={compressing}
-                onClick={() => {
-                  setCompressing(true);
-                  void Promise.resolve(onCompressStagedItems()).finally(() => setCompressing(false));
-                }}
-              >
-                {compressing ? 'Compressing…' : 'Compress as ZIP'}
-              </button>
-            )}
+          {canCompress && onCompressStagedItems && (
+            <button
+              type="button"
+              className="sr-button"
+              disabled={compressing}
+              onClick={() => {
+                setCompressing(true);
+                void Promise.resolve(onCompressStagedItems()).finally(() => setCompressing(false));
+              }}
+            >
+              {compressing ? 'Compressing…' : 'Compress as ZIP'}
+            </button>
+          )}
           {!waiting && (
             <button
               type="button"

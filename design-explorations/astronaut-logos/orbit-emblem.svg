@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Sendrift Orbit">
+<defs>
+<linearGradient id="bg" x2="0" y2="1"><stop stop-color="#514297"/><stop offset=".47" stop-color="#2E255D"/><stop offset="1" stop-color="#15132D"/></linearGradient>
+<linearGradient id="shell" x2="0" y2="1"><stop stop-color="#FFFCFF"/><stop offset=".5" stop-color="#E3D8FF"/><stop offset="1" stop-color="#9C85F2"/></linearGradient>
+<linearGradient id="visor" x2=".28" y2="1"><stop stop-color="#706AC4"/><stop offset=".42" stop-color="#373276"/><stop offset="1" stop-color="#18183D"/></linearGradient>
+</defs>
+<circle cx="128" cy="128" r="102" fill="url(#bg)" stroke="#9587F2" stroke-width="3"/><ellipse cx="128" cy="128" rx="116" ry="45" transform="rotate(-27 128 128)" fill="none" stroke="#6D60CA" stroke-width="5"/>
+
+<g transform="translate(0 -1)">
+<path d="M67 120c0-34 25-59 61-59s61 25 61 59v22c0 24-25 41-61 41s-61-17-61-41Z" fill="url(#shell)" stroke="#21163F" stroke-width="7"/>
+<path d="M81 126c0-23 18-38 47-38s47 15 47 38v13c0 17-19 29-47 29s-47-12-47-29Z" fill="url(#visor)" stroke="#382568" stroke-width="5"/>
+<path d="M91 123c3-13 15-22 31-24" fill="none" stroke="#B9F7FF" stroke-width="5" stroke-linecap="round"/>
+<path d="m110 130 41-12c2-.6 3 1 2 3l-15 25c-.7 2-3 2-4 .2l-6-10-17-3c-2-.4-2-2 0-3z" fill="#95F6DB"/>
+<path d="m127 137 13-10" fill="none" stroke="#403984" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M83 99c10-16 23-23 41-24" fill="none" stroke="#FFF" stroke-opacity=".72" stroke-width="4" stroke-linecap="round"/>
+</g>
+<path d="M28 167c12 16 55 14 103-6m58-33c21-15 33-30 34-42" fill="none" stroke="#7EEEDC" stroke-width="6" stroke-linecap="round"/><circle cx="215" cy="108" r="7" fill="#B4FFE7"/>
+</svg>

@@ -80,28 +80,6 @@ export function useSendriftWorkspace({
   useEffect(() => {
     void refreshHistory();
     setDarkTheme(document.documentElement.classList.contains('dark'));
-    if (window.location.search.includes('shared=1') && 'caches' in window) {
-      void (async () => {
-        try {
-          const cache = await caches.open('sendrift-share-v1');
-          const metaResp = await cache.match('/_shared/meta');
-          if (metaResp) {
-            const { count } = (await metaResp.json()) as { count?: number };
-            if (typeof count === 'number' && count > 0) {
-              showToast(`Ready to send ${count} shared ${count === 1 ? 'file' : 'files'}. Pick a device.`, 'info');
-            }
-          }
-          await caches.delete('sendrift-share-v1');
-        } catch {
-          // Ignore unavailable share cache
-        } finally {
-          const url = new URL(window.location.href);
-          url.searchParams.delete('shared');
-          window.history.replaceState({}, '', url.toString());
-        }
-      })();
-    }
-
     const resolvedOs = detectBrowserOs();
     let resolvedName = `Web (${resolvedOs})`;
     try {

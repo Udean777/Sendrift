@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+<title id="title">Sendrift Signal</title>
+<defs>
+<linearGradient id="tile" x2=".75" y2="1">
+<stop stop-color="#413584"/>
+<stop offset=".55" stop-color="#221D52"/>
+<stop offset="1" stop-color="#10152F"/>
+</linearGradient>
+<linearGradient id="suit" x2="0" y2="1">
+<stop stop-color="#FFFCFF"/>
+<stop offset=".45" stop-color="#DDD5FF"/>
+<stop offset="1" stop-color="#9F8BFB"/>
+</linearGradient>
+<linearGradient id="visor" x2=".5" y2="1">
+<stop stop-color="#42429B"/>
+<stop offset=".53" stop-color="#222658"/>
+<stop offset="1" stop-color="#0F1435"/>
+</linearGradient>
+</defs>
+<g fill="none">
+<path d="M128 19 225 74v108l-97 55-97-55V74z" fill="url(#tile)" stroke="#9384FF" stroke-width="3" stroke-linejoin="round"/>
+<path d="m44 81 84-48 68 39" stroke="#D7D0FF" stroke-opacity=".55" stroke-width="4" stroke-linecap="round"/>
+<path d="M60 99a83 83 0 0 1 25-27m-34 7a103 103 0 0 1 21-21m124 41a83 83 0 0 0-25-27m34 7a103 103 0 0 0-21-21" stroke="#60E4FA" stroke-width="6" stroke-linecap="round"/>
+<path d="M84 186c4-27 19-39 44-39s40 12 44 39l-44 26z" fill="url(#suit)" stroke="#131639" stroke-width="7" stroke-linejoin="round"/>
+<path d="M128 83V61" stroke="#ECE8FF" stroke-width="7" stroke-linecap="round"/>
+<circle cx="128" cy="55" r="9" fill="#69F2CE" stroke="#131639" stroke-width="4"/>
+<g transform="translate(11 9) scale(.915)">
+<path d="M60 123h-6a9 9 0 0 0-9 9v12a9 9 0 0 0 9 9h10m132-30h6a9 9 0 0 1 9 9v12a9 9 0 0 1-9 9h-10" fill="#A799FF" stroke="#131639" stroke-width="7"/>
+<path d="M59 128a69 65 0 0 1 138 0v29c0 22-32 32-69 32s-69-10-69-32z" fill="url(#suit)" stroke="#131639" stroke-width="7"/>
+<path d="M73 128c0-21 21-36 55-36s55 15 55 36v18c0 16-24 25-55 25s-55-9-55-25z" fill="url(#visor)" stroke="#5142B6" stroke-width="5"/>
+<path d="M85 122c5-10 16-16 30-18" stroke="#89E9FF" stroke-opacity=".82" stroke-width="5" stroke-linecap="round"/>
+<path d="M112 135v8m32-8v8" stroke="#76F2CF" stroke-width="7" stroke-linecap="round"/>
+</g>
+<path d="M117 184h22" stroke="#5240BC" stroke-width="6" stroke-linecap="round"/>
+</g>
+</svg>

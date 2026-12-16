@@ -2,7 +2,7 @@
 import { ArrowUpRightIcon, DownloadSimpleIcon } from '@phosphor-icons/react/ssr';
 import PlatformIcon from '@/components/PlatformIcon.astro';
 import StackOrbit from '@/components/StackOrbit.astro';
-import LandingTransferDemo from '@/components/LandingTransferDemo.astro';
+import CourierDemo from '@/components/CourierDemo.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { LANDING_FAQS, PLATFORMS } from '@/data/platforms';
 import {
@@ -29,34 +29,28 @@ const schemas = [
   jsonLd={schemas}
   activeNav="home"
 >
-  <div class="mx-auto max-w-6xl px-4 sm:px-6">
-    <section class="py-12 text-center sm:py-20">
-      <h1 class="text-[clamp(2.5rem,6.6vw,5.5rem)] leading-[1.02] font-semibold tracking-[-0.045em]">
-        Local file transfer<br />
-        <span class="text-[var(--sr-primary)]">between your devices.</span>
-      </h1>
-      <p class="mx-auto mt-6 max-w-lg text-lg leading-relaxed text-balance text-[var(--sr-muted)] sm:text-xl">
-        Share files, photos, links, and notes over local Wi-Fi or your browser—peer-to-peer, with no account or cloud storage.
-      </p>
-      <div class="mt-8 flex flex-wrap justify-center gap-3 font-semibold">
-        <a href="/download" class="inline-flex min-h-12 items-center gap-2 rounded-lg bg-[var(--sr-primary)] px-6 text-[var(--sr-on-primary)] transition hover:opacity-90">
-          <DownloadSimpleIcon size={20} aria-hidden="true" /> Download Sendrift
-        </a>
-        <a href="/app" class="inline-flex min-h-12 items-center gap-2 rounded-lg border border-[var(--sr-control-border)] px-6 transition hover:bg-[var(--sr-surface-variant)]">
-          Open Web App <ArrowUpRightIcon size={18} aria-hidden="true" />
-        </a>
+  <section class="launch">
+    <div>
+      <h1>Send files<br/>across <em>devices.</em></h1>
+      <p>Move photos, folders and notes straight from one device to another. No account or cloud storage required.</p>
+      <div class="launch-actions">
+        <a href="/app" class="sr-btn-glossy">Start sharing <ArrowUpRightIcon size={22} aria-hidden="true" /></a>
+        <a href="/download" class="sr-btn-glossy-ghost"><DownloadSimpleIcon size={20} aria-hidden="true" /> Get the app</a>
       </div>
-    </section>
-    <LandingTransferDemo />
-    <section aria-label="Features" class="grid gap-8 py-14 sm:py-20 md:grid-cols-3 md:gap-12">
+    </div>
+    <CourierDemo />
+  </section>
+  <div class="mx-auto max-w-6xl px-4 sm:px-6">
+    <section class="flight-plan" aria-label="How to share">
       {[
-        ['Nearby sharing', 'Find devices on the same network and compare a four-digit code before accepting.'],
-        ['Private by design', 'Files travel directly when possible. If a relay is needed, it forwards your files without storing them.'],
-        ['Cross-platform', 'Send a photo from your phone to your laptop, or share a link right from your browser.'],
-      ].map(([title, description]) => (
+        ['Pick your files', 'Drop a folder, choose photos or paste a link in Sendrift Web.'],
+        ['Find your device', 'Open Sendrift on the other device. Use the same network or share a room invite.'],
+        ['Confirm the transfer', 'Check the recipient and approve the request on the receiving device.'],
+      ].map(([title, description], index) => (
         <div>
-          <h2 class="text-2xl font-bold tracking-tight">{title}</h2>
-          <p class="mt-2 leading-relaxed text-[var(--sr-muted)]">{description}</p>
+          <span aria-hidden="true">0{index + 1}</span>
+          <h2>{title}</h2>
+          <p>{description}</p>
         </div>
       ))}
     </section>
@@ -67,22 +61,31 @@ const schemas = [
         <p class="mt-3 text-lg leading-relaxed text-[var(--sr-muted)]">
           The installed apps share a Kotlin Multiplatform core. You can also send files directly from your browser.
         </p>
-        <nav aria-label="Platforms" class="mt-8 grid grid-cols-2 gap-x-4 gap-y-6">
+        <nav aria-label="Platforms" class="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {PLATFORMS.map(({ id, name, badge, primaryAction }) => (
-            <a href={id === 'web' || id === 'ios' ? primaryAction.href : `/download#${id}`} class="flex items-center gap-2 font-semibold hover:text-[var(--sr-primary)] sm:gap-3">
+            <a
+              href={id === 'web' || id === 'ios' ? primaryAction.href : `/download#${id}`}
+              class="sr-spotlight-card group flex items-center gap-3 rounded-xl px-4 py-3 font-semibold no-underline"
+            >
               <PlatformIcon id={id} />
-              <span>
-                {name}
-                {id === 'ios' && <small class="block font-normal text-[var(--sr-muted)]">
-                  {badge}. <span class="font-semibold text-[var(--sr-primary)]">Use Sendrift Web</span>
+              <span class="min-w-0 flex-1">
+                <span class="flex items-center gap-2">
+                  <span>{name}</span>
+                  {id === 'web' && (
+                    <span class="h-1.5 w-1.5 rounded-full bg-[var(--sr-secondary)] shadow-[0_0_8px_var(--sr-secondary)] animate-pulse" aria-hidden="true"></span>
+                  )}
+                </span>
+                {id === 'ios' && <small class="block text-xs font-normal text-[var(--sr-muted)]">
+                  {badge}. <span class="font-semibold text-[var(--sr-primary)]">Use Web</span>
                 </small>}
               </span>
+              <ArrowUpRightIcon size={14} aria-hidden="true" className="shrink-0 text-[var(--sr-muted)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--sr-primary)]" />
             </a>
           ))}
         </nav>
       </div>
     </section>
-    <section aria-labelledby="pwa-guides-heading" class="border-b border-[var(--sr-border)] py-14 sm:py-20">
+    <section aria-labelledby="pwa-guides-heading" class="sr-cv-auto border-b border-[var(--sr-border)] py-14 sm:py-20">
       <div class="mx-auto max-w-2xl text-center">
         <h2 id="pwa-guides-heading" class="text-3xl font-semibold tracking-tight sm:text-4xl">
           Install Sendrift Web as an app
@@ -92,7 +95,7 @@ const schemas = [
         </p>
       </div>
       <div class="mt-10 grid items-start gap-6 md:grid-cols-3 md:gap-8">
-        <article class="rounded-2xl border border-[var(--sr-border)] bg-[var(--sr-surface)] p-5 sm:p-6">
+        <article class="sr-spotlight-card rounded-2xl p-5 sm:p-6">
           <div class="flex items-center gap-2.5">
             <PlatformIcon id="android" />
             <div>
@@ -104,21 +107,21 @@ const schemas = [
             <li>Open <a href="/app" class="font-semibold text-[var(--sr-primary)] underline">Sendrift Web</a> in Chrome and tap <strong>Install app</strong>.</li>
             <li>Tap <strong>Install</strong> → <strong>Add to home screen</strong> to launch it without an APK.</li>
           </ol>
-          <div class="mt-5 mx-auto max-w-[14rem]">
+          <div class="sr-glass-shell mt-5 mx-auto max-w-[14rem]">
             <video
               controls
               preload="none"
               playsinline
               poster="/media/install-android-pwa-poster.jpg"
               aria-label="Video walkthrough showing how to install Sendrift Web on Android Chrome and open it as a standalone app"
-              class="w-full rounded-xl border border-[var(--sr-border)] bg-black"
+              class="w-full rounded-[15px] bg-black"
             >
               <source src="/media/install-android-pwa.mp4" type="video/mp4" />
             </video>
           </div>
         </article>
 
-        <article class="rounded-2xl border border-[var(--sr-border)] bg-[var(--sr-surface)] p-5 sm:p-6">
+        <article class="sr-spotlight-card rounded-2xl p-5 sm:p-6">
           <div class="flex items-center gap-2.5">
             <PlatformIcon id="ios" />
             <div>
@@ -130,21 +133,21 @@ const schemas = [
             <li>Open <a href="/app" class="font-semibold text-[var(--sr-primary)] underline">Sendrift Web</a> in Safari and tap <strong>Share</strong> (inside <code class="font-mono text-xs">=</code> on iPhone).</li>
             <li>Choose <strong>Add to Home Screen</strong>, keep <strong>Open as Web App</strong> on, and tap <strong>Add</strong>.</li>
           </ol>
-          <div class="mt-5 mx-auto max-w-[14rem]">
+          <div class="sr-glass-shell mt-5 mx-auto max-w-[14rem]">
             <video
               controls
               preload="none"
               playsinline
               poster="/media/install-iphone-pwa-poster.jpg"
               aria-label="Video walkthrough showing how to install Sendrift Web on iPhone and compare browser vs standalone app"
-              class="w-full rounded-xl border border-[var(--sr-border)] bg-black"
+              class="w-full rounded-[15px] bg-black"
             >
               <source src="/media/install-iphone-pwa.mp4" type="video/mp4" />
             </video>
           </div>
         </article>
 
-        <article class="rounded-2xl border border-[var(--sr-border)] bg-[var(--sr-surface)] p-5 sm:p-6">
+        <article class="sr-spotlight-card rounded-2xl p-5 sm:p-6">
           <div class="flex items-center gap-2.5">
             <PlatformIcon id="macos" />
             <div>
@@ -156,14 +159,14 @@ const schemas = [
             <li>Open <a href="/app" class="font-semibold text-[var(--sr-primary)] underline">Sendrift Web</a> in Safari on macOS Sonoma 14 or later.</li>
             <li>Choose <strong>File → Add to Dock</strong>, then click <strong>Add</strong> to launch it as a standalone app.</li>
           </ol>
-          <div class="mt-5">
+          <div class="sr-glass-shell mt-5">
             <video
               controls
               preload="none"
               playsinline
               poster="/media/install-macos-pwa-poster.jpg"
               aria-label="Video walkthrough showing how to install Sendrift Web to the macOS Dock and compare browser vs standalone app"
-              class="w-full rounded-xl border border-[var(--sr-border)] bg-black"
+              class="w-full rounded-[15px] bg-black"
             >
               <source src="/media/install-macos-pwa.mp4" type="video/mp4" />
             </video>
@@ -171,17 +174,53 @@ const schemas = [
         </article>
       </div>
     </section>
-    <section aria-labelledby="faq-heading" class="mx-auto max-w-3xl py-16 sm:py-24">
-      <h2 id="faq-heading" class="mb-8 text-center text-3xl font-bold tracking-tight sm:text-4xl">Frequently asked questions</h2>
-      {LANDING_FAQS.map(({ question, answer }) => (
-        <details class="border-b border-[var(--sr-border)]">
-          <summary class="flex cursor-pointer list-none items-center justify-between gap-4 py-5 font-semibold">
-            {question}
-            <span class="text-xl text-[var(--sr-muted)]" aria-hidden="true">+</span>
-          </summary>
-          <p class="pb-5 leading-relaxed text-[var(--sr-muted)]">{answer}</p>
-        </details>
-      ))}
+    <section aria-labelledby="faq-heading" class="sr-cv-auto mx-auto max-w-3xl py-16 sm:py-20">
+      <div class="mb-8 text-center">
+        <span class="font-mono text-[11px] font-semibold tracking-wider text-[var(--sr-primary)]">FAQ</span>
+        <h2 id="faq-heading" class="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">Frequently asked questions</h2>
+      </div>
+      <div class="space-y-3">
+        {LANDING_FAQS.map(({ question, answer }) => (
+          <details class="sr-spotlight-card group rounded-2xl px-5">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-semibold">
+              <span>{question}</span>
+              <span class="font-mono text-lg text-[var(--sr-muted)] group-open:text-[var(--sr-primary)]" aria-hidden="true">+</span>
+            </summary>
+            <p class="pb-5 text-sm leading-relaxed text-[var(--sr-muted)]">{answer}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+
+    <section aria-label="Get started" class="sr-cv-auto pb-16 sm:pb-24">
+      <div class="sr-glass-shell">
+        <div class="sr-spotlight-card rounded-[15px] px-6 py-10 text-center sm:px-10 sm:py-14">
+          <span class="font-mono text-[11px] font-semibold tracking-wider text-[var(--sr-primary)]">START TRANSFERRING</span>
+          <h2 class="mt-2 text-2xl font-bold tracking-tight sm:text-4xl">Drop files without the cloud.</h2>
+          <p class="mx-auto mt-3 max-w-lg text-sm leading-relaxed text-[var(--sr-muted)] sm:text-base">
+            Launch Sendrift Web instantly in any browser or install the native app for automatic local discovery.
+          </p>
+          <div class="mt-7 flex flex-wrap justify-center gap-3.5 font-semibold">
+            <a
+              href="/app"
+              class="group sr-btn-glossy sr-btn-pulse inline-flex min-h-11 items-center gap-2 rounded-xl px-6 py-2.5 text-sm font-bold text-[var(--sr-on-primary)] no-underline"
+            >
+              <span>Open Web Workspace</span>
+              <ArrowUpRightIcon size={17} aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            </a>
+            <a
+              href="/download"
+              class="group sr-btn-glossy-ghost inline-flex min-h-11 items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-[var(--sr-ink)] no-underline"
+            >
+              <DownloadSimpleIcon size={17} aria-hidden="true" className="transition-transform duration-200 group-hover:translate-y-0.5" />
+              <span>Download Native</span>
+            </a>
+          </div>
+        </div>
+      </div>
     </section>
   </div>
+  <script>
+    import '@/lib/landingScroll';
+  </script>
 </BaseLayout>
