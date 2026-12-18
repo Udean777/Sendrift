@@ -91,11 +91,21 @@ export function WorkspaceHeader({
       <header className="sr-workspace-header">
         <div className="sr-mobile-header-top">
           <span className="sr-inline sr-mobile-brand">
-            <SendriftLogo size={30} />
+            <SendriftLogo size={26} />
             <span className="sr-brand" aria-hidden="true">Sendrift</span>
           </span>
           <div className="sr-inline sr-mobile-header-actions">
-            {onInstall && <button type="button" className="sr-button" onClick={onInstall}>{installLabel}</button>}
+            {onInstall && (
+              <button
+                type="button"
+                className="sr-icon-button"
+                aria-label={installLabel ?? 'Install app'}
+                title={installLabel ?? 'Install app'}
+                onClick={onInstall}
+              >
+                <Icon name="download" size={18} />
+              </button>
+            )}
             {tab === 'devices' && (
               <button
                 type="button"

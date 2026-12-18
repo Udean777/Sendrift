@@ -432,6 +432,7 @@ private fun ConfirmationTransferPrompt(
                     label = secondaryLabel,
                     background = if (isIncoming) palette.dangerContainer else palette.tonalSurface,
                     foreground = if (isIncoming) palette.onDangerContainer else MaterialTheme.colorScheme.onSurface,
+                    borderColor = if (isIncoming) palette.danger.copy(alpha = 0.35f) else palette.controlBorder,
                     onClick = onSecondary,
                     modifier = Modifier.weight(1f).testTag(secondaryTestTag),
                 )

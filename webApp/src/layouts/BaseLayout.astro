@@ -2,6 +2,7 @@
 import '@/styles/global.css';
 import SiteHeader from '@/components/layout/SiteHeader.astro';
 import SiteFooter from '@/components/layout/SiteFooter.astro';
+import SpaceBackdrop from '@/components/layout/SpaceBackdrop.astro';
 import { DEFAULT_DESCRIPTION, DEFAULT_SITE_URL, SITE_NAME, resolveCanonicalUrl } from '@/lib/seo';
 
 export interface Props {
@@ -32,16 +33,19 @@ const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN?.trim();
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" data-site={!workspace ? 'public' : 'workspace'}>
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="viewport"
+      content={workspace ? 'width=device-width, initial-scale=1, interactive-widget=resizes-content' : 'width=device-width, initial-scale=1'}
+    />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalUrl} />
     <meta name="robots" content={noindex ? 'noindex, nofollow' : 'index, follow'} />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F4EFE6" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#14130E" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f6ee" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101023" />
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={SITE_NAME} />
@@ -68,12 +72,13 @@ const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN?.trim();
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <link rel="manifest" href="/manifest.webmanifest" />
 
-    <script is:inline>
+    <script is:inline define:vars={{ isPublicSite: !workspace }}>
       (() => {
         try {
           const saved = localStorage.getItem('sendrift-theme');
           const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-          if (saved === 'dark' || (!saved && prefersDark)) {
+          const shouldDark = saved === 'dark' || (!saved && (isPublicSite || prefersDark));
+          if (shouldDark) {
             document.documentElement.classList.add('dark');
           }
         } catch (_) {}
@@ -91,11 +96,18 @@ const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN?.trim();
     >
       Skip to content
     </a>
+    {!workspace && <SpaceBackdrop />}
+    {!workspace && <div class="reading-trail" aria-hidden="true"></div>}
     {!workspace && <SiteHeader activeNav={activeNav} />}
-    <main id="main-content" class="flex-1">
+    <main id="main-content" class="relative z-10 flex-1">
       <slot />
     </main>
     {!workspace && <SiteFooter landing={activeNav === 'home'} />}
+    {!workspace && (
+      <script>
+        import '@/lib/siteScroll';
+      </script>
+    )}
     {cfAnalyticsToken && (
       <script
         is:inline

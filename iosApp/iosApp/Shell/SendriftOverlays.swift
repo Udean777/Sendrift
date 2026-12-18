@@ -18,8 +18,8 @@ enum SendriftToastTone {
 
     var background: Color {
         switch self {
-        case .info: return SendriftColors.terracottaContainer
-        case .success: return SendriftColors.sageContainer
+        case .info: return SendriftColors.primaryContainer
+        case .success: return SendriftColors.secondaryContainer
         case .warning: return SendriftColors.amberContainer
         case .error: return SendriftColors.dangerContainer
         }
@@ -27,8 +27,8 @@ enum SendriftToastTone {
 
     var foreground: Color {
         switch self {
-        case .info: return SendriftColors.onTerracottaContainer
-        case .success: return SendriftColors.onSageContainer
+        case .info: return SendriftColors.onPrimaryContainer
+        case .success: return SendriftColors.onSecondaryContainer
         case .warning: return SendriftColors.onAmberContainer
         case .error: return SendriftColors.onDangerContainer
         }
@@ -50,7 +50,7 @@ struct SendriftInteractiveToastBanner: View {
                 .accessibilityHidden(true)
 
             Text(message)
-                .font(.subheadline.weight(.medium))
+                .font(SendriftTypography.body.weight(.medium))
                 .foregroundStyle(tone.foreground)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -77,7 +77,8 @@ struct SendriftInteractiveToastBanner: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(SendriftColors.outline, lineWidth: 1)
+                .strokeBorder(SendriftColors.border, lineWidth: 1)
+                .allowsHitTesting(false)
         )
         .shadow(color: Color.black.opacity(0.14), radius: 12, x: 0, y: 6)
         .frame(maxWidth: 480)
@@ -114,6 +115,7 @@ struct SendriftModalOverlay<ModalContent: View>: View {
     let isPresented: Bool
     var presentation: SendriftModalPresentation = .adaptive
     var dismissible: Bool = true
+    var dialogMaxWidth: CGFloat = 420
     let onDismiss: () -> Void
     @ViewBuilder let content: () -> ModalContent
 
@@ -124,7 +126,8 @@ struct SendriftModalOverlay<ModalContent: View>: View {
         GeometryReader { proxy in
             let useDialog: Bool = {
                 switch presentation {
-                case .dialog, .adaptive: return true
+                case .dialog: return true
+                case .adaptive: return SendriftViewport.resolve(size: proxy.size) != .compact
                 case .sheet: return false
                 }
             }()
@@ -132,8 +135,7 @@ struct SendriftModalOverlay<ModalContent: View>: View {
 
             if isPresented {
                 ZStack(alignment: useDialog ? .center : .bottom) {
-                    Color(red: 31 / 255, green: 36 / 255, blue: 33 / 255)
-                        .opacity(0.44)
+                    SendriftColors.scrim
                         .ignoresSafeArea()
                         .onTapGesture {
                             if dismissible {
@@ -143,91 +145,74 @@ struct SendriftModalOverlay<ModalContent: View>: View {
                         .transition(.opacity)
                         .accessibilityHidden(true)
 
-                    if useDialog {
-                        content()
-                            .frame(maxWidth: 420)
-                            .frame(maxHeight: proxy.size.height * 0.88)
-                            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                            .background(
-                                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                    .fill(SendriftColors.surface)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                    .stroke(SendriftColors.border, lineWidth: 1)
-                            )
-                            .shadow(color: Color.black.opacity(0.24), radius: 24, x: 0, y: 12)
-                            .padding(dialogOuterPadding)
-                            .transition(
-                                reduceMotion
-                                    ? .opacity
-                                    : .opacity.combined(with: .scale(scale: 0.95))
-                            )
-                            .accessibilityAddTraits(.isModal)
-                    } else {
-                        VStack(spacing: 0) {
+                    let shape = UnevenRoundedRectangle(
+                        topLeadingRadius: SendriftMetrics.modalRadius,
+                        bottomLeadingRadius: useDialog ? SendriftMetrics.modalRadius : 0,
+                        bottomTrailingRadius: useDialog ? SendriftMetrics.modalRadius : 0,
+                        topTrailingRadius: SendriftMetrics.modalRadius,
+                        style: .continuous
+                    )
+
+                    VStack(spacing: 0) {
+                        if !useDialog {
                             Capsule()
                                 .fill(SendriftColors.outline.opacity(0.45))
                                 .frame(width: 36, height: 4)
                                 .padding(.top, 10)
                                 .padding(.bottom, 6)
                                 .accessibilityHidden(true)
-
-                            content()
-                                .frame(maxWidth: .infinity)
                         }
-                        .frame(maxWidth: .infinity)
-                        .frame(maxHeight: proxy.size.height * 0.92)
-                        .background(
-                            UnevenRoundedRectangle(
-                                topLeadingRadius: 24,
-                                bottomLeadingRadius: 0,
-                                bottomTrailingRadius: 0,
-                                topTrailingRadius: 24,
-                                style: .continuous
-                            )
-                            .fill(SendriftColors.canvas)
-                            .ignoresSafeArea(edges: .bottom)
-                        )
-                        .overlay(
-                            UnevenRoundedRectangle(
-                                topLeadingRadius: 24,
-                                bottomLeadingRadius: 0,
-                                bottomTrailingRadius: 0,
-                                topTrailingRadius: 24,
-                                style: .continuous
-                            )
-                            .stroke(SendriftColors.border, lineWidth: 1)
-                            .ignoresSafeArea(edges: .bottom)
-                        )
-                        .offset(y: max(0, dragOffsetY))
-                        .gesture(
-                            DragGesture(minimumDistance: 14)
-                                .onChanged { value in
-                                    guard dismissible else { return }
-                                    dragOffsetY = max(0, value.translation.height)
-                                }
-                                .onEnded { value in
-                                    guard dismissible else { return }
-                                    if value.translation.height > 110 {
+                        content()
+                            .frame(maxWidth: .infinity)
+                    }
+                    .frame(maxWidth: useDialog ? dialogMaxWidth : .infinity)
+                    .background {
+                        shape.fill(SendriftColors.surface)
+                            .ignoresSafeArea(edges: useDialog ? [] : .bottom)
+                    }
+                    .overlay {
+                        shape.strokeBorder(SendriftColors.border, lineWidth: 1)
+                            .ignoresSafeArea(edges: useDialog ? [] : .bottom)
+                            .allowsHitTesting(false)
+                    }
+                    .compositingGroup()
+                    .shadow(color: .black.opacity(0.24), radius: 24, y: 12)
+                    .frame(
+                        maxHeight: proxy.size.height * (useDialog ? 0.88 : 0.92),
+                        alignment: useDialog ? .center : .bottom
+                    )
+                    .padding(useDialog ? dialogOuterPadding : 0)
+                    .offset(y: useDialog ? 0 : max(0, dragOffsetY))
+                    .simultaneousGesture(
+                        DragGesture(minimumDistance: 14)
+                            .onChanged { value in
+                                dragOffsetY = max(0, value.translation.height)
+                            }
+                            .onEnded { value in
+                                if value.translation.height > 110 {
+                                    dragOffsetY = 0
+                                    onDismiss()
+                                } else {
+                                    withAnimation(SendriftMotion.snappySpring(reduceMotion: reduceMotion)) {
                                         dragOffsetY = 0
-                                        onDismiss()
-                                    } else {
-                                        withAnimation(SendriftMotion.snappySpring(reduceMotion: reduceMotion)) {
-                                            dragOffsetY = 0
-                                        }
                                     }
                                 }
-                        )
-                        .transition(
-                            reduceMotion
-                                ? .opacity
-                                : .move(edge: .bottom).combined(with: .opacity)
-                        )
-                        .accessibilityAddTraits(.isModal)
-                    }
+                            },
+                        including: !useDialog && dismissible ? .all : .none
+                    )
+                    .transition(
+                        reduceMotion
+                            ? .opacity
+                            : useDialog ? .opacity.combined(with: .scale(scale: 0.95))
+                                        : .move(edge: .bottom).combined(with: .opacity)
+                    )
+                    .accessibilityAddTraits(.isModal)
                 }
             }
+        }
+        .allowsHitTesting(isPresented)
+        .onChange(of: isPresented) { _, presented in
+            if !presented { dragOffsetY = 0 }
         }
         .animation(SendriftMotion.smoothEase(reduceMotion: reduceMotion, duration: SendriftMotion.dialogDuration), value: isPresented)
     }
@@ -247,14 +232,14 @@ struct SendriftAlertModal<BodyContent: View>: View {
     var body: some View {
         SendriftModalOverlay(
             isPresented: isPresented,
-            presentation: .dialog,
+            presentation: .adaptive,
             dismissible: true,
             onDismiss: onDismiss
         ) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .center, spacing: 12) {
                     Text(title)
-                        .font(.title3.weight(.bold))
+                        .font(SendriftTypography.brand)
                         .foregroundStyle(SendriftColors.inkPrimary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityAddTraits(.isHeader)
@@ -283,28 +268,28 @@ struct SendriftAlertModal<BodyContent: View>: View {
                         onDismiss()
                     } label: {
                         Text(cancelLabel)
-                            .font(.subheadline.weight(.semibold))
+                            .font(SendriftTypography.navigation)
                             .frame(maxWidth: .infinity)
                             .frame(minHeight: 44)
                             .foregroundStyle(SendriftColors.inkPrimary)
                             .background(Capsule().fill(SendriftColors.tonalSurface))
                     }
-                    .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.97))
+                    .buttonStyle(SendriftTactileButtonStyle(highlightsOnHover: true))
 
                     Button {
                         SendriftHaptics.notify(destructive ? .warning : .success)
                         onConfirm()
                     } label: {
                         Text(confirmLabel)
-                            .font(.subheadline.weight(.semibold))
+                            .font(SendriftTypography.navigation)
                             .frame(maxWidth: .infinity)
                             .frame(minHeight: 44)
-                            .foregroundStyle(destructive ? SendriftColors.onDangerContainer : SendriftColors.onTerracotta)
+                            .foregroundStyle(destructive ? SendriftColors.onDanger : SendriftColors.onPrimary)
                             .background(
-                                Capsule().fill(destructive ? SendriftColors.dangerContainer : SendriftColors.terracotta)
+                                Capsule().fill(destructive ? SendriftColors.danger : SendriftColors.primary)
                             )
                     }
-                    .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.97))
+                    .buttonStyle(SendriftTactileButtonStyle(highlightsOnHover: true))
                 }
                 .padding(.top, 2)
             }

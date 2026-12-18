@@ -1,4 +1,5 @@
-import { useCallback, useRef, useState } from 'react';
+import { MotionConfig, motion } from 'motion/react';
+import { useCallback, useState } from 'react';
 import {
   getLiveTransferMetrics,
   isTransferApprovalPending,
@@ -9,16 +10,14 @@ import { DevicesPanel } from '../devices/DevicesPanel';
 import { HistoryPanel } from '../history/HistoryPanel';
 import { isPrivateRelaySupported } from '../../../lib/webrtc/privateRelay';
 import { SendriftModal, SendriftToastViewport } from './SendriftOverlays';
-import { SettingsModal } from '../modals/SettingsModal';
-import { TransferPanel, TransferStrip } from '../transfer/TransferPanel';
+import { SettingsModal, type SettingsTab } from '../modals/SettingsModal';
+import { TransferPanel } from '../transfer/TransferPanel';
 import { WorkspaceErrorBoundary } from './WorkspaceErrorBoundary';
-import { WorkspaceHeader } from './WorkspaceHeader';
-import { type AppTab, WORKSPACE_TABS, WorkspaceSidebar } from './WorkspaceSidebar';
+import { type AppTab, WORKSPACE_TABS } from './WorkspaceSidebar';
 import { Icon } from '../common/WorkspaceUI';
 import { useRoomNavigation } from '../hooks/useRoomNavigation';
 import { useSendriftWorkspace } from '../hooks/useSendriftWorkspace';
 import { promptNativeInstall } from '../../../lib/pwa/installPrompt';
-import { applyServiceWorkerUpdate } from '../../../lib/pwa/serviceWorker';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import { useToastQueue } from '../hooks/useToastQueue';
 
@@ -29,19 +28,24 @@ export interface SendriftWebAppProps {
 export function SendriftWebApp(props: SendriftWebAppProps) {
   return (
     <WorkspaceErrorBoundary>
-      <SendriftWorkspace {...props} />
+      <MotionConfig reducedMotion="user">
+        <SendriftWorkspace {...props} />
+      </MotionConfig>
     </WorkspaceErrorBoundary>
   );
 }
 
 function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
   const [tab, setTab] = useState<AppTab>('devices');
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [draft, setDraft] = useState(0);
   const [discoveryPaused, setDiscoveryPaused] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('device');
 
-  const showSidebarBtnRef = useRef<HTMLButtonElement>(null);
-  const hideSidebarBtnRef = useRef<HTMLButtonElement>(null);
+  const openSettings = useCallback((initialTab: SettingsTab = 'device') => {
+    setSettingsTab(initialTab);
+    setSettingsOpen(true);
+  }, []);
 
   const toastQueue = useToastQueue();
   const handleAutoOpenTransferTab = useCallback(() => setTab('transfer'), []);
@@ -62,42 +66,21 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
 
   const connected = workspace.connectionStatus === 'connected';
   const busy = isTransferBusy(workspace.transferState);
-  const { strategy, waitingWorker } = usePwaInstall();
+  const { strategy } = usePwaInstall();
   const [showInstallGuide, setShowInstallGuide] = useState(false);
-  const [updating, setUpdating] = useState(false);
-  const [readyToReload, setReadyToReload] = useState(false);
-  const busyRef = useRef(busy);
-  busyRef.current = busy;
 
   const safariGuide = strategy === 'ios-safari' || strategy === 'mac-safari';
   const guideTitle = strategy === 'mac-safari' ? 'Add to Dock' : 'Add to Home Screen';
   const installAvailable = strategy === 'native-prompt' || safariGuide;
-  const onInstall = installAvailable ? () => {
-    if (strategy === 'native-prompt') void promptNativeInstall();
-    else setShowInstallGuide(true);
-  } : undefined;
-
-  async function onUpdate() {
-    if (busyRef.current || updating) return;
-    if (readyToReload) {
-      window.location.reload();
-      return;
-    }
-    if (!waitingWorker) return;
-    setUpdating(true);
-    const applied = await applyServiceWorkerUpdate(waitingWorker);
-    setUpdating(false);
-    if (applied) {
-      if (busyRef.current) setReadyToReload(true);
-      else window.location.reload();
-    } else {
-      toastQueue.showToast('The update could not be applied. Try again in a moment.', 'info');
-    }
-  }
+  const onInstall = installAvailable
+    ? () => {
+        if (strategy === 'native-prompt') void promptNativeInstall();
+        else setShowInstallGuide(true);
+      }
+    : undefined;
 
   const workspaceApproval = isTransferApprovalPending(workspace.transferState);
-  const activeTransferCount =
-    workspace.transferState.kind === 'Transferring' || workspaceApproval ? 1 : 0;
+  const activeTransferCount = workspace.transferState.kind === 'Transferring' || workspaceApproval ? 1 : 0;
   const liveTransferMetrics = getLiveTransferMetrics(workspace.transferState);
   const showTransferSatellite = liveTransferMetrics !== null && tab !== 'transfer';
 
@@ -110,16 +93,11 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
         : workspace.connectionStatus === 'disconnected'
           ? 'Disconnected'
           : 'Connecting';
-  const sidebarStatusLabel = discoveryPaused
-    ? 'Paused'
-    : connected
-      ? 'Connected'
-      : workspace.connectionStatus === 'reconnecting'
-        ? 'Reconnecting'
-        : workspace.connectionStatus === 'disconnected'
-          ? 'Disconnected'
-          : 'Connecting';
-  const networkLabel = room.privateRoom ? 'Private room' : room.activeRoomCode ? `Room ${room.activeRoomCode}` : 'Local network';
+  const networkLabel = room.privateRoom
+    ? 'Private room'
+    : room.activeRoomCode
+      ? `Room ${room.activeRoomCode}`
+      : 'Local network';
   const recent = workspace.historyRecords.find((record) => record.status === 'COMPLETED');
 
   const handleRefreshDiscovery = () => {
@@ -127,99 +105,74 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
     workspace.switchRoom(room.activeRoomCode);
   };
 
-  const handleToggleSidebar = (open: boolean) => {
-    setSidebarOpen(open);
-    window.requestAnimationFrame(() => {
-      if (open) {
-        hideSidebarBtnRef.current?.focus();
-      } else {
-        showSidebarBtnRef.current?.focus();
-      }
-    });
-  };
-
   return (
-    <div className="sr-workspace" data-view={tab} data-sidebar-open={sidebarOpen}>
-      <h1 className="sr-only">Sendrift</h1>
-      <WorkspaceSidebar
-        open={sidebarOpen}
-        tab={tab}
-        deviceName={workspace.deviceName}
-        networkLabel={networkLabel}
-        connected={connected}
-        discoveryPaused={discoveryPaused}
-        sidebarStatusLabel={sidebarStatusLabel}
-        peerCount={workspace.peers.length}
-        activeTransferCount={activeTransferCount}
-        busy={busy}
-        hideSidebarBtnRef={hideSidebarBtnRef}
-        onSelectTab={setTab}
-        onToggleSidebar={handleToggleSidebar}
-        onOpenSettings={() => setSettingsOpen(true)}
-        onToggleDiscoveryPaused={() => setDiscoveryPaused((paused) => !paused)}
-        onRefreshDiscovery={handleRefreshDiscovery}
-      />
-
+    <div className="sr-workspace station" data-view={tab}>
       <div className="sr-workspace-column">
-        <WorkspaceHeader
-          onInstall={onInstall}
-          installLabel={safariGuide ? 'How to install' : 'Install app'}
-          tab={tab}
-          sidebarOpen={sidebarOpen}
-          deviceName={workspace.deviceName}
-          networkLabel={networkLabel}
-          darkTheme={workspace.darkTheme}
-          connected={connected}
-          discoveryPaused={discoveryPaused}
-          discoveryLabel={discoveryLabel}
-          busy={busy}
-          showSidebarBtnRef={showSidebarBtnRef}
-          onShowSidebar={() => handleToggleSidebar(true)}
-          onOpenSettings={() => setSettingsOpen(true)}
-          onToggleTheme={workspace.toggleTheme}
-          onToggleDiscoveryPaused={() => setDiscoveryPaused((paused) => !paused)}
-          onRefreshDiscovery={handleRefreshDiscovery}
-        />
-        {!busy && (waitingWorker || updating || readyToReload) && (
-          <div className="sr-inline self-center gap-2 p-2" role="status">
-            <span>{updating ? 'Updating Sendrift…' : 'Update available'}</span>
-            <button type="button" className="sr-button" disabled={updating} onClick={() => void onUpdate()}>
-              Reload
+        <header className="station-bar">
+          <h1>
+            <a href="/">
+              <img src="/favicon.svg" alt="" width="36" height="36" />
+              Sendrift
+            </a>
+          </h1>
+          <nav aria-label="Workspace">
+            {WORKSPACE_TABS.map((item) => (
+              <button
+                key={item.id}
+                aria-current={tab === item.id ? 'page' : undefined}
+                onClick={() => setTab(item.id)}
+              >
+                {tab === item.id && (
+                  <motion.span
+                    aria-hidden="true"
+                    layoutId="workspace-tab"
+                    className="mode-marker"
+                    transition={{ type: 'spring', stiffness: 410, damping: 34 }}
+                  />
+                )}
+                <Icon name={item.icon} size={18} />
+                {item.id === 'devices' ? 'Share' : item.label}
+                {item.id === 'transfer' &&
+                  (showTransferSatellite ? liveTransferMetrics.label : activeTransferCount ? ' (1)' : '')}
+              </button>
+            ))}
+          </nav>
+          <div>
+            {onInstall && (
+              <button onClick={onInstall} aria-label={safariGuide ? 'How to install' : 'Install app'}>
+                <Icon name="download" size={20} />
+              </button>
+            )}
+            <button
+              onClick={workspace.toggleTheme}
+              aria-label={workspace.darkTheme ? 'Switch to light theme' : 'Switch to dark theme'}
+            >
+              <Icon name={workspace.darkTheme ? 'light_mode' : 'dark_mode'} size={20} />
+            </button>
+            <button aria-label="Settings" onClick={() => openSettings()}>
+              <Icon name="settings" size={21} />
             </button>
           </div>
-        )}
-
+        </header>
         <div className="sr-main" id="workspace-content">
-          {tab === 'devices' && (
-            <div key="devices" className="sr-nearby-layout sr-panel-enter">
-              <div className="sr-split-left">
-                <DevicesPanel
-                  peers={workspace.peers}
-                  paused={discoveryPaused}
-                  connectionStatus={workspace.connectionStatus}
-                  roomCode={room.privateRoom ? 'Private' : room.activeRoomCode}
-                  busy={busy}
-                  onOpenSettings={() => setSettingsOpen(true)}
-                  onSendItems={workspace.prepareSend}
-                />
-                <div className="sr-mobile-only">
-                  <TransferStrip state={workspace.transferState} onOpen={() => setTab('transfer')} />
-                </div>
-              </div>
-              <aside className="sr-split-right" aria-label="Active and recent transfers">
-                <TransferPanel
-                  inline
-                  state={workspace.transferState}
-                  recent={recent}
-                  recentRecords={workspace.historyRecords}
-                  onCancel={workspace.cancelActive}
-                  onReset={workspace.resetToIdle}
-                  onNavigateDevices={() => setTab('devices')}
-                  onNavigateHistory={() => setTab('history')}
-                />
-              </aside>
+          <div hidden={tab !== 'devices'}>
+            <div className="station-identity">
+              <button onClick={() => openSettings()}>{workspace.deviceName}</button>
+              <button onClick={() => openSettings('connection')}>{networkLabel}</button>
             </div>
-          )}
+            <DevicesPanel
+              key={draft}
+              peers={workspace.peers}
+              paused={discoveryPaused}
+              connectionStatus={workspace.connectionStatus}
+              discoveryLabel={discoveryLabel}
+              busy={busy}
+              onToggleDiscoveryPaused={() => setDiscoveryPaused(!discoveryPaused)}
+              onRefreshDiscovery={handleRefreshDiscovery}
+              onOpenSettings={() => openSettings('connection')}
+              onSendItems={workspace.prepareSend}
+            />
+          </div>
           {tab === 'transfer' && (
             <div key="transfer" className="sr-panel-container sr-panel-enter">
               <TransferPanel
@@ -244,52 +197,6 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
             </div>
           )}
         </div>
-
-        <div className="sr-dock-wrap">
-          <div className="sr-dock-row">
-            <nav
-              className={`sr-workspace-nav ${showTransferSatellite ? 'sr-nav-compact' : ''}`}
-              aria-label="Mobile navigation"
-            >
-              {WORKSPACE_TABS.map((item) => {
-                const active = tab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-current={active ? 'page' : undefined}
-                    aria-label={
-                      item.id === 'transfer' && activeTransferCount > 0
-                        ? `${item.label}, ${activeTransferCount} active`
-                        : item.label
-                    }
-                    onClick={() => setTab(item.id)}
-                  >
-                    <Icon name={active ? item.activeIcon : item.icon} size={18} />
-                    <span className="sr-nav-lbl">{item.label}</span>
-                    {item.id === 'transfer' && activeTransferCount > 0 && !showTransferSatellite && (
-                      <span className="sr-nav-count sr-numbers" aria-label={`${activeTransferCount} active`}>
-                        {activeTransferCount}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
-
-            {showTransferSatellite && liveTransferMetrics && (
-              <button
-                type="button"
-                className="sr-dock-satellite"
-                aria-label={`Open active transfer (${liveTransferMetrics.label})`}
-                onClick={() => setTab('transfer')}
-              >
-                <Icon name={liveTransferMetrics.isIncoming ? 'download' : 'upload'} size={16} />
-                <span className="sr-dock-satellite-pct sr-numbers">{liveTransferMetrics.label}</span>
-              </button>
-            )}
-          </div>
-        </div>
       </div>
 
       <SendriftToastViewport
@@ -303,37 +210,66 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
       <SendriftModal
         open={showInstallGuide && !workspaceApproval}
         titleId="workspace-pwa-install"
+        variant="sheet"
         onClose={() => setShowInstallGuide(false)}
         closeOnBackdrop
       >
-        <div className="sr-form">
-          <div className="sr-between">
-            <h2 id="workspace-pwa-install" className="sr-headline">{guideTitle}</h2>
-            <button type="button" className="sr-icon-button" aria-label="Close installation instructions" onClick={() => setShowInstallGuide(false)}>
-              <Icon name="close" />
+        <div className="sr-modal-shell">
+          <header className="sr-modal-header">
+            <div className="sr-column sr-modal-heading">
+              <h2 id="workspace-pwa-install" className="sr-headline">
+                {guideTitle}
+              </h2>
+              <span className="sr-small sr-muted">Install Sendrift as a standalone app</span>
+            </div>
+            <button
+              type="button"
+              className="sr-icon-button sr-modal-close"
+              aria-label="Close installation instructions"
+              onClick={() => setShowInstallGuide(false)}
+            >
+              <Icon name="close" size={18} />
             </button>
+          </header>
+          <div className="sr-modal-body">
+            <SafariInstallInstructions mac={strategy === 'mac-safari'} />
           </div>
-          <SafariInstallInstructions mac={strategy === 'mac-safari'} />
+          <footer className="sr-modal-footer">
+            <button type="button" className="sr-button sr-primary" onClick={() => setShowInstallGuide(false)}>
+              Got it
+            </button>
+          </footer>
         </div>
       </SendriftModal>
 
       <SettingsModal
-        installAction={safariGuide ? (
-          <details className="sr-section">
-            <summary className="cursor-pointer font-semibold">How to install</summary>
-            <SafariInstallInstructions mac={strategy === 'mac-safari'} />
-          </details>
-        ) : onInstall && <button type="button" className="sr-button" onClick={onInstall}>Install app</button>}
+        installAction={
+          safariGuide ? (
+            <details className="sr-section">
+              <summary className="cursor-pointer font-semibold">How to install</summary>
+              <SafariInstallInstructions mac={strategy === 'mac-safari'} />
+            </details>
+          ) : (
+            onInstall && (
+              <button type="button" className="sr-button" onClick={onInstall}>
+                Install app
+              </button>
+            )
+          )
+        }
         open={settingsOpen && !workspaceApproval}
+        initialTab={settingsTab}
         editingName={workspace.editingName}
         networkLabel={networkLabel}
         roomMode={room.roomMode}
         roomCodeInput={room.roomCodeInput}
+        inviteCode={room.inviteCode}
         canCopyInvite={Boolean(room.inviteQr || (room.activeRoomCode && !room.privateRoom))}
         inviteQr={room.inviteQr}
         privateRelayEnabled={workspace.privateRelayEnabled && isPrivateRelaySupported(signalingUrl)}
-        onCopyInviteCode={room.copyInviteCode}
+        onCopyInviteCode={() => void room.copyInviteCode()}
         inviteCopied={room.inviteCopied}
+        codeCopied={room.codeCopied}
         darkTheme={workspace.darkTheme}
         busy={busy}
         onClose={() => setSettingsOpen(false)}
@@ -353,6 +289,8 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
         deviceOs={workspace.deviceOs}
         onConfirmSend={() => {
           setSettingsOpen(false);
+          setDraft((value) => value + 1);
+          setTab('transfer');
           workspace.confirmSend();
         }}
         onCancelConfirmingSend={workspace.cancelConfirmingSend}
@@ -360,6 +298,7 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
         onCompressStagedItems={workspace.compressStagedItems}
         onAcceptIncoming={() => {
           setSettingsOpen(false);
+          setTab('transfer');
           workspace.acceptIncoming();
         }}
         onDeclineIncoming={workspace.declineIncoming}
@@ -373,15 +312,24 @@ function SafariInstallInstructions({ mac }: { mac: boolean }) {
   if (mac) {
     return (
       <ol className="list-decimal space-y-1 pl-5">
-        <li>In Safari on macOS Sonoma 14 or later, choose <strong>File → Add to Dock</strong>.</li>
-        <li>Click <strong>Add</strong>, then open Sendrift from the Dock.</li>
+        <li>
+          In Safari on macOS Sonoma 14 or later, choose <strong>File → Add to Dock</strong>.
+        </li>
+        <li>
+          Click <strong>Add</strong>, then open Sendrift from the Dock.
+        </li>
       </ol>
     );
   }
   return (
     <ol className="list-decimal space-y-1 pl-5">
-      <li>Open this page in Safari and tap <strong>Share</strong>. On iPhone, you may find it in the page menu.</li>
-      <li>Tap <strong>Add to Home Screen</strong> under <strong>View More</strong> if needed, turn on <strong>Open as Web App</strong> if offered, then tap <strong>Add</strong>.</li>
+      <li>
+        Open this page in Safari and tap <strong>Share</strong>. On iPhone, you may find it in the page menu.
+      </li>
+      <li>
+        Tap <strong>Add to Home Screen</strong> under <strong>View More</strong> if needed, turn on{' '}
+        <strong>Open as Web App</strong> if offered, then tap <strong>Add</strong>.
+      </li>
     </ol>
   );
 }

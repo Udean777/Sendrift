@@ -13,12 +13,6 @@ struct iOSApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView(dispatch: notifications.dispatch)
-                .onOpenURL { url in
-                    let raw = url.absoluteString
-                    if raw.contains("#invite=") || raw.contains("room=") || raw.contains("SD2") {
-                        notifications.dispatch(SendriftActionSetRelayRoom(code: raw))
-                    }
-                }
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             switch phase {

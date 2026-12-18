@@ -3,9 +3,6 @@ package id.sendrift.com.desktop.ui.transfer
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,7 +34,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,7 +44,6 @@ import id.sendrift.com.desktop.ui.DesktopMotion
 import id.sendrift.com.desktop.ui.DesktopThemeExtras
 import id.sendrift.com.desktop.ui.SendriftCard
 import id.sendrift.com.desktop.ui.StatusPill
-import id.sendrift.com.desktop.ui.desktopInteractive
 import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.domain.TransferSession
@@ -457,52 +451,19 @@ internal fun PillButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val hovered by interactionSource.collectIsHoveredAsState()
-    val alpha = if (enabled) 1f else 0.5f
-    val bg by animateColorAsState(
-        targetValue =
-            if (enabled && hovered) {
-                background.copy(alpha = 0.88f)
-            } else {
-                background.copy(alpha = alpha)
-            },
-        animationSpec = DesktopMotion.colorSpec(),
-        label = "pillBtnBg",
+    val palette = DesktopThemeExtras.palette
+    val isPrimary = background == MaterialTheme.colorScheme.primary || background == palette.terracotta
+    val isDanger = background == palette.dangerContainer || background == palette.danger
+    id.sendrift.com.desktop.ui.DesktopPillButton(
+        label = label,
+        background = background,
+        foreground = foreground,
+        onClick = onClick,
+        modifier = modifier,
+        icon = icon,
+        borderColor = if (!isPrimary && !isDanger) palette.controlBorder else null,
+        enabled = enabled,
     )
-    Row(
-        modifier =
-            modifier
-                .heightIn(min = 44.dp)
-                .desktopInteractive(interactionSource, CircleShape, enabled = enabled, pressedScale = 0.97f)
-                .clip(CircleShape)
-                .background(bg)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = androidx.compose.material3.ripple(),
-                    enabled = enabled,
-                    role = Role.Button,
-                    onClick = onClick,
-                ).padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = foreground,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = foreground,
-            maxLines = 1,
-        )
-    }
 }
 
 @Composable

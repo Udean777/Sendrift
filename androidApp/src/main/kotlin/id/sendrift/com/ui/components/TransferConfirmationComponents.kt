@@ -22,10 +22,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.presentation.formatBytes
@@ -165,20 +163,14 @@ internal fun VerificationDetails(
                     modifier =
                         Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .background(palette.terracottaContainer)
                             .padding(vertical = 12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = digit.toString(),
-                        style =
-                            MaterialTheme.typography.headlineLarge.copy(
-                                fontSize = 32.sp,
-                                lineHeight = 38.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFeatureSettings = "tnum",
-                            ),
+                        style = SendriftThemeExtras.verificationDigitStyle,
                         color = palette.onTerracottaContainer,
                     )
                 }

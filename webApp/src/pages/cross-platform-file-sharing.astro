@@ -49,13 +49,13 @@ const schemas = [
       <div class="flex flex-wrap gap-3 pt-2">
         <a
           href="/app"
-          class="inline-flex min-h-11 items-center rounded-lg bg-[var(--sr-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--sr-on-primary)] no-underline transition hover:opacity-90"
+          class="sr-btn-glossy inline-flex min-h-11 items-center rounded-xl px-5 py-2.5 text-sm font-bold text-[var(--sr-on-primary)] no-underline"
         >
           Open Sendrift Web
         </a>
         <a
           href="/download"
-          class="inline-flex min-h-11 items-center rounded-lg border border-[var(--sr-control-border)] bg-[var(--sr-surface-variant)] px-5 py-2.5 text-sm font-semibold text-[var(--sr-ink)] no-underline transition hover:border-[var(--sr-primary)]"
+          class="sr-btn-glossy-ghost inline-flex min-h-11 items-center rounded-xl px-5 py-2.5 text-sm font-semibold text-[var(--sr-ink)] no-underline"
         >
           Download for desktop & Android
         </a>
@@ -85,7 +85,7 @@ const schemas = [
             'Create an expiring private invitation in Sendrift Web and share the link, code, or QR code to transfer with end-to-end encryption.',
           ],
         ].map(([heading, body]) => (
-          <div class="rounded-2xl border border-[var(--sr-border)] bg-[var(--sr-surface)] p-6">
+          <div class="sr-spotlight-card rounded-2xl p-6">
             <h3 class="text-lg font-semibold text-[var(--sr-ink)]">{heading}</h3>
             <p class="mt-2 leading-relaxed text-[var(--sr-muted)]">{body}</p>
           </div>
@@ -97,12 +97,12 @@ const schemas = [
       <h2 id="cp-faq-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">
         Frequently asked questions
       </h2>
-      <div class="mt-4">
+      <div class="mt-5 space-y-3">
         {faqs.map(({ question, answer }) => (
-          <details class="border-b border-[var(--sr-border)]">
-            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 py-5 font-semibold">
+          <details class="sr-faq-item sr-spotlight-card group rounded-2xl px-5">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-semibold">
               {question}
-              <span class="text-xl text-[var(--sr-muted)]" aria-hidden="true">+</span>
+              <span class="font-mono text-lg text-[var(--sr-muted)] group-open:text-[var(--sr-primary)]" aria-hidden="true">+</span>
             </summary>
             <p class="pb-5 leading-relaxed text-[var(--sr-muted)]">{answer}</p>
           </details>

@@ -1,5 +1,27 @@
 ---
+import { ArrowLeftIcon, ArrowUpRightIcon } from '@phosphor-icons/react/ssr';
 import BaseLayout from '@/layouts/BaseLayout.astro';
+
+const quickRoutes = [
+  {
+    code: '01',
+    title: 'Sendrift Web',
+    description: 'Send files, photos, notes, and links straight from your browser.',
+    href: '/app',
+  },
+  {
+    code: '02',
+    title: 'Download apps',
+    description: 'Get Sendrift for Android, macOS, Windows, and Linux.',
+    href: '/download',
+  },
+  {
+    code: '03',
+    title: 'How it works',
+    description: 'See how local discovery, direct P2P, and private rooms connect.',
+    href: '/how-it-works',
+  },
+];
 ---
 
 <BaseLayout
@@ -7,17 +29,273 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
   description="Find downloads, transfer instructions, and Sendrift Web on the homepage."
   noindex
 >
-  <section class="mx-auto grid min-h-[55vh] max-w-5xl place-items-center px-4 py-12 sm:px-6">
-    <div class="w-full max-w-2xl text-center">
-      <p class="mb-5 font-mono text-lg font-semibold text-[var(--sr-primary)]">Error 404</p>
-      <h1 class="font-semibold text-[clamp(2.5rem,6vw,4.5rem)] leading-[1.05] tracking-[-0.045em]">Page not found</h1>
-      <p class="mx-auto mt-5 max-w-sm text-xl leading-snug text-pretty text-[var(--sr-muted)]">
-        Check the address or head back to the Sendrift homepage.
+  <section class="not-found-hero">
+    <div class="not-found-copy">
+      <span class="not-found-badge">
+        <span class="not-found-dot" aria-hidden="true"></span>
+        404 · OFF ORBIT
+      </span>
+      <h1>
+        <span class="sr-only">Error 404. Page not found. </span>
+        Signal lost<br />in <em>space.</em>
+      </h1>
+      <p>
+        We couldn’t find that page on this network. Check the address, head back home, or open Sendrift Web to start sharing.
       </p>
-      <div class="mt-7 flex justify-center flex-wrap gap-3">
-        <a href="/" class="inline-flex min-h-11 items-center rounded-lg bg-[var(--sr-primary)] px-4 py-2 text-sm font-semibold text-[var(--sr-on-primary)] no-underline transition hover:opacity-90 active:scale-[0.97]">Go to homepage</a>
-        <a href="/app" class="inline-flex min-h-11 items-center rounded-lg border border-[var(--sr-control-border)] px-4 py-2 text-sm font-semibold no-underline transition-colors hover:bg-[var(--sr-surface-variant)]">Open Sendrift Web</a>
+      <div class="launch-actions">
+        <a href="/app" class="sr-btn-glossy">
+          Open Sendrift Web
+          <ArrowUpRightIcon size={20} aria-hidden="true" />
+        </a>
+        <a href="/" class="sr-btn-glossy-ghost">
+          <ArrowLeftIcon size={18} aria-hidden="true" />
+          Go to homepage
+        </a>
       </div>
     </div>
+
+    <div class="not-found-visual" data-drift-404 aria-hidden="true">
+      <span class="not-found-backdrop-code">404</span>
+      <img
+        src="/courier.svg"
+        width="360"
+        height="307"
+        alt=""
+        class="not-found-courier"
+      />
+    </div>
   </section>
+
+  <div class="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
+    <nav class="not-found-routes" aria-label="Popular destinations">
+      {quickRoutes.map((route) => (
+        <a href={route.href} class="sr-spotlight-card not-found-route-card">
+          <span class="not-found-route-code" aria-hidden="true">{route.code}</span>
+          <span class="not-found-route-title">
+            {route.title}
+            <ArrowUpRightIcon size={16} aria-hidden="true" />
+          </span>
+          <span class="not-found-route-desc">{route.description}</span>
+        </a>
+      ))}
+    </nav>
+  </div>
 </BaseLayout>
+
+<script>
+  import { animate, springValue } from 'motion';
+
+  const stage = document.querySelector<HTMLElement>('[data-drift-404]');
+  const courier = stage?.querySelector<HTMLImageElement>('.not-found-courier');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+  if (stage && courier && !reduced.matches) {
+    const px = springValue<number>(0, { stiffness: 140, damping: 18 });
+    const py = springValue<number>(0, { stiffness: 140, damping: 18 });
+
+    const sync = () => {
+      courier.style.transform = `translate3d(${px.get() * 14}px, ${py.get() * 10}px, 0) rotate(${px.get() * 4}deg)`;
+    };
+    px.on('change', sync);
+    py.on('change', sync);
+
+    stage.addEventListener('pointermove', (event) => {
+      if (event.pointerType === 'touch') return;
+      const box = stage.getBoundingClientRect();
+      px.set((2 * (event.clientX - box.left)) / box.width - 1);
+      py.set((2 * (event.clientY - box.top)) / box.height - 1);
+    });
+    stage.addEventListener('pointerleave', () => {
+      px.set(0);
+      py.set(0);
+    });
+    stage.addEventListener('click', () => {
+      animate(courier, { scale: [1, 1.06, 1] }, { type: 'spring', stiffness: 360, damping: 18 });
+    });
+  }
+</script>
+
+<style>
+  .not-found-hero {
+    max-width: 72rem;
+    margin: auto;
+    display: grid;
+    grid-template-columns: 1.08fr 1fr;
+    align-items: center;
+    gap: 2rem;
+    padding: clamp(2.5rem, 6vw, 5rem) 1.5rem clamp(2rem, 4vw, 3.5rem);
+  }
+
+  .not-found-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.9rem;
+    border-radius: 9999px;
+    background: var(--sr-primary-container);
+    color: var(--sr-on-primary-container);
+    font: 600 0.78rem/1 var(--font-mono);
+    letter-spacing: 0.06em;
+  }
+
+  .not-found-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 9999px;
+    background: var(--sr-secondary);
+  }
+
+  .not-found-copy h1 {
+    margin-top: 1.15rem;
+    font-size: clamp(3rem, 6vw, 4.7rem);
+    letter-spacing: -0.06em;
+    line-height: 1.02;
+    font-weight: 800;
+  }
+
+  .not-found-copy em {
+    color: var(--sr-primary);
+    font-style: normal;
+  }
+
+  .not-found-copy p {
+    max-width: 29rem;
+    margin: 1.35rem 0 1.85rem;
+    color: var(--sr-muted);
+    font-size: 1.1rem;
+    line-height: 1.65;
+  }
+
+  .not-found-visual {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 320px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .not-found-backdrop-code {
+    position: absolute;
+    font: 800 clamp(7rem, 16vw, 11.5rem)/1 var(--font-mono);
+    letter-spacing: -0.06em;
+    color: var(--sr-primary);
+    opacity: 0.11;
+    pointer-events: none;
+  }
+
+  .not-found-courier {
+    position: relative;
+    width: min(86%, 360px);
+    height: auto;
+    will-change: transform;
+  }
+
+  .not-found-routes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    border-top: 1px solid var(--sr-border);
+    padding-top: 2rem;
+  }
+
+  .not-found-route-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding: 1.25rem;
+    text-decoration: none;
+    color: inherit;
+    transition: border-color 160ms ease-out, transform 160ms ease-out;
+  }
+
+  .not-found-route-card:hover {
+    transform: translateY(-2px);
+  }
+
+  .not-found-route-code {
+    font: 600 0.85rem/1 var(--font-mono);
+    color: var(--sr-primary);
+  }
+
+  .not-found-route-title {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--sr-ink);
+  }
+
+  .not-found-route-desc {
+    font-size: 0.92rem;
+    line-height: 1.55;
+    color: var(--sr-muted);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .not-found-dot {
+      animation: nf-pulse 2.2s ease-in-out infinite;
+    }
+
+    .not-found-visual {
+      animation: nf-float 5.4s ease-in-out infinite;
+    }
+  }
+
+  @keyframes nf-pulse {
+    0%, 100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.45;
+      transform: scale(0.85);
+    }
+  }
+
+  @keyframes nf-float {
+    0%, 100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-10px);
+    }
+  }
+
+  @media (max-width: 800px) {
+    .not-found-hero {
+      grid-template-columns: 1fr;
+      text-align: center;
+      padding: 2.25rem 1.25rem 1.5rem;
+      gap: 1.25rem;
+    }
+
+    .not-found-copy {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .not-found-copy p {
+      margin: 1rem auto 1.5rem;
+      font-size: 1rem;
+    }
+
+    .not-found-visual {
+      order: -1;
+      min-height: 220px;
+    }
+
+    .not-found-courier {
+      width: min(70%, 240px);
+    }
+
+    .not-found-routes {
+      grid-template-columns: 1fr;
+      padding-top: 1.5rem;
+    }
+  }
+</style>

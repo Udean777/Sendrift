@@ -4,269 +4,131 @@ import Shared
 struct CompactShellView: View {
     let state: SendriftUiState
     let isTransferActive: Bool
-    let recentCompleted: TransferHistoryRecord?
-    let localDeviceName: String
+    let recentTransfers: [TransferHistoryRecord]
+    let transferEndNotice: TransferEndNotice?
     let effectiveDark: Bool
     let reduceMotion: Bool
     @Binding var selectedTab: SendriftTab
-    @Binding var themeOverride: ColorScheme?
-    let dockTabNamespace: Namespace.ID
+    let onToggleAppearance: () -> Void
+    let onOpenSettings: (SettingsTab) -> Void
     let dispatch: (SendriftAction) -> Void
     var onCheckUpdates: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 0) {
-            compactHeader
+            header
 
-            ZStack(alignment: .bottom) {
-                Group {
-                    switch selectedTab {
-                    case .nearby:
-                        NearbyDevicesView(
-                            state: state,
-                            isTransferActive: isTransferActive,
-                            viewport: .compact,
-                            sidebarOpen: false,
-                            showDockedStrip: true,
-                            bottomPadding: 92,
-                            onOpenTransfers: {
-                                withAnimation(SendriftMotion.smoothEase(reduceMotion: reduceMotion)) {
-                                    selectedTab = .queue
-                                }
-                            },
-                            onAction: dispatch
-                        )
-                    case .queue:
-                        ActiveTransferView(
-                            transferState: state.transferState,
-                            recent: recentCompleted,
-                            inline: false,
-                            bottomPadding: 92,
-                            onAction: dispatch,
-                            onNavigateToNearby: {
-                                withAnimation(SendriftMotion.smoothEase(reduceMotion: reduceMotion)) {
-                                    selectedTab = .nearby
-                                }
-                            },
-                            onNavigateToHistory: {
-                                withAnimation(SendriftMotion.smoothEase(reduceMotion: reduceMotion)) {
-                                    selectedTab = .history
-                                }
-                            }
-                        )
-                    case .history:
-                        HistoryView(
-                            historyRecords: state.historyRecords,
-                            searchQuery: state.searchQuery,
-                            selectedStatusFilter: state.selectedStatusFilter,
-                            bottomPadding: 92,
-                            onAction: dispatch
-                        )
-                    }
+            Group {
+                switch selectedTab {
+                case .nearby:
+                    NearbyDevicesView(
+                        state: state,
+                        isTransferActive: isTransferActive,
+                        endNotice: transferEndNotice,
+                        horizontalPadding: SendriftMetrics.compactInset,
+                        onOpenTransfers: { select(.queue) },
+                        onAction: dispatch
+                    )
+                case .queue:
+                    ActiveTransferView(
+                        transferState: state.transferState,
+                        endNotice: transferEndNotice,
+                        recentRecords: recentTransfers,
+                        peers: state.discoveredPeers,
+                        horizontalPadding: SendriftMetrics.compactInset,
+                        onAction: dispatch,
+                        onNavigateToNearby: { select(.nearby) },
+                        onNavigateToHistory: { select(.history) }
+                    )
+                case .history:
+                    HistoryView(
+                        historyRecords: state.historyRecords,
+                        searchQuery: state.searchQuery,
+                        selectedStatusFilter: state.selectedStatusFilter,
+                        isWide: false,
+                        horizontalPadding: SendriftMetrics.compactInset,
+                        onAction: dispatch,
+                        onNavigateToNearby: { select(.nearby) }
+                    )
                 }
-                .id(selectedTab)
-                .transition(SendriftMotion.screenTransition(reduceMotion: reduceMotion))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                compactBottomBar
             }
+            .transition(SendriftMotion.screenTransition(reduceMotion: reduceMotion))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
-    private var compactHeader: some View {
-        let live = !state.isAutoDiscoveryPaused && state.isDiscovering
-        let statusLabel = TransferDisplayHelpers.discoveryStatusLabel(
-            isAutoDiscoveryPaused: state.isAutoDiscoveryPaused,
-            peerCount: state.discoveredPeers.count
-        )
-
-        return VStack(spacing: 10) {
-            HStack(spacing: 12) {
-                HStack(spacing: 10) {
-                    SendriftLogoMark(size: 32)
-                    Text("Sendrift")
-                        .font(.title2.weight(.bold))
-                        .foregroundStyle(SendriftColors.inkPrimary)
-                        .lineLimit(1)
-                }
-
-                Spacer(minLength: 8)
-
-                HStack(spacing: 8) {
-                    if selectedTab == .nearby {
-                        CircleIconButtonView(
-                            systemImage: "arrow.clockwise",
-                            accessibilityLabel: "Refresh nearby devices",
-                            size: 44
-                        ) {
-                            dispatch(SendriftActionRefreshDiscovery.shared)
-                        }
-                    }
-
-                    CircleIconButtonView(
-                        systemImage: "arrow.down.circle",
-                        accessibilityLabel: "Check for updates",
-                        size: 44
-                    ) {
-                        onCheckUpdates()
-                    }
-
-                    CircleIconButtonView(
-                        systemImage: effectiveDark ? "sun.max" : "moon",
-                        accessibilityLabel: effectiveDark ? "Switch to light theme" : "Switch to dark theme",
-                        size: 44
-                    ) {
-                        themeOverride = effectiveDark ? .light : .dark
-                    }
-                }
-            }
-
-            HStack(spacing: 12) {
-                Text("\(localDeviceName) · Local Wi-Fi")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(SendriftColors.inkSecondary)
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                SendriftLogoMark(size: 30)
+                Text("Sendrift")
+                    .font(SendriftTypography.brand)
+                    .foregroundStyle(SendriftColors.inkPrimary)
                     .lineLimit(1)
-                    .truncationMode(.tail)
-
-                Spacer(minLength: 8)
-
-                switch selectedTab {
-                case .nearby:
-                    Button {
-                        SendriftHaptics.selection()
-                        if state.isDiscovering {
-                            dispatch(SendriftActionStopDiscovery.shared)
-                        } else {
-                            dispatch(SendriftActionStartDiscovery.shared)
-                        }
-                    } label: {
-                        StatusPillView(
-                            label: statusLabel,
-                            background: live ? SendriftColors.sageContainer : SendriftColors.amberContainer,
-                            foreground: live ? SendriftColors.onSageContainer : SendriftColors.onAmberContainer,
-                            systemImage: state.isDiscovering ? "pause.fill" : "play.fill"
-                        )
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.96))
-                    .accessibilityHint(state.isDiscovering ? "Double-tap to pause discovery" : "Double-tap to resume discovery")
-                    .fixedSize()
-
-                case .queue:
-                    StatusPillView(
-                        label: statusLabel,
-                        background: live ? SendriftColors.sageContainer : SendriftColors.amberContainer,
-                        foreground: live ? SendriftColors.onSageContainer : SendriftColors.onAmberContainer,
-                        systemImage: "wifi"
-                    )
-                    .fixedSize()
-
-                case .history:
-                    StatusPillView(
-                        label: "On device",
-                        background: SendriftColors.sageContainer,
-                        foreground: SendriftColors.onSageContainer,
-                        systemImage: "checkmark.circle"
-                    )
-                    .fixedSize()
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 4)
+                CircleIconButtonView(
+                    systemImage: "arrow.down.circle",
+                    accessibilityLabel: "Check for updates",
+                    action: onCheckUpdates
+                )
+                CircleIconButtonView(
+                    systemImage: effectiveDark ? "sun.max" : "moon",
+                    accessibilityLabel: effectiveDark ? "Switch to light theme" : "Switch to dark theme",
+                    action: onToggleAppearance
+                )
+                CircleIconButtonView(systemImage: "gearshape", accessibilityLabel: "Settings") {
+                    onOpenSettings(.device)
                 }
             }
+            navigation
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 14)
-        .padding(.bottom, 12)
+        .padding(.horizontal, SendriftMetrics.compactInset)
+        .padding(.top, 4)
+        .padding(.bottom, 6)
+        .background(alignment: .bottom) {
+            SendriftColors.border.frame(height: 1)
+        }
+
     }
 
-    private var compactBottomBar: some View {
-        let satellite = TransferDisplayHelpers.dockSatellite(for: state.transferState)
-        let showSatellite = satellite != nil && selectedTab != .queue
-
-        return HStack(spacing: 8) {
-            HStack(spacing: 4) {
-                ForEach(SendriftTab.allCases, id: \.self) { tab in
-                    let selected = selectedTab == tab
-                    let showLabel = selected || !showSatellite
-                    Button {
-                        SendriftHaptics.selection()
-                        withAnimation(SendriftMotion.snappySpring(reduceMotion: reduceMotion)) {
-                            selectedTab = tab
-                        }
-                    } label: {
-                        HStack(spacing: showLabel ? 6 : 0) {
-                            Image(systemName: tab.systemImage)
-                                .font(.system(size: 15, weight: selected ? .semibold : .regular))
-                                .accessibilityHidden(true)
-                            if showLabel {
-                                Text(tab.mobileTitle)
-                                    .font(.caption.weight(.semibold))
-                                    .lineLimit(1)
-                                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.92)))
-                            }
-                            if tab == .queue && isTransferActive && !showSatellite {
-                                Text("1")
-                                    .font(.caption2.weight(.bold).monospacedDigit())
-                                    .foregroundStyle(SendriftColors.onTerracotta)
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 2)
-                                    .background(Capsule().fill(SendriftColors.terracotta))
-                            }
-                        }
-                        .padding(.horizontal, showLabel ? 14 : 12)
-                        .frame(minHeight: 44)
-                        .foregroundStyle(selected ? SendriftColors.onTerracottaContainer : SendriftColors.inkSecondary)
-                        .background {
-                            if selected {
-                                Capsule()
-                                    .fill(SendriftColors.terracottaContainer)
-                                    .matchedGeometryEffect(id: "dockActivePill", in: dockTabNamespace)
-                            }
-                        }
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.96))
-                    .accessibilityLabel(tab == .queue && isTransferActive ? "\(tab.mobileTitle), 1 active" : tab.mobileTitle)
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-                }
-            }
-            .padding(5)
-            .background(Capsule().fill(SendriftColors.surface))
-            .overlay(Capsule().stroke(SendriftColors.border, lineWidth: 1))
-
-            if showSatellite, let satellite {
+    private var navigation: some View {
+        HStack(spacing: 4) {
+            ForEach(SendriftTab.allCases, id: \.self) { tab in
+                let selected = selectedTab == tab
                 Button {
-                    SendriftHaptics.selection()
-                    withAnimation(SendriftMotion.snappySpring(reduceMotion: reduceMotion)) {
-                        selectedTab = .queue
-                    }
+                    select(tab)
                 } label: {
-                    HStack(spacing: 7) {
-                        Image(systemName: satellite.isIncoming ? "arrow.down" : "arrow.up")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(SendriftColors.inverseAccent)
+                    HStack(spacing: 5) {
+                        Image(systemName: tab.systemImage)
                             .accessibilityHidden(true)
-                        Text(satellite.label)
-                            .font(.subheadline.weight(.bold).monospacedDigit())
-                            .foregroundStyle(SendriftColors.inverseAccent)
+                        Text(tab.mobileTitle)
                             .lineLimit(1)
-                            .contentTransition(.numericText())
+                            .minimumScaleFactor(0.8)
+                        if tab == .queue && isTransferActive {
+                            Circle()
+                                .fill(SendriftColors.primary)
+                                .frame(width: 6, height: 6)
+                                .accessibilityHidden(true)
+                        }
                     }
-                    .padding(.horizontal, 14)
-                    .frame(height: 54)
-                    .background(Capsule().fill(SendriftColors.inverseSurface))
-                    .overlay(
-                        Capsule().stroke(SendriftColors.outline.opacity(0.4), lineWidth: 1)
-                    )
+                    .font(SendriftTypography.navigation)
+                    .foregroundStyle(selected ? SendriftColors.onPrimaryContainer : SendriftColors.inkPrimary)
+                    .frame(maxWidth: .infinity, minHeight: SendriftMetrics.minimumControlSize)
+                    .background(selected ? SendriftColors.primaryContainer : .clear, in: Capsule())
+                    .contentShape(Capsule())
                 }
-                .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.96))
-                .accessibilityLabel("Open active transfer \(satellite.label)")
-                .transition(reduceMotion ? .opacity : .scale(scale: 0.88).combined(with: .opacity))
+                .buttonStyle(SendriftTactileButtonStyle(highlightsOnHover: !selected))
+                .accessibilityLabel(tab == .queue && isTransferActive ? "Transfers, 1 active" : tab.mobileTitle)
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
-        .animation(SendriftMotion.snappySpring(reduceMotion: reduceMotion), value: showSatellite)
-        .animation(SendriftMotion.snappySpring(reduceMotion: reduceMotion), value: selectedTab)
-        .padding(.horizontal, 16)
-        .padding(.bottom, 12)
+    }
+
+    private func select(_ tab: SendriftTab) {
+        SendriftHaptics.selection()
+        withAnimation(SendriftMotion.smoothEase(reduceMotion: reduceMotion)) {
+            selectedTab = tab
+        }
     }
 }

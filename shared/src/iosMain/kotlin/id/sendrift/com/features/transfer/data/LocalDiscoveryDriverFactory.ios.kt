@@ -73,7 +73,12 @@ actual class LocalDiscoveryDriverFactory {
     private val identity: LocalDeviceIdentity by lazy {
         LocalDeviceIdentity(
             id = loadOrCreateDeviceId(),
-            name = UIDevice.currentDevice.name.ifBlank { "iOS Device" },
+            name =
+                NSUserDefaults.standardUserDefaults
+                    .stringForKey("sendrift.deviceName")
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?: UIDevice.currentDevice.name.ifBlank { "iOS Device" },
             os = DeviceOS.IOS,
         )
     }

@@ -46,6 +46,7 @@ data class SendriftUiState(
     val relayInvite: String? = null,
     val privateRelayEnabled: Boolean = false,
     val isRelayRoomChangePending: Boolean = false,
+    val relayInviteExpiresAtMs: Long? = null,
 ) {
     val relayStatusText: String?
         get() =
@@ -54,6 +55,8 @@ data class SendriftUiState(
                 RelayConnectionStatus.DISCONNECTED -> "Relay disconnected"
                 RelayConnectionStatus.CONNECTING -> "Connecting to relay"
                 RelayConnectionStatus.RECONNECTING -> "Relay connection lost. Reconnecting…"
+                RelayConnectionStatus.INVITATION_UNAVAILABLE -> "Private invitation expired, was already used, or is unavailable."
+                RelayConnectionStatus.ROOM_CODE_UNAVAILABLE -> "This relay requires a private invitation."
                 RelayConnectionStatus.CONNECTED ->
                     if (discoveredPeers.any { WebRelayProtocol.isRelayPeerHost(it.host) }) {
                         "Relay connected"
@@ -98,6 +101,11 @@ sealed interface SendriftAction {
     data class PrepareSendFiles(
         val peer: PeerDevice,
         val items: List<TransferItem>,
+    ) : SendriftAction
+
+    data class RetrySend(
+        val sessionId: String,
+        val peer: PeerDevice,
     ) : SendriftAction
 
     data class ConfirmSend(

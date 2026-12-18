@@ -5,7 +5,7 @@
   background: currentColor;
 }
 
-[data-site="public"] details[open] > summary > span {
+[data-site="public"] details[open] > summary > span:last-child {
   rotate: 45deg;
 }
 
@@ -94,13 +94,12 @@
     transition-duration: 70ms;
   }
 
-  #sr-theme-toggle:focus svg,
   [data-transfer-demo][data-stage="complete"] [data-action],
   :is(.sr-sidebar-nav, .sr-workspace-nav) button[aria-current="page"] .sr-icon {
     animation: sr-pop 300ms ease-out;
   }
 
-  [data-site="public"] summary > span {
+  [data-site="public"] summary > span:last-child {
     transition: rotate 220ms var(--sr-ease-out);
   }
 
@@ -131,12 +130,188 @@
       translate: 0 -2px;
     }
 
-    [data-site="public"] a:hover svg {
-      animation: sr-pop 320ms ease-out;
-    }
-
     [data-site="public"] summary:hover {
       color: var(--sr-primary);
     }
+  }
+}
+
+.reading-trail {
+  pointer-events: none;
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  inset-inline: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #8367ff, var(--sr-primary));
+  transform: translateX(-100%);
+}
+.reading-trail::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 7rem;
+  height: 4px;
+  border-radius: 100%;
+  background: linear-gradient(90deg, transparent, #77fbe2);
+  filter: drop-shadow(0 1px 4px #43e6ce);
+}
+.signal-sky {
+  position: fixed;
+  inset: 0;
+  overflow: clip;
+  z-index: 9999;
+  pointer-events: none;
+  color: var(--sr-primary);
+}
+.signal-burst,
+.signal-burst i,
+.signal-burst b {
+  position: absolute;
+}
+.signal-burst i,
+.signal-burst b {
+  translate: -50% -50%;
+}
+.signal-burst i {
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+.signal-burst b {
+  width: 10px;
+  height: 10px;
+  clip-path: polygon(
+    50% 0,
+    62% 37%,
+    100% 50%,
+    62% 63%,
+    50% 100%,
+    38% 63%,
+    0 50%,
+    38% 37%
+  );
+  background: currentColor;
+}
+.signal-burst b:nth-child(odd) {
+  background: #a080ff;
+}
+.signal-burst b:nth-child(3n) {
+  background: #ffba55;
+  width: 7px;
+  height: 7px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.sr-btn-glossy, .sr-btn-glossy-ghost, .sr-spotlight-card) {
+    position: relative;
+  }
+  :is(.sr-btn-glossy, .sr-btn-glossy-ghost, .sr-spotlight-card)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.24s;
+    background: radial-gradient(
+      155px circle at var(--beam-x, 50%) var(--beam-y, 50%),
+      color-mix(in srgb, var(--sr-primary) 14%, transparent),
+      transparent
+    );
+  }
+  .sr-btn-glossy::before {
+    background: radial-gradient(
+      80px circle at var(--beam-x, 50%) var(--beam-y, 50%),
+      #ffffff54,
+      transparent
+    );
+  }
+  .lit:not(:disabled)::before {
+    opacity: 1;
+  }
+  .flight-plan {
+    position: relative;
+  }
+  .flight-plan > div {
+    position: relative;
+  }
+  .flight-plan > div:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: 2.25rem;
+    right: -7%;
+    top: 0.55rem;
+    height: 2px;
+    background: linear-gradient(90deg, var(--sr-primary), #9684ff);
+    transform-origin: left;
+    transform: scaleX(var(--distance, 0));
+    border-radius: 2px;
+  }
+  .flight-plan span {
+    display: inline-block;
+  }
+  .flight-plan .reached span {
+    animation: sr-pop 0.45s ease-out;
+  }
+  .flight-plan > div:hover h2 {
+    color: var(--sr-primary);
+  }
+  .orbit li img {
+    transition:
+      scale 0.28s,
+      rotate 0.28s;
+  }
+  .orbit li:hover img {
+    scale: 1.22;
+    rotate: 8deg;
+  }
+  .sr-history-record:focus-within,
+  .sr-history-record:hover {
+    border-color: var(--sr-primary);
+  }
+  .sr-scrollspy-pill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, var(--sr-primary), var(--sr-secondary));
+    pointer-events: none;
+    opacity: 0;
+    will-change: transform, width, height;
+  }
+  @media (min-width: 768px) {
+    [data-scrollspy-nav='vertical'] a {
+      padding-left: 0.75rem;
+    }
+  }
+  [data-scrollspy-nav] a[data-active='true'] {
+    color: var(--sr-ink);
+  }
+  :root.dark [data-scrollspy-nav] a[data-active='true'] {
+    color: var(--sr-primary);
+  }
+  .sr-compare-table tbody tr {
+    transition: background-color 160ms ease;
+  }
+  .sr-compare-table tbody tr:hover {
+    background-color: color-mix(in srgb, var(--sr-primary) 7%, transparent);
+  }
+  @media (max-width: 800px) {
+    .flight-plan > div:not(:last-child)::after {
+      top: 2rem;
+      bottom: -1rem;
+      left: 0.6rem;
+      width: 2px;
+      height: auto;
+      transform-origin: top;
+      transform: scaleY(var(--distance, 0));
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reading-trail,
+  .signal-sky {
+    display: none;
   }
 }

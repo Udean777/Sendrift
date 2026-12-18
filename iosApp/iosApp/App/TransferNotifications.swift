@@ -95,7 +95,7 @@ final class TransferNotifications: NSObject, UIApplicationDelegate, UNUserNotifi
     ) async -> UNNotificationPresentationOptions {
         guard let sessionID = notification.request.content.userInfo["sessionId"] as? String,
               await isCurrentOffer(sessionID) else { return [] }
-        return [.banner, .list]
+        return await UIApplication.shared.applicationState == .active ? [.list] : [.banner, .list]
     }
 
     private func isCurrentOffer(_ sessionID: String) -> Bool {
@@ -178,7 +178,8 @@ final class TransferNotifications: NSObject, UIApplicationDelegate, UNUserNotifi
         notifiedOfferID = sessionID
         let content = UNMutableNotificationContent()
         content.title = "Incoming Sendrift transfer"
-        content.body = "\(offer.session.peer.name) · Code \(offer.verificationCode)"
+        let summary = "\(offer.session.peer.name) · \(TransferDisplayHelpers.itemSummary(offer.session.items))"
+        content.body = offer.verificationCode.isEmpty ? summary : "\(summary) · Code \(offer.verificationCode)"
         content.categoryIdentifier = Self.offerCategory
         content.userInfo = ["sessionId": sessionID]
         let request = UNNotificationRequest(identifier: Self.requestPrefix + sessionID, content: content, trigger: nil)
@@ -235,9 +236,8 @@ final class TransferNotifications: NSObject, UIApplicationDelegate, UNUserNotifi
             let deadline = pending.expiresAtMs > 0 ? Date(timeIntervalSince1970: Double(pending.expiresAtMs) / 1_000) : nil
             return (pending.session.sessionId, .init(title: "Waiting for approval", progress: nil), deadline)
         case .transferring(let active):
-            let total = active.session.items.reduce(0.0) { $0 + Double($1.sizeBytes) }
-            let bytes = active.session.items.reduce(0.0) { $0 + Double($1.bytesTransferred) }
-            let progress = total > 0 ? Int(min(100, max(0, 100 * bytes / total))) : nil
+            let progress = TransferDisplayHelpers.totalBytes(active.session.items) > 0
+                ? Int(100 * TransferDisplayHelpers.progress(active.session.items)) : nil
             let title = active.session.isIncoming ? "Receiving with Sendrift" : "Sending with Sendrift"
             return (active.session.sessionId, .init(title: title, progress: progress), nil)
         case .paused(let paused):
@@ -261,9 +261,10 @@ final class TransferNotifications: NSObject, UIApplicationDelegate, UNUserNotifi
         let update = ActivityContent(state: content, staleDate: deadline ?? Date().addingTimeInterval(90))
         if activitySessionID == nil {
             guard UIApplication.shared.applicationState == .active, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+            guard let requested = try? Activity<TransferActivityAttributes>.request(attributes: .init(sessionID: sessionID), content: update, pushType: nil) else { return }
+            activity = requested
             activitySessionID = sessionID
             activityContent = content
-            activity = try? Activity.request(attributes: .init(sessionID: sessionID), content: update, pushType: nil)
         } else if content != activityContent {
             activityContent = content
             await activity?.update(update)

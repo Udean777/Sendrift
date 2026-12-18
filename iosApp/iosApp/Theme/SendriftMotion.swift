@@ -47,16 +47,45 @@ enum SendriftMotion {
 
 struct SendriftTactileButtonStyle: ButtonStyle {
     var pressedScale: CGFloat = 0.97
+    var highlightsOnHover = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed && !reduceMotion ? pressedScale : 1.0)
-            .opacity(configuration.isPressed ? 0.88 : 1.0)
+            .modifier(SendriftButtonFeedback(isEnabled: isEnabled, highlightsOnHover: highlightsOnHover))
+            .scaleEffect(configuration.isPressed && !reduceMotion ? pressedScale : 1)
+            .opacity(!isEnabled ? 0.58 : configuration.isPressed ? 0.86 : 1)
             .animation(
-                reduceMotion ? .linear(duration: 0.01) : .spring(response: 0.20, dampingFraction: 0.82),
+                SendriftMotion.smoothEase(reduceMotion: reduceMotion, duration: 0.10),
                 value: configuration.isPressed
             )
+    }
+}
+
+private struct SendriftButtonFeedback: ViewModifier {
+    let isEnabled: Bool
+    let highlightsOnHover: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isFocused) private var isFocused
+    @State private var isHovered = false
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if isEnabled {
+                    Capsule()
+                        .fill(SendriftColors.insetHover.opacity(isHovered && highlightsOnHover ? 0.28 : 0))
+                        .overlay {
+                            Capsule()
+                                .strokeBorder(SendriftColors.primary, lineWidth: 2)
+                                .opacity(isFocused ? 1 : 0)
+                        }
+                        .allowsHitTesting(false)
+                }
+            }
+            .onHover { isHovered = $0 }
+            .animation(SendriftMotion.smoothEase(reduceMotion: reduceMotion, duration: 0.14), value: isHovered)
     }
 }
 
@@ -85,19 +114,19 @@ struct SendriftToastBanner: View {
         HStack(spacing: 10) {
             Image(systemName: "exclamationmark.circle")
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(SendriftColors.onTerracottaContainer)
+                .foregroundStyle(SendriftColors.onPrimaryContainer)
                 .accessibilityHidden(true)
 
             Text(message)
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(SendriftColors.onTerracottaContainer)
+                .foregroundStyle(SendriftColors.onPrimaryContainer)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             Button(action: onDismiss) {
                 Image(systemName: "xmark")
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(SendriftColors.onTerracottaContainer)
+                    .foregroundStyle(SendriftColors.onPrimaryContainer)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
@@ -109,7 +138,7 @@ struct SendriftToastBanner: View {
         .padding(.vertical, 6)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(SendriftColors.terracottaContainer)
+                .fill(SendriftColors.primaryContainer)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)

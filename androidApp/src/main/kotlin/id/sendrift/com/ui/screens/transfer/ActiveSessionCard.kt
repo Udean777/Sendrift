@@ -208,6 +208,7 @@ internal fun ActiveSessionCard(
                             icon = SendriftIcons.Close,
                             background = palette.dangerContainer,
                             foreground = palette.onDangerContainer,
+                            borderColor = palette.danger.copy(alpha = 0.35f),
                             onClick = onCancel,
                             modifier = Modifier.weight(1f),
                         )
@@ -228,6 +229,7 @@ internal fun ActiveSessionCard(
                             icon = SendriftIcons.Close,
                             background = palette.dangerContainer,
                             foreground = palette.onDangerContainer,
+                            borderColor = palette.danger.copy(alpha = 0.35f),
                             onClick = onCancel,
                             modifier = Modifier.weight(1f),
                         )

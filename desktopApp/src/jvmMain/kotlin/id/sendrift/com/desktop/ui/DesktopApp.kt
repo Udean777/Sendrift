@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -35,28 +37,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import id.sendrift.com.desktop.BuildVersion
-import id.sendrift.com.desktop.ui.devices.WorkspaceModals
-import id.sendrift.com.desktop.ui.shell.CompactWorkspaceShell
-import id.sendrift.com.desktop.ui.shell.WideWorkspaceShell
+import id.sendrift.com.desktop.ui.shell.DesktopStationShell
 import id.sendrift.com.desktop.ui.transfer.ApprovalDialog
 import id.sendrift.com.features.transfer.data.TransferRecordStatus
-import id.sendrift.com.features.transfer.domain.PeerDevice
 import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.TransferState
-import id.sendrift.com.features.transfer.domain.createTextTransferItem
-import id.sendrift.com.features.transfer.presentation.SendriftAction
 import id.sendrift.com.features.transfer.presentation.SendriftTransferStore
 import id.sendrift.com.features.transfer.presentation.SendriftUiEvent
-import id.sendrift.com.features.transfer.presentation.SendriftUiState
 import id.sendrift.com.features.transfer.presentation.isActiveTransferSession
 import id.sendrift.com.features.update.UpdateChecker
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.file.Files
 import java.util.UUID
+import java.util.prefs.Preferences
+import javax.swing.SwingUtilities
 
 internal enum class DesktopViewport {
     COMPACT,
@@ -65,15 +64,15 @@ internal enum class DesktopViewport {
 }
 
 internal enum class DesktopPage(
-    val mobileLabel: String,
-    val sidebarLabel: String,
+    val label: String,
     val icon: ImageVector,
-    val activeIcon: ImageVector,
 ) {
-    NEARBY("Nearby", "Nearby & Send", DesktopIcons.Broadcast, DesktopIcons.BroadcastActive),
-    TRANSFER("Transfers", "Transfers", DesktopIcons.Transfer, DesktopIcons.TransferActive),
-    HISTORY("History", "History", DesktopIcons.History, DesktopIcons.HistoryActive),
+    NEARBY("Share", DesktopIcons.Broadcast),
+    TRANSFER("Transfers", DesktopIcons.Transfer),
+    HISTORY("History", DesktopIcons.History),
 }
+
+private const val PREF_DEVICE_NAME = "device_name"
 
 @Composable
 internal fun DesktopWindow(
@@ -87,12 +86,19 @@ internal fun DesktopWindow(
     onToggleTheme: () -> Unit,
     droppedFilesFlow: kotlinx.coroutines.flow.Flow<List<Pair<File, String?>>>,
     chooseFiles: (photosOnly: Boolean) -> List<File>,
+    chooseFolder: () -> List<Pair<File, String?>>,
 ) {
     val state by store.uiState.collectAsState()
     var page by remember { mutableStateOf(DesktopPage.NEARBY) }
-    var sidebarOpen by remember { mutableStateOf(true) }
+    var draftResetKey by remember { mutableIntStateOf(0) }
+    var stagedItems by remember { mutableStateOf<List<TransferItem>>(emptyList()) }
+    var settingsOpen by remember { mutableStateOf(false) }
+    var settingsTab by remember { mutableStateOf(DesktopSettingsTab.DEVICE) }
     var choosing by remember { mutableStateOf(false) }
-    var currentViewport by remember { mutableStateOf(DesktopViewport.EXPANDED) }
+    val prefs = remember { Preferences.userNodeForPackage(BuildVersion::class.java) }
+    var deviceName by remember(localDeviceName) {
+        mutableStateOf(prefs.get(PREF_DEVICE_NAME, "").takeIf { it.isNotBlank() } ?: localDeviceName)
+    }
     val toastController = rememberDesktopToastController()
     val scope = rememberCoroutineScope()
 
@@ -108,17 +114,15 @@ internal fun DesktopWindow(
 
     LaunchedEffect(droppedFilesFlow) {
         droppedFilesFlow.collect { files ->
-            val targetPeer = state.discoveredPeers.firstOrNull()
-            if (targetPeer == null) {
-                toastController.show("Choose or discover a nearby device first.", DesktopToastTone.INFO)
-                return@collect
-            }
             val items =
                 withContext(Dispatchers.IO) {
-                    files.map { (file, relativePath) -> file.toTransferItem(relativePath) }
+                    files.mapNotNull { (file, relativePath) ->
+                        runCatching { file.toTransferItem(relativePath) }.getOrNull()
+                    }
                 }
             if (items.isNotEmpty()) {
-                store.dispatch(SendriftAction.PrepareSendFiles(targetPeer, items))
+                stagedItems = stagedItems + items
+                page = DesktopPage.NEARBY
             }
         }
     }
@@ -128,10 +132,21 @@ internal fun DesktopWindow(
             state.transferState is TransferState.WaitingForPeerApproval ||
                 state.transferState is TransferState.Transferring ||
                 state.transferState is TransferState.Completed
-        if (isActiveOrDone && currentViewport == DesktopViewport.COMPACT) {
+        if (isActiveOrDone) {
             page = DesktopPage.TRANSFER
         }
     }
+
+    val isTransferActive = state.transferState.isActiveTransferSession()
+    val recentCompleted = state.historyRecords.firstOrNull { it.status == TransferRecordStatus.COMPLETED }
+    val networkLabel =
+        remember(state.relayInvite, state.relayRoomCode) {
+            when {
+                state.relayInvite != null -> "Private room"
+                !state.relayRoomCode.isNullOrBlank() -> "Room ${state.relayRoomCode}"
+                else -> "Local network"
+            }
+        }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -141,57 +156,111 @@ internal fun DesktopWindow(
         ) {
             val viewport =
                 when {
-                    maxWidth < 768.dp -> DesktopViewport.COMPACT
+                    maxWidth < 800.dp -> DesktopViewport.COMPACT
                     maxWidth < 1024.dp -> DesktopViewport.MEDIUM
                     else -> DesktopViewport.EXPANDED
                 }
-            LaunchedEffect(viewport) {
-                currentViewport = viewport
-            }
+            val isWide = maxWidth >= 800.dp
 
-            DesktopContent(
+            DesktopStationShell(
                 state = state,
                 viewport = viewport,
+                isWide = isWide,
                 page = page,
-                sidebarOpen = sidebarOpen,
-                localDeviceName = localDeviceName,
+                draftResetKey = draftResetKey,
+                stagedItems = stagedItems,
+                onStagedItemsChange = { stagedItems = it },
+                localDeviceName = deviceName,
+                networkLabel = networkLabel,
                 darkTheme = darkTheme,
                 choosing = choosing,
-                onToggleSidebar = { sidebarOpen = it },
+                isTransferActive = isTransferActive,
+                recentCompleted = recentCompleted,
+                onSelectPage = { page = it },
                 onToggleTheme = onToggleTheme,
+                onOpenSettings = { tab ->
+                    settingsTab = tab
+                    settingsOpen = true
+                },
                 onCheckUpdates = onOpenUpdateDialog,
-                navigate = { page = it },
-                dispatch = store::dispatch,
-                chooseFor = { peer, photosOnly ->
+                onPickFiles = { photosOnly ->
+                    if (choosing) return@DesktopStationShell
                     choosing = true
                     scope.launch {
                         try {
-                            val files = chooseFiles(photosOnly)
+                            val files = runOnSwingLater { chooseFiles(photosOnly) }
                             if (files.isNotEmpty()) {
                                 val items = withContext(Dispatchers.IO) { files.map { it.toTransferItem() } }
-                                store.dispatch(SendriftAction.PrepareSendFiles(peer, items))
+                                stagedItems = stagedItems + items
                             }
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (failure: Exception) {
-                            toastController.show(failure.message ?: "Unable to open selected files", DesktopToastTone.ERROR)
+                            toastController.show(
+                                failure.message ?: "Unable to open selected files",
+                                DesktopToastTone.ERROR,
+                            )
                         } finally {
                             choosing = false
                         }
                     }
                 },
-                sendTextFor = { peer, rawText ->
-                    val item = createTextTransferItem(UUID.randomUUID().toString(), rawText)
-                    store.dispatch(SendriftAction.PrepareSendFiles(peer, listOf(item)))
+                onPickFolder = {
+                    if (choosing) return@DesktopStationShell
+                    choosing = true
+                    scope.launch {
+                        try {
+                            val files = runOnSwingLater { chooseFolder() }
+                            if (files.isNotEmpty()) {
+                                val items =
+                                    withContext(Dispatchers.IO) {
+                                        files.mapNotNull { (file, rel) ->
+                                            runCatching { file.toTransferItem(rel) }.getOrNull()
+                                        }
+                                    }
+                                stagedItems = stagedItems + items
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            toastController.show(
+                                failure.message ?: "Unable to read selected folder",
+                                DesktopToastTone.ERROR,
+                            )
+                        } finally {
+                            choosing = false
+                        }
+                    }
                 },
+                dispatch = store::dispatch,
             )
 
             DesktopToastOverlay(
                 controller = toastController,
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = if (viewport == DesktopViewport.COMPACT) 82.dp else 0.dp),
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+
+            DesktopSettingsDialog(
+                visible =
+                    settingsOpen &&
+                        state.transferState !is TransferState.ConfirmingSend &&
+                        state.transferState !is TransferState.AwaitingApproval,
+                initialTab = settingsTab,
+                state = state,
+                deviceName = deviceName,
+                networkLabel = networkLabel,
+                darkTheme = darkTheme,
+                busy = isTransferActive,
+                onDismiss = { settingsOpen = false },
+                onSaveDeviceName = { updated ->
+                    deviceName = updated
+                    prefs.put(PREF_DEVICE_NAME, updated)
+                    toastController.show("Device name saved.", DesktopToastTone.SUCCESS)
+                },
+                onToggleTheme = onToggleTheme,
+                onCheckUpdates = onOpenUpdateDialog,
+                onShowToast = toastController::show,
+                dispatch = store::dispatch,
             )
 
             UpdateDialog(
@@ -205,77 +274,16 @@ internal fun DesktopWindow(
 
             ApprovalDialog(
                 state = state.transferState,
-                localDeviceName = localDeviceName,
+                localDeviceName = deviceName,
                 dispatch = store::dispatch,
+                onConfirmedSend = {
+                    settingsOpen = false
+                    draftResetKey += 1
+                    page = DesktopPage.TRANSFER
+                },
             )
         }
     }
-}
-
-@Composable
-internal fun DesktopContent(
-    state: SendriftUiState,
-    viewport: DesktopViewport,
-    page: DesktopPage,
-    sidebarOpen: Boolean,
-    localDeviceName: String,
-    darkTheme: Boolean,
-    choosing: Boolean,
-    onToggleSidebar: (Boolean) -> Unit,
-    onToggleTheme: () -> Unit,
-    onCheckUpdates: () -> Unit,
-    navigate: (DesktopPage) -> Unit,
-    dispatch: (SendriftAction) -> Unit,
-    chooseFor: (PeerDevice, Boolean) -> Unit,
-    sendTextFor: (PeerDevice, String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val isTransferActive = state.transferState.isActiveTransferSession()
-    val recentCompleted = state.historyRecords.firstOrNull { it.status == TransferRecordStatus.COMPLETED }
-
-    val modals = remember { WorkspaceModals() }
-    if (viewport == DesktopViewport.COMPACT) {
-        CompactWorkspaceShell(
-            modals = modals,
-            state = state,
-            page = page,
-            localDeviceName = localDeviceName,
-            darkTheme = darkTheme,
-            choosing = choosing,
-            isTransferActive = isTransferActive,
-            recentCompleted = recentCompleted,
-            onToggleTheme = onToggleTheme,
-            onCheckUpdates = onCheckUpdates,
-            navigate = navigate,
-            dispatch = dispatch,
-            chooseFor = chooseFor,
-            sendTextFor = sendTextFor,
-            modifier = modifier,
-        )
-    } else {
-        WideWorkspaceShell(
-            modals = modals,
-            state = state,
-            viewport = viewport,
-            page = page,
-            sidebarOpen = sidebarOpen,
-            localDeviceName = localDeviceName,
-            darkTheme = darkTheme,
-            choosing = choosing,
-            isTransferActive = isTransferActive,
-            recentCompleted = recentCompleted,
-            onToggleSidebar = onToggleSidebar,
-            onToggleTheme = onToggleTheme,
-            onCheckUpdates = onCheckUpdates,
-            navigate = navigate,
-            dispatch = dispatch,
-            chooseFor = chooseFor,
-            sendTextFor = sendTextFor,
-            modifier = modifier,
-        )
-    }
-
-    modals.Dialogs(dispatch, sendTextFor)
 }
 
 @Composable
@@ -301,18 +309,19 @@ internal fun CircleIconButton(
         modifier =
             modifier
                 .size(size)
+                .hoverable(interactionSource = interactionSource, enabled = enabled)
                 .desktopInteractive(interactionSource, CircleShape, enabled = enabled, pressedScale = 0.94f)
                 .clip(CircleShape)
                 .clickable(
                     interactionSource = interactionSource,
-                    indication = androidx.compose.material3.ripple(),
+                    indication = null,
                     enabled = enabled,
                     role = Role.Button,
                     onClick = onClick,
                 ),
         shape = CircleShape,
         color = bg,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        border = BorderStroke(1.dp, palette.controlBorder),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
@@ -343,6 +352,18 @@ internal fun NavCountBadge(count: String) {
             color = palette.onTerracotta,
         )
     }
+}
+
+private suspend fun <T> runOnSwingLater(block: () -> T): T {
+    val result = CompletableDeferred<T>()
+    SwingUtilities.invokeLater {
+        try {
+            result.complete(block())
+        } catch (t: Throwable) {
+            result.completeExceptionally(t)
+        }
+    }
+    return result.await()
 }
 
 private fun File.toTransferItem(relativePath: String? = null): TransferItem {

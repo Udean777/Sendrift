@@ -7,10 +7,12 @@ import {
   ArrowsLeftRightIcon,
   ArrowUpRightIcon,
   BroadcastIcon,
+  CaretRightIcon,
   CheckCircleIcon,
   ClockCounterClockwiseIcon,
   ClockIcon,
   CloudCheckIcon,
+  CopyIcon,
   DesktopIcon,
   DeviceMobileIcon,
   DownloadSimpleIcon,
@@ -31,7 +33,9 @@ import {
   NotePencilIcon,
   PauseIcon,
   PlayIcon,
+  QrCodeIcon,
   SidebarSimpleIcon,
+  SlidersHorizontalIcon,
   SunIcon,
   UploadSimpleIcon,
   WarningCircleIcon,
@@ -49,8 +53,10 @@ const iconMap = {
   arrow_outward: { component: ArrowUpRightIcon },
   audio_file: { component: FileAudioIcon },
   check_circle: { component: CheckCircleIcon },
+  chevron_right: { component: CaretRightIcon },
   close: { component: XIcon },
   cloud_done: { component: CloudCheckIcon },
+  content_copy: { component: CopyIcon },
   dark_mode: { component: MoonIcon },
   description: { component: FileTextIcon },
   desktop_windows: { component: DesktopIcon },
@@ -74,12 +80,14 @@ const iconMap = {
   photo_library: { component: ImagesIcon },
   picture_as_pdf: { component: FilePdfIcon },
   play_arrow: { component: PlayIcon },
+  qr_code_scanner: { component: QrCodeIcon },
   radar: { component: BroadcastIcon },
   'radar-fill': { component: BroadcastIcon, weight: 'fill' },
   refresh: { component: ArrowsClockwiseIcon },
   schedule: { component: ClockIcon },
   search: { component: MagnifyingGlassIcon },
   settings: { component: GearSixIcon },
+  sliders: { component: SlidersHorizontalIcon },
   smartphone: { component: DeviceMobileIcon },
   sync_alt: { component: ArrowsLeftRightIcon },
   'sync_alt-fill': { component: ArrowsLeftRightIcon, weight: 'bold' },
@@ -101,23 +109,30 @@ export function SendriftLogo({
     return (
       <svg className="sr-icon" width={size} height={size} viewBox="0 0 100 100" fill="none" aria-hidden="true">
         <path
-          fillRule="evenodd"
-          clipRule="evenodd"
-          d="M34 16H66A16 16 0 0 1 82 32A16 16 0 0 1 66 48H34A16 16 0 0 1 18 32A16 16 0 0 1 34 16ZM34 52H66A16 16 0 0 1 82 68A16 16 0 0 1 66 84H34A16 16 0 0 1 18 68A16 16 0 0 1 34 52ZM27 42H73V58H27V42ZM28 50C28 39.5 35.5 34 46 34H60V28.5L72 38.5L60 48.5V42.5H45.5C40 42.5 36.5 45.5 35 50H28ZM72 50C72 60.5 64.5 66 54 66H40V71.5L28 61.5L40 51.5V57.5H54.5C60 57.5 63.5 54.5 65 50H72Z"
-          fill="currentColor"
+          d="M27.5 23A38 38 0 0 0 22.5 76.5M72.5 23A38 38 0 0 1 77.5 76.5"
+          stroke="currentColor"
+          strokeWidth="4.5"
+          strokeLinecap="round"
         />
+        <circle cx="50" cy="19.5" r="4.5" fill="currentColor" />
+        <path d="M50 24V32" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
+        <ellipse cx="50" cy="55.5" rx="22" ry="21" stroke="currentColor" strokeWidth="5" />
+        <ellipse cx="42.5" cy="54.5" rx="3" ry="4" fill="currentColor" />
+        <ellipse cx="57.5" cy="54.5" rx="3" ry="4" fill="currentColor" />
+        <path d="M45 61.5C47 65 53 65 55 61.5" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
       </svg>
     );
   }
   return (
-    <svg className="sr-icon" width={size} height={size} viewBox="0 0 100 100" fill="none" aria-hidden="true">
-      <rect width="100" height="100" rx="24" fill="#1A201E" />
-      <rect x="18" y="16" width="64" height="32" rx="16" fill="#BD4120" />
-      <rect x="18" y="52" width="64" height="32" rx="16" fill="#236246" />
-      <rect x="27" y="42" width="46" height="16" fill="#183D2E" />
-      <path d="M28 50C28 39.5 35.5 34 46 34H60V28.5L72 38.5L60 48.5V42.5H45.5C40 42.5 36.5 45.5 35 50H28Z" fill="#FEFBF5" />
-      <path d="M72 50C72 60.5 64.5 66 54 66H40V71.5L28 61.5L40 51.5V57.5H54.5C60 57.5 63.5 54.5 65 50H72Z" fill="#FEFBF5" />
-    </svg>
+    <img
+      className="sr-icon"
+      src="/favicon.svg"
+      alt=""
+      width={size}
+      height={size}
+      aria-hidden="true"
+      style={{ display: 'block', borderRadius: Math.round(size * 0.22) }}
+    />
   );
 }
 

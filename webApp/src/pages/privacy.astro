@@ -19,7 +19,7 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
   activeNav="privacy"
 >
   <article class="mx-auto max-w-5xl px-4 py-9 sm:px-6 sm:py-14 lg:py-16">
-    <header class="max-w-2xl space-y-5">
+    <header class="guide-intro">
       <h1 class="font-semibold text-[clamp(2.5rem,6vw,4.5rem)] leading-[1.05] tracking-[-0.045em]">
         Privacy policy
       </h1>
@@ -28,34 +28,51 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
       </p>
     </header>
 
-    <div class="mt-12 text-lg leading-relaxed text-[var(--sr-muted)]">
-      <section class="grid gap-4 border-t border-[var(--sr-border)] py-8 md:grid-cols-[1fr_2fr] md:gap-12">
+    <div class="mt-10 space-y-4 text-lg leading-relaxed text-[var(--sr-muted)]">
+      <section class="sr-spotlight-card grid gap-4 rounded-2xl p-6 sm:p-8 md:grid-cols-[1fr_2fr] md:gap-12">
         <h2 class="text-2xl leading-tight font-semibold tracking-tight text-[var(--sr-ink)]">Files and messages</h2>
         <p>
           Native apps can transfer directly over local Wi-Fi using TCP. Browsers can connect directly over encrypted WebRTC data channels. Private invitations authenticate peers and protect relayed transfer contents with end-to-end encryption. Cloudflare forwards encrypted data and sees routing information such as connection timing and traffic volume. During migration, older rooms use separate TLS connections to Cloudflare. The recipient must approve the transfer before an updated sender streams its contents.
         </p>
       </section>
 
-      <section class="grid gap-4 border-t border-[var(--sr-border)] py-8 md:grid-cols-[1fr_2fr] md:gap-12">
+      <section class="sr-spotlight-card grid gap-4 rounded-2xl p-6 sm:p-8 md:grid-cols-[1fr_2fr] md:gap-12">
         <h2 class="text-2xl leading-tight font-semibold tracking-tight text-[var(--sr-ink)]">Device discovery and connection data</h2>
         <p>
           When you open <a href="/app" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2 transition-colors hover:text-[var(--sr-ink)] focus-visible:outline">Sendrift Web</a>, the discovery service shares your device name with other devices in the same room. It also forwards temporary connection details when browsers connect over WebRTC. To find devices automatically, Sendrift groups them by a daily hash of their public IPv4 address or IPv6 /64 prefix. Devices on different networks can pair with an expiring, single-use invitation. Sendrift samples connection counts by IP family and outcome. The counts exclude raw IP addresses, device names, and room codes.
         </p>
       </section>
 
-      <section class="grid gap-4 border-t border-[var(--sr-border)] py-8 md:grid-cols-[1fr_2fr] md:gap-12">
+      <section class="sr-spotlight-card grid gap-4 rounded-2xl p-6 sm:p-8 md:grid-cols-[1fr_2fr] md:gap-12">
         <h2 class="text-2xl leading-tight font-semibold tracking-tight text-[var(--sr-ink)]">Transfer history and theme</h2>
         <p>
           The installed apps keep transfer history in SQLite on your device. Sendrift Web keeps history in your browser&apos;s IndexedDB, holds large received files temporarily in browser storage, and keeps your theme preference in <code class="font-mono text-xs text-[var(--sr-ink)]">localStorage</code>. Clear your transfer history in Sendrift&apos;s History tab. In the browser, clearing site data also removes your theme preference.
         </p>
       </section>
 
-      <section class="grid gap-4 border-t border-[var(--sr-border)] py-8 md:grid-cols-[1fr_2fr] md:gap-12">
+      <section class="sr-spotlight-card grid gap-4 rounded-2xl p-6 sm:p-8 md:grid-cols-[1fr_2fr] md:gap-12">
         <h2 class="text-2xl leading-tight font-semibold tracking-tight text-[var(--sr-ink)]">Ads, tracking, and fonts</h2>
         <p>
           Sendrift Web includes no advertising SDKs or third-party tracking cookies. It serves fonts from the same site. You can read the source code on <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2 transition-colors hover:text-[var(--sr-ink)] focus-visible:outline">GitHub</a>.
         </p>
       </section>
+    </div>
+
+    <div class="mt-8 flex flex-wrap gap-3">
+      <a
+        href="/app"
+        class="sr-btn-glossy sr-btn-pulse inline-flex min-h-11 items-center rounded-xl px-5 py-2.5 text-sm font-bold text-[var(--sr-on-primary)] no-underline"
+      >
+        Open Web Workspace
+      </a>
+      <a
+        href={GITHUB_REPO_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="sr-btn-glossy-ghost inline-flex min-h-11 items-center rounded-xl px-5 py-2.5 text-sm font-semibold text-[var(--sr-ink)] no-underline"
+      >
+        Inspect Source on GitHub
+      </a>
     </div>
   </article>
 </BaseLayout>

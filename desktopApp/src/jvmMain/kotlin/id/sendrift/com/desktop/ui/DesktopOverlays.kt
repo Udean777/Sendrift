@@ -11,7 +11,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -24,11 +23,9 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,7 +43,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -61,7 +57,6 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -134,42 +129,19 @@ fun DesktopToastOverlay(
             exit = fadeOut(tween(160)) + slideOutVertically(tween(160)) { it / 2 },
         ) {
             if (toast != null) {
-                val (containerColor, contentColor, icon) =
+                val (accentColor, icon) =
                     when (toast.tone) {
-                        DesktopToastTone.INFO ->
-                            Triple(
-                                palette.terracottaContainer,
-                                palette.onTerracottaContainer,
-                                DesktopIcons.Broadcast,
-                            )
-
-                        DesktopToastTone.SUCCESS ->
-                            Triple(
-                                palette.sageContainer,
-                                palette.onSageContainer,
-                                DesktopIcons.CheckCircle,
-                            )
-
-                        DesktopToastTone.WARNING ->
-                            Triple(
-                                palette.amberContainer,
-                                palette.onAmberContainer,
-                                DesktopIcons.Warning,
-                            )
-
-                        DesktopToastTone.ERROR ->
-                            Triple(
-                                palette.dangerContainer,
-                                palette.onDangerContainer,
-                                DesktopIcons.Warning,
-                            )
+                        DesktopToastTone.INFO -> MaterialTheme.colorScheme.primary to DesktopIcons.Broadcast
+                        DesktopToastTone.SUCCESS -> palette.sage to DesktopIcons.CheckCircle
+                        DesktopToastTone.WARNING -> palette.amber to DesktopIcons.Warning
+                        DesktopToastTone.ERROR -> palette.danger to DesktopIcons.Warning
                     }
 
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = containerColor,
-                    contentColor = contentColor,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    color = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f)),
                     shadowElevation = 6.dp,
                     modifier =
                         Modifier
@@ -184,13 +156,13 @@ fun DesktopToastOverlay(
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
-                            tint = contentColor,
+                            tint = accentColor,
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
                             text = toast.message,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = contentColor,
+                            color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f, fill = false),
                         )
                         IconButton(
@@ -200,7 +172,7 @@ fun DesktopToastOverlay(
                             Icon(
                                 imageVector = DesktopIcons.Close,
                                 contentDescription = "Dismiss message",
-                                tint = contentColor,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(16.dp),
                             )
                         }
@@ -377,30 +349,15 @@ fun DesktopModalButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val hovered by interactionSource.collectIsHoveredAsState()
-    val bg = if (hovered) background.copy(alpha = 0.88f) else background
-    Row(
-        modifier =
-            modifier
-                .heightIn(min = 44.dp)
-                .desktopInteractive(interactionSource, CircleShape, pressedScale = 0.97f)
-                .clip(CircleShape)
-                .background(bg)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = androidx.compose.material3.ripple(),
-                    role = Role.Button,
-                    onClick = onClick,
-                ).padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = foreground,
-            maxLines = 1,
-        )
-    }
+    val palette = DesktopThemeExtras.palette
+    val isPrimary = background == MaterialTheme.colorScheme.primary || background == palette.terracotta
+    val isDanger = background == palette.dangerContainer || background == palette.danger
+    DesktopPillButton(
+        label = label,
+        background = background,
+        foreground = foreground,
+        onClick = onClick,
+        modifier = modifier,
+        borderColor = if (!isPrimary && !isDanger) palette.controlBorder else null,
+    )
 }

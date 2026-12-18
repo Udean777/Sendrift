@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import androidx.core.net.toUri
@@ -91,6 +92,87 @@ internal suspend fun resolveTransferItems(
             resolveTransferItem(context, uri, index, kind)
         }
     }
+
+internal suspend fun resolveFolderTransferItems(
+    context: Context,
+    treeUri: Uri,
+): List<TransferItem> =
+    withContext(Dispatchers.IO) {
+        val resolver = context.contentResolver
+        val rootDocId =
+            runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull()
+                ?: return@withContext emptyList()
+        val rootName =
+            queryDisplayName(resolver, DocumentsContract.buildDocumentUriUsingTree(treeUri, rootDocId))
+                ?.takeIf { it.isNotBlank() }
+                ?: "Folder"
+        val results = mutableListOf<TransferItem>()
+        collectTreeDocuments(
+            resolver = resolver,
+            treeUri = treeUri,
+            parentDocId = rootDocId,
+            prefix = rootName,
+            out = results,
+        )
+        results
+    }
+
+private fun queryDisplayName(
+    resolver: android.content.ContentResolver,
+    docUri: Uri,
+): String? =
+    runCatching {
+        resolver.query(docUri, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    }.getOrNull()
+
+private fun collectTreeDocuments(
+    resolver: android.content.ContentResolver,
+    treeUri: Uri,
+    parentDocId: String,
+    prefix: String,
+    out: MutableList<TransferItem>,
+) {
+    val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+    val projection =
+        arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+        )
+    runCatching {
+        resolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+            val idCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val mimeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            val sizeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
+            while (cursor.moveToNext()) {
+                val docId = if (idCol >= 0) cursor.getString(idCol) else continue
+                val name = (if (nameCol >= 0) cursor.getString(nameCol) else null)?.takeIf { it.isNotBlank() } ?: continue
+                val mime = (if (mimeCol >= 0) cursor.getString(mimeCol) else null).orEmpty()
+                val relPath = "$prefix/$name"
+                if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                    collectTreeDocuments(resolver, treeUri, docId, relPath, out)
+                } else {
+                    val size = if (sizeCol >= 0 && !cursor.isNull(sizeCol)) cursor.getLong(sizeCol).coerceAtLeast(0L) else 0L
+                    val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+                    out +=
+                        TransferItem(
+                            id = "tree-${System.currentTimeMillis()}-${out.size}",
+                            fileName = name,
+                            mimeType = mime.ifBlank { "application/octet-stream" },
+                            sizeBytes = size,
+                            localUri = docUri.toString(),
+                            kind = TransferItemKind.FILE,
+                            relativePath = relPath,
+                        )
+                }
+            }
+        }
+    }
+}
 
 internal fun copyTextWithFeedback(
     context: Context,

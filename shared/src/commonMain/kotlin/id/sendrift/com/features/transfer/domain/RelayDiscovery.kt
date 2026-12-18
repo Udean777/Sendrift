@@ -8,7 +8,15 @@ enum class RelayConnectionStatus {
     CONNECTING,
     CONNECTED,
     RECONNECTING,
+    INVITATION_UNAVAILABLE,
+    ROOM_CODE_UNAVAILABLE,
 }
+
+data class RelayInvitation(
+    val hostCode: String,
+    val guestCode: String,
+    val expiresAtMs: Long?,
+)
 
 interface RelayDiscovery {
     val connectionStatus: StateFlow<RelayConnectionStatus>
@@ -16,5 +24,5 @@ interface RelayDiscovery {
 
     fun switchRoom(code: String?)
 
-    suspend fun createPrivateInvite(): Pair<String, String>? = null
+    suspend fun createPrivateInvite(): RelayInvitation? = null
 }

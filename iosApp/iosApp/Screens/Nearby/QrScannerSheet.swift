@@ -5,8 +5,7 @@ import UIKit
 
 struct QrInviteImage: View {
     let text: String
-    private let context = CIContext()
-    private let filter = CIFilter.qrCodeGenerator()
+    private static let context = CIContext()
 
     var body: some View {
         if let image = generateQRCode(from: text) {
@@ -18,14 +17,16 @@ struct QrInviteImage: View {
                 .padding(8)
                 .background(Color.white)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
+                .accessibilityLabel("Room invitation QR code")
         }
     }
 
     private func generateQRCode(from string: String) -> UIImage? {
+        let filter = CIFilter.qrCodeGenerator()
         filter.message = Data(string.utf8)
         filter.correctionLevel = "M"
         guard let outputImage = filter.outputImage,
-              let cgImage = context.createCGImage(outputImage, from: outputImage.extent)
+              let cgImage = Self.context.createCGImage(outputImage, from: outputImage.extent)
         else { return nil }
         return UIImage(cgImage: cgImage)
     }
@@ -33,22 +34,35 @@ struct QrInviteImage: View {
 
 struct QrScannerSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     let onScan: (String) -> Void
+    @State private var permission: AVAuthorizationStatus?
     @State private var unavailableMessage: String?
 
     var body: some View {
         NavigationStack {
             Group {
-                if let message = unavailableMessage {
-                    Text(message)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                if permission == .denied || permission == .restricted {
+                    VStack(spacing: 14) {
+                        Text("Camera access is off. Allow access in Settings or join using a code.")
+                            .multilineTextAlignment(.center)
+                        if permission == .denied, let url = URL(string: UIApplication.openSettingsURLString) {
+                            Button("Open Settings") { openURL(url) }
+                        }
+                    }
+                    .padding()
+                } else if let unavailableMessage {
+                    Text(unavailableMessage)
+                        .multilineTextAlignment(.center)
                         .padding()
-                } else {
+                } else if permission == .authorized {
                     QrCameraRepresentable(
                         onScan: onScan,
                         onUnavailable: { unavailableMessage = $0 }
                     )
+                } else {
+                    ProgressView()
                 }
             }
             .navigationTitle("Scan QR invitation")
@@ -56,6 +70,23 @@ struct QrScannerSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { dismiss() }
+                }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active && permission == .denied {
+                    permission = AVCaptureDevice.authorizationStatus(for: .video)
+                }
+            }
+            .task {
+                let status = AVCaptureDevice.authorizationStatus(for: .video)
+                if status == .denied || status == .restricted {
+                    permission = status
+                } else if AVCaptureDevice.default(for: .video) == nil {
+                    unavailableMessage = "Camera unavailable. Join using an invitation link or room code."
+                } else if status == .notDetermined {
+                    permission = await AVCaptureDevice.requestAccess(for: .video) ? .authorized : .denied
+                } else {
+                    permission = status
                 }
             }
         }
@@ -82,6 +113,7 @@ private final class QrScannerViewController: UIViewController, AVCaptureMetadata
     private var captureSession: AVCaptureSession?
     private var previewLayer: AVCaptureVideoPreviewLayer?
     private var didScan = false
+    private let captureQueue = DispatchQueue(label: "id.sendrift.qr-camera")
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -113,7 +145,7 @@ private final class QrScannerViewController: UIViewController, AVCaptureMetadata
         view.layer.addSublayer(preview)
         self.previewLayer = preview
         self.captureSession = session
-        DispatchQueue.global(qos: .userInitiated).async {
+        captureQueue.async {
             session.startRunning()
         }
     }
@@ -125,7 +157,7 @@ private final class QrScannerViewController: UIViewController, AVCaptureMetadata
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        captureSession?.stopRunning()
+        if let session = captureSession { captureQueue.async { session.stopRunning() } }
     }
 
     func metadataOutput(
@@ -139,7 +171,7 @@ private final class QrScannerViewController: UIViewController, AVCaptureMetadata
               !value.isEmpty
         else { return }
         didScan = true
-        captureSession?.stopRunning()
+        if let session = captureSession { captureQueue.async { session.stopRunning() } }
         onScan?(value)
     }
 }

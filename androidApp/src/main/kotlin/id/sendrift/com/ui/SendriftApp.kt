@@ -22,6 +22,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -34,6 +35,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -51,32 +53,26 @@ import id.sendrift.com.features.transfer.presentation.isActiveTransferSession
 import id.sendrift.com.features.update.UpdateChecker
 import id.sendrift.com.ui.components.ConfirmSendSheet
 import id.sendrift.com.ui.components.IncomingApprovalSheet
+import id.sendrift.com.ui.components.SettingsSheet
+import id.sendrift.com.ui.components.SettingsTab
 import id.sendrift.com.ui.components.UpdateSheet
 import id.sendrift.com.ui.components.readInstalledVersionName
-import id.sendrift.com.ui.screens.nearby.ComposerOverlay
-import id.sendrift.com.ui.screens.nearby.ComposerState
-import id.sendrift.com.ui.shell.CompactMobileShell
-import id.sendrift.com.ui.shell.WideResponsiveShell
+import id.sendrift.com.ui.shell.StationShell
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 
-internal enum class AndroidViewport {
-    COMPACT,
-    LANDSCAPE_PHONE,
-    MEDIUM,
-    EXPANDED,
-}
-
 internal enum class SendriftTab(
     val tag: String,
     val title: String,
-    val sidebarLabel: String,
 ) {
-    NEARBY("tab_nearby", "Nearby", "Nearby & Send"),
-    QUEUE("tab_queue", "Transfers", "Transfers"),
-    HISTORY("tab_history", "History", "History"),
+    NEARBY("tab_nearby", "Share"),
+    QUEUE("tab_queue", "Transfers"),
+    HISTORY("tab_history", "History"),
 }
+
+private const val PREFS_NAME = "sendrift_ui_prefs"
+private const val KEY_DEVICE_NAME = "device_name"
 
 @Composable
 fun SendriftApp(
@@ -86,12 +82,21 @@ fun SendriftApp(
 ) {
     val uiState by store.uiState.collectAsStateWithLifecycle()
     var currentTab by rememberSaveable { mutableStateOf(SendriftTab.NEARBY) }
-    var sidebarOpen by rememberSaveable { mutableStateOf(true) }
+    var draftResetKey by rememberSaveable { mutableIntStateOf(0) }
     var updateSheetOpen by rememberSaveable { mutableStateOf(false) }
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var settingsTab by rememberSaveable { mutableStateOf(SettingsTab.DEVICE) }
     val systemDark = isSystemInDarkTheme()
     var darkTheme by rememberSaveable { mutableStateOf(systemDark) }
     val context = LocalContext.current
     val installedVersion = remember(context) { readInstalledVersionName(context) }
+    val prefs = remember(context) { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
+    var deviceName by rememberSaveable {
+        mutableStateOf(
+            prefs.getString(KEY_DEVICE_NAME, null)?.takeIf { it.isNotBlank() }
+                ?: Build.MODEL.ifBlank { "Android" },
+        )
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     val messages = remember(store) { Channel<SendriftMessage>(Channel.CONFLATED) }
     val windowInfo = LocalWindowInfo.current
@@ -117,7 +122,6 @@ fun SendriftApp(
             messages.tryReceive()
         }
     }
-    val deviceName = remember { Build.MODEL.ifBlank { "Android" } }
 
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
         store.dispatch(SendriftAction.OnForeground)
@@ -137,13 +141,25 @@ fun SendriftApp(
     SendriftAppContent(
         uiState = uiState,
         currentTab = currentTab,
-        sidebarOpen = sidebarOpen,
+        draftResetKey = draftResetKey,
         darkTheme = darkTheme,
         deviceName = deviceName,
+        settingsOpen = settingsOpen,
+        settingsTab = settingsTab,
         snackbarHostState = snackbarHostState,
         onSelectTab = { currentTab = it },
-        onToggleSidebar = { sidebarOpen = it },
+        onResetDraft = { draftResetKey += 1 },
         onToggleTheme = { darkTheme = !darkTheme },
+        onOpenSettings = { tab ->
+            settingsTab = tab
+            settingsOpen = true
+        },
+        onDismissSettings = { settingsOpen = false },
+        onSaveDeviceName = { updated ->
+            deviceName = updated
+            prefs.edit { putString(KEY_DEVICE_NAME, updated) }
+            showMessage(SendriftMessage("Device name saved", SendriftMessageTone.SUCCESS))
+        },
         onCheckUpdates = { updateSheetOpen = true },
         updateSheetOpen = updateSheetOpen,
         installedVersion = installedVersion,
@@ -158,16 +174,21 @@ fun SendriftApp(
 internal fun SendriftAppContent(
     uiState: SendriftUiState,
     currentTab: SendriftTab,
-    sidebarOpen: Boolean,
     darkTheme: Boolean,
     deviceName: String,
     snackbarHostState: SnackbarHostState,
     onSelectTab: (SendriftTab) -> Unit,
-    onToggleSidebar: (Boolean) -> Unit,
     onToggleTheme: () -> Unit,
     onAction: (SendriftAction) -> Unit,
     onShowMessage: (SendriftMessage) -> Unit,
     modifier: Modifier = Modifier,
+    draftResetKey: Int = 0,
+    onResetDraft: () -> Unit = {},
+    settingsOpen: Boolean = false,
+    settingsTab: SettingsTab = SettingsTab.DEVICE,
+    onOpenSettings: (SettingsTab) -> Unit = {},
+    onDismissSettings: () -> Unit = {},
+    onSaveDeviceName: (String) -> Unit = {},
     onCheckUpdates: () -> Unit = {},
     updateSheetOpen: Boolean = false,
     installedVersion: String = "unknown",
@@ -184,8 +205,15 @@ internal fun SendriftAppContent(
                 uiState.historyRecords.firstOrNull { it.status == TransferRecordStatus.COMPLETED }
             }
         }
+        val networkLabel =
+            remember(uiState.relayInvite, uiState.relayRoomCode) {
+                when {
+                    uiState.relayInvite != null -> "Private room"
+                    !uiState.relayRoomCode.isNullOrBlank() -> "Room ${uiState.relayRoomCode}"
+                    else -> "Local network"
+                }
+            }
 
-        val composer = remember { ComposerState() }
         Scaffold(
             modifier = modifier,
             containerColor = MaterialTheme.colorScheme.background,
@@ -198,57 +226,26 @@ internal fun SendriftAppContent(
                             bottom = innerPadding.calculateBottomPadding(),
                         ),
             ) {
-                val viewport =
-                    when {
-                        maxWidth < 600.dp -> AndroidViewport.COMPACT
-                        maxHeight < 500.dp -> AndroidViewport.LANDSCAPE_PHONE
-                        maxWidth < 1024.dp -> AndroidViewport.MEDIUM
-                        else -> AndroidViewport.EXPANDED
-                    }
-                val showSplitPane =
-                    when (viewport) {
-                        AndroidViewport.COMPACT -> false
-                        AndroidViewport.LANDSCAPE_PHONE -> !sidebarOpen || maxWidth >= 740.dp
-                        AndroidViewport.MEDIUM -> !sidebarOpen
-                        AndroidViewport.EXPANDED -> true
-                    }
+                val isWide = maxWidth >= 800.dp
 
                 CompositionLocalProvider(LocalTransferPromptVisible provides uiState.transferState.hasApprovalPrompt()) {
-                    if (viewport == AndroidViewport.COMPACT) {
-                        CompactMobileShell(
-                            composer = composer,
-                            uiState = uiState,
-                            currentTab = currentTab,
-                            deviceName = deviceName,
-                            darkTheme = darkTheme,
-                            isTransferActive = isTransferActive,
-                            recentCompleted = recentCompleted,
-                            onSelectTab = onSelectTab,
-                            onToggleTheme = onToggleTheme,
-                            onCheckUpdates = onCheckUpdates,
-                            onAction = onAction,
-                            onShowMessage = onShowMessage,
-                        )
-                    } else {
-                        WideResponsiveShell(
-                            composer = composer,
-                            uiState = uiState,
-                            viewport = viewport,
-                            currentTab = currentTab,
-                            sidebarOpen = sidebarOpen,
-                            showSplitPane = showSplitPane,
-                            deviceName = deviceName,
-                            darkTheme = darkTheme,
-                            isTransferActive = isTransferActive,
-                            recentCompleted = recentCompleted,
-                            onSelectTab = onSelectTab,
-                            onToggleSidebar = onToggleSidebar,
-                            onToggleTheme = onToggleTheme,
-                            onCheckUpdates = onCheckUpdates,
-                            onAction = onAction,
-                            onShowMessage = onShowMessage,
-                        )
-                    }
+                    StationShell(
+                        uiState = uiState,
+                        currentTab = currentTab,
+                        draftResetKey = draftResetKey,
+                        isWide = isWide,
+                        deviceName = deviceName,
+                        networkLabel = networkLabel,
+                        darkTheme = darkTheme,
+                        isTransferActive = isTransferActive,
+                        recentCompleted = recentCompleted,
+                        onSelectTab = onSelectTab,
+                        onToggleTheme = onToggleTheme,
+                        onOpenSettings = onOpenSettings,
+                        onCheckUpdates = onCheckUpdates,
+                        onAction = onAction,
+                        onShowMessage = onShowMessage,
+                    )
                 }
 
                 if (!uiState.transferState.hasApprovalPrompt() && LocalWindowInfo.current.isWindowFocused) {
@@ -259,14 +256,29 @@ internal fun SendriftAppContent(
                                 .align(Alignment.BottomCenter)
                                 .consumeWindowInsets(PaddingValues(bottom = innerPadding.calculateBottomPadding()))
                                 .imePadding()
-                                .padding(bottom = if (viewport == AndroidViewport.COMPACT) 96.dp else 20.dp)
+                                .padding(bottom = 20.dp)
                                 .padding(horizontal = 20.dp),
                     )
                 }
             }
         }
 
-        ComposerOverlay(composer, onAction)
+        SettingsSheet(
+            visible = settingsOpen && !uiState.transferState.hasApprovalPrompt(),
+            initialTab = settingsTab,
+            uiState = uiState,
+            deviceName = deviceName,
+            networkLabel = networkLabel,
+            darkTheme = darkTheme,
+            busy = isTransferActive,
+            onDismiss = onDismissSettings,
+            onSaveDeviceName = onSaveDeviceName,
+            onToggleTheme = onToggleTheme,
+            onCheckUpdates = onCheckUpdates,
+            onAction = onAction,
+            onShowMessage = onShowMessage,
+        )
+
         if (updateChecker != null) {
             UpdateSheet(
                 visible = updateSheetOpen,
@@ -311,6 +323,9 @@ internal fun SendriftAppContent(
                         session = prompt.session,
                         localDeviceName = deviceName,
                         onConfirm = {
+                            onDismissSettings()
+                            onResetDraft()
+                            onSelectTab(SendriftTab.QUEUE)
                             onAction(SendriftAction.ConfirmSend(prompt.session.sessionId))
                         },
                         onCancel = {
@@ -326,6 +341,8 @@ internal fun SendriftAppContent(
                         verificationCode = prompt.verificationCode,
                         expiresAtMs = prompt.expiresAtMs,
                         onAccept = {
+                            onDismissSettings()
+                            onSelectTab(SendriftTab.QUEUE)
                             onAction(SendriftAction.AcceptTransfer(prompt.session.sessionId))
                         },
                         onDecline = {
@@ -398,12 +415,10 @@ internal fun SendriftAppContentPreview() {
     SendriftAppContent(
         uiState = previewState,
         currentTab = SendriftTab.NEARBY,
-        sidebarOpen = true,
         darkTheme = false,
         deviceName = "Pixel 9 Pro",
         snackbarHostState = remember { SnackbarHostState() },
         onSelectTab = {},
-        onToggleSidebar = {},
         onToggleTheme = {},
         onAction = {},
         onShowMessage = {},

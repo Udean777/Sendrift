@@ -44,7 +44,7 @@ self.addEventListener('fetch', (event) => {
             ),
           ),
         );
-        return Response.redirect('/app?shared=1', 303);
+        return Response.redirect(new URL('/app?shared=1', url).href, 303);
       })(),
     );
     return;

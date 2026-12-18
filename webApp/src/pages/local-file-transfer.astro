@@ -49,28 +49,28 @@ const schemas = [
       <div class="flex flex-wrap gap-3 pt-2">
         <a
           href="/download"
-          class="inline-flex min-h-11 items-center rounded-lg bg-[var(--sr-primary)] px-5 py-2.5 text-sm font-semibold text-[var(--sr-on-primary)] no-underline transition hover:opacity-90"
+          class="sr-btn-glossy inline-flex min-h-11 items-center rounded-xl px-5 py-2.5 text-sm font-bold text-[var(--sr-on-primary)] no-underline"
         >
           Download native apps
         </a>
         <a
           href="/app"
-          class="inline-flex min-h-11 items-center rounded-lg border border-[var(--sr-control-border)] bg-[var(--sr-surface-variant)] px-5 py-2.5 text-sm font-semibold text-[var(--sr-ink)] no-underline transition hover:border-[var(--sr-primary)]"
+          class="sr-btn-glossy-ghost inline-flex min-h-11 items-center rounded-xl px-5 py-2.5 text-sm font-semibold text-[var(--sr-ink)] no-underline"
         >
           Open Sendrift Web
         </a>
       </div>
     </header>
 
-    <div class="divide-y divide-[var(--sr-border)]">
-      <section class="grid gap-4 py-10 md:grid-cols-[1fr_2fr] md:gap-12">
+    <div class="mt-8 space-y-5">
+      <section class="sr-spotlight-card grid gap-4 rounded-2xl p-6 sm:p-8 md:grid-cols-[1fr_2fr] md:gap-12">
         <h2 class="text-2xl font-bold tracking-tight">How does local discovery work?</h2>
         <p class="text-lg leading-relaxed text-[var(--sr-muted)]">
           Installed apps on Android, macOS, Windows, and Linux announce themselves on your local Wi-Fi or Ethernet network using mDNS (<code class="font-mono text-sm text-[var(--sr-ink)]">_sendrift._tcp</code>). Devices appear automatically as soon as Sendrift is open on both screens, even when the router has no internet access.
         </p>
       </section>
 
-      <section class="grid gap-4 py-10 md:grid-cols-[1fr_2fr] md:gap-12">
+      <section class="sr-spotlight-card grid gap-4 rounded-2xl p-6 sm:p-8 md:grid-cols-[1fr_2fr] md:gap-12">
         <h2 class="text-2xl font-bold tracking-tight">What transport does Sendrift use?</h2>
         <div class="space-y-4 text-lg leading-relaxed text-[var(--sr-muted)]">
           <p>
@@ -85,7 +85,7 @@ const schemas = [
         </div>
       </section>
 
-      <section class="grid gap-4 py-10 md:grid-cols-[1fr_2fr] md:gap-12">
+      <section class="sr-spotlight-card grid gap-4 rounded-2xl p-6 sm:p-8 md:grid-cols-[1fr_2fr] md:gap-12">
         <h2 class="text-2xl font-bold tracking-tight">Compare local transfer tools</h2>
         <div class="space-y-4 text-lg leading-relaxed text-[var(--sr-muted)]">
           <p>
@@ -104,12 +104,12 @@ const schemas = [
       <h2 id="local-faq-heading" class="text-2xl font-bold tracking-tight sm:text-3xl">
         Frequently asked questions
       </h2>
-      <div class="mt-4">
+      <div class="mt-5 space-y-3">
         {faqs.map(({ question, answer }) => (
-          <details class="border-b border-[var(--sr-border)]">
-            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 py-5 font-semibold">
+          <details class="sr-faq-item sr-spotlight-card group rounded-2xl px-5">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-semibold">
               {question}
-              <span class="text-xl text-[var(--sr-muted)]" aria-hidden="true">+</span>
+              <span class="font-mono text-lg text-[var(--sr-muted)] group-open:text-[var(--sr-primary)]" aria-hidden="true">+</span>
             </summary>
             <p class="pb-5 leading-relaxed text-[var(--sr-muted)]">{answer}</p>
           </details>

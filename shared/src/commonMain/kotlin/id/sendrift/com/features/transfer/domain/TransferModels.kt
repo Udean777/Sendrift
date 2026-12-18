@@ -211,6 +211,17 @@ sealed interface DiscoveryStatus {
     ) : DiscoveryStatus
 }
 
+enum class TransferEndKind {
+    DECLINED,
+    CANCELLED,
+    EXPIRED,
+}
+
+data class TransferEndNotice(
+    val kind: TransferEndKind,
+    val message: String,
+)
+
 sealed interface TransferState {
     data object Idle : TransferState
 
@@ -252,6 +263,7 @@ sealed interface TransferState {
     data class Error(
         val message: String,
         val retryable: Boolean,
+        val session: TransferSession? = null,
     ) : TransferState
 }
 
@@ -275,6 +287,11 @@ sealed interface TransferIntent {
     data class PrepareOutgoingTransfer(
         val peer: PeerDevice,
         val items: List<TransferItem>,
+    ) : TransferIntent
+
+    data class RetryOutgoingTransfer(
+        val sessionId: String,
+        val peer: PeerDevice,
     ) : TransferIntent
 
     data class ConfirmOutgoingTransfer(

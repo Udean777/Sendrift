@@ -1,242 +1,293 @@
 import SwiftUI
+import UIKit
 import Shared
+
+enum TransferApprovalPhase {
+    case review
+    case incoming
+    case waiting
+
+    var title: String {
+        switch self {
+        case .review: "Confirm transfer"
+        case .incoming: "Incoming transfer"
+        case .waiting: "Waiting for approval"
+        }
+    }
+
+    var primaryAction: String {
+        switch self {
+        case .review: "Send request"
+        case .incoming: "Accept transfer"
+        case .waiting: "View transfers"
+        }
+    }
+
+    var secondaryAction: String {
+        switch self {
+        case .review: "Cancel"
+        case .incoming: "Decline"
+        case .waiting: "Cancel request"
+        }
+    }
+}
 
 struct ConfirmationTransferSheetView: View {
     let session: TransferSession
     let localDeviceName: String
-    let isIncoming: Bool
+    let phase: TransferApprovalPhase
     let verificationCode: String
     let expiresAtMs: Int64
     let onPrimary: () -> Void
     let onSecondary: () -> Void
 
-    private var fromName: String {
-        isIncoming ? session.peer.name : localDeviceName
-    }
-
-    private var toName: String {
-        isIncoming ? localDeviceName : session.peer.name
-    }
+    private var incoming: Bool { phase == .incoming }
+    private var itemSummary: String { TransferDisplayHelpers.itemSummary(session.items) }
 
     var body: some View {
-        let totalBytes = session.items.reduce(Int64(0)) { $0 + $1.sizeBytes }
-
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                CircleIconButtonView(
-                    systemImage: "arrow.left",
-                    accessibilityLabel: "Go back",
-                    size: 44,
-                    action: onSecondary
-                )
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(isIncoming ? "Incoming transfer" : "Confirm transfer")
-                        .font(.title3.weight(.bold))
-                        .foregroundStyle(SendriftColors.inkPrimary)
-                        .lineLimit(1)
-                    StatusPillView(
-                        label: isIncoming ? "Check the code" : "Review items",
-                        background: SendriftColors.amberContainer,
-                        foreground: SendriftColors.onAmberContainer
-                    )
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 18)
-            .padding(.bottom, 14)
+            header
+            Divider().overlay(SendriftColors.border)
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    VStack(spacing: 10) {
-                        HStack(spacing: 12) {
-                            Circle()
-                                .fill(SendriftColors.surface)
-                                .frame(width: 40, height: 40)
-                                .overlay(
-                                    Image(systemName: isIncoming ? deviceSymbolName(for: session.peer.os) : "iphone")
-                                        .font(.system(size: 16, weight: .semibold))
-                                        .foregroundStyle(SendriftColors.inkPrimary)
-                                )
-                                .fixedSize()
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(isIncoming ? "From" : "From (You)")
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(SendriftColors.inkSecondary)
-                                Text(fromName)
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(SendriftColors.inkPrimary)
-                                    .lineLimit(1)
-                                    .truncationMode(.tail)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-
-                        HStack(spacing: 12) {
-                            Image(systemName: "arrow.down")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(SendriftColors.terracotta)
-                                .frame(width: 40)
-                            Rectangle()
-                                .fill(SendriftColors.border)
-                                .frame(height: 1)
-                        }
-
-                        HStack(spacing: 12) {
-                            Circle()
-                                .fill(SendriftColors.terracottaContainer)
-                                .frame(width: 40, height: 40)
-                                .overlay(
-                                    Image(systemName: isIncoming ? "iphone" : deviceSymbolName(for: session.peer.os))
-                                        .font(.system(size: 16, weight: .semibold))
-                                        .foregroundStyle(SendriftColors.onTerracottaContainer)
-                                )
-                                .fixedSize()
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(isIncoming ? "To (You)" : "To")
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(SendriftColors.inkSecondary)
-                                Text(toName)
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(SendriftColors.inkPrimary)
-                                    .lineLimit(1)
-                                    .truncationMode(.tail)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                    }
-                    .padding(14)
-                    .sendriftCard(background: SendriftColors.tonalSurface, cornerRadius: 20)
-
-                    if !verificationCode.isEmpty {
-                        VStack(spacing: 12) {
-                            Text("4-digit verification code")
-                                .font(.headline)
-                                .foregroundStyle(SendriftColors.inkPrimary)
-                            Text("Make sure the code matches the one on \(session.peer.name) before you accept.")
-                                .font(.subheadline)
-                                .foregroundStyle(SendriftColors.inkSecondary)
-                                .multilineTextAlignment(.center)
-                            SegmentedVerificationCodeView(
-                                code: verificationCode,
-                                expiresAtMs: expiresAtMs
-                            )
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(20)
-                        .sendriftCard(cornerRadius: 20)
-                    }
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text(isIncoming ? "Items to receive" : "Items to send")
-                                .font(.headline)
-                                .foregroundStyle(SendriftColors.inkPrimary)
-                            Spacer()
-                            Text("\(session.items.count) \(session.items.count == 1 ? "item" : "items") · \(formatBytes(totalBytes))")
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(SendriftColors.inkSecondary)
-                        }
-
-                        VStack(spacing: 0) {
-                            ForEach(Array(session.items.enumerated()), id: \.element.id) { idx, item in
-                                if idx > 0 {
-                                    Divider().overlay(SendriftColors.border)
-                                }
-                                payloadRow(item)
-                            }
-                        }
-                        .sendriftCard(cornerRadius: 20)
-                    }
-                }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 20)
+            ViewThatFits(in: .vertical) {
+                reviewContent.fixedSize(horizontal: false, vertical: true)
+                ScrollView { reviewContent }
+                    .scrollBounceBehavior(.basedOnSize)
             }
 
             Divider().overlay(SendriftColors.border)
-            HStack(spacing: 12) {
-                Button {
-                    SendriftHaptics.impact(.light)
-                    onSecondary()
-                } label: {
-                    Text(isIncoming ? "Decline" : "Cancel")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: 46)
-                        .foregroundStyle(isIncoming ? SendriftColors.onDangerContainer : SendriftColors.inkPrimary)
-                        .background(
-                            Capsule().fill(isIncoming ? SendriftColors.dangerContainer : SendriftColors.tonalSurface)
-                        )
-                }
-                .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.97))
-
-                Button {
-                    SendriftHaptics.notify(.success)
-                    onPrimary()
-                } label: {
-                    Text(isIncoming ? "Accept transfer" : "Send request")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: 46)
-                        .foregroundStyle(SendriftColors.onTerracotta)
-                        .background(Capsule().fill(SendriftColors.terracotta))
-                }
-                .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.97))
+            TimelineView(.periodic(from: .now, by: 1)) { timeline in
+                let expired = expiresAtMs > 0 && timeline.date.timeIntervalSince1970 * 1_000 >= Double(expiresAtMs)
+                footer(expired: expired)
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 14)
-            .background(SendriftColors.surface.ignoresSafeArea(edges: .bottom))
+            .padding(16)
         }
-        .background(SendriftColors.canvas.ignoresSafeArea())
+        .foregroundStyle(SendriftColors.inkPrimary)
     }
 
-    private func payloadRow(_ item: TransferItem) -> some View {
-        let tint: Color = {
-            if item.kind == .link || item.kind == .text { return SendriftColors.inkPrimary }
-            let mime = item.mimeType.lowercased()
-            if mime.hasPrefix("image/") || mime.hasPrefix("video/") || mime.hasPrefix("audio/") {
-                return SendriftColors.sage
-            }
-            return SendriftColors.terracotta
-        }()
+    private var reviewContent: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            participants
+            if !verificationCode.isEmpty { codeCard }
+            payload
+        }
+        .padding(16)
+    }
 
-        return VStack(alignment: .leading, spacing: 6) {
+    private var header: some View {
+        HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(phase.title)
+                    .font(SendriftTypography.brand)
+                    .accessibilityAddTraits(.isHeader)
+                Text(subtitle)
+                    .font(SendriftTypography.caption)
+                    .foregroundStyle(SendriftColors.inkSecondary)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 0)
+            if phase == .review {
+                CircleIconButtonView(systemImage: "xmark", accessibilityLabel: "Close review", action: onSecondary)
+            }
+        }
+        .padding(16)
+    }
+
+    private var subtitle: String {
+        switch phase {
+        case .review: "To \(session.peer.name)"
+        case .incoming: "\(session.peer.name) wants to share \(itemSummary)"
+        case .waiting: "Waiting for \(session.peer.name) to accept"
+        }
+    }
+
+    private var participants: some View {
+        let localSymbol = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
+        let peerSymbol = deviceSymbolName(for: session.peer.os)
+        let from = participant(
+            incoming ? "From" : "From (You)",
+            name: incoming ? session.peer.name : localDeviceName,
+            symbol: incoming ? peerSymbol : localSymbol
+        )
+        let to = participant(
+            incoming ? "To (You)" : "To",
+            name: incoming ? localDeviceName : session.peer.name,
+            symbol: incoming ? localSymbol : peerSymbol
+        )
+        return ViewThatFits(in: .horizontal) {
             HStack(spacing: 12) {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(SendriftColors.tonalSurface)
-                    .frame(width: 40, height: 40)
-                    .overlay(
-                        Image(systemName: itemSymbolName(for: item))
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(tint)
-                    )
-                    .fixedSize()
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.fileName)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(SendriftColors.inkPrimary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Text(itemTypeLabel(for: item))
-                        .font(.caption)
-                        .foregroundStyle(SendriftColors.inkSecondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                Text(item.kind == .link ? "URL" : formatBytes(item.sizeBytes))
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(SendriftColors.inkSecondary)
-                    .fixedSize()
+                from.frame(minWidth: 150, maxWidth: .infinity)
+                directionArrow("arrow.right")
+                to.frame(minWidth: 150, maxWidth: .infinity)
             }
-
-            if let snippet = item.textContent, !snippet.isEmpty {
-                Text(snippet)
-                    .font(.caption)
-                    .foregroundStyle(SendriftColors.inkSecondary)
-                    .lineLimit(3)
+            VStack(alignment: .leading, spacing: 10) {
+                from
+                directionArrow("arrow.down")
+                to
             }
         }
         .padding(12)
+        .sendriftCard(background: SendriftColors.tonalSurface)
+    }
+
+    private func participant(_ title: String, name: String, symbol: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol)
+                .frame(width: 36, height: 36)
+                .foregroundStyle(SendriftColors.onPrimaryContainer)
+                .background(SendriftColors.primaryContainer, in: RoundedRectangle(cornerRadius: 9))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(SendriftTypography.caption)
+                    .foregroundStyle(SendriftColors.inkSecondary)
+                Text(name)
+                    .font(SendriftTypography.navigation)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func directionArrow(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(SendriftColors.primary)
+            .frame(width: 36)
+            .accessibilityHidden(true)
+    }
+
+    private var codeCard: some View {
+        VStack(spacing: 10) {
+            Text("Verification code").font(SendriftTypography.navigation)
+            Text(incoming
+                 ? "Make sure the code matches the one on \(session.peer.name) before accepting."
+                 : "Ask the person using \(session.peer.name) to check this code before accepting.")
+                .font(SendriftTypography.caption)
+                .foregroundStyle(SendriftColors.inkSecondary)
+                .multilineTextAlignment(.center)
+            SegmentedVerificationCodeView(
+                code: verificationCode,
+                expiresAtMs: expiresAtMs,
+                connectionLabel: TransferDisplayHelpers.connectionLabel(session.peer)
+            )
+        }
+        .frame(maxWidth: .infinity)
+        .padding(14)
+        .sendriftCard()
+    }
+
+    private var payload: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(incoming ? "Items to receive" : "Items to send").font(SendriftTypography.navigation)
+                Spacer()
+                Text(itemSummary)
+                    .font(SendriftTypography.compactCode)
+                    .foregroundStyle(SendriftColors.inkSecondary)
+            }
+            LazyVStack(spacing: 0) {
+                ForEach(session.items, id: \.id) { item in
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 10) {
+                            Image(systemName: itemSymbolName(for: item))
+                                .foregroundStyle(SendriftColors.primary)
+                                .frame(width: 34, height: 34)
+                                .background(SendriftColors.primaryContainer, in: RoundedRectangle(cornerRadius: 8))
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.relativePath ?? item.fileName)
+                                    .font(SendriftTypography.navigation)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                                Text(itemTypeLabel(for: item))
+                                    .font(SendriftTypography.caption)
+                                    .foregroundStyle(SendriftColors.inkSecondary)
+                            }
+                            Spacer(minLength: 4)
+                            Text(item.kind == .link ? "URL" : formatBytes(item.sizeBytes))
+                                .font(SendriftTypography.compactCode)
+                                .foregroundStyle(SendriftColors.inkSecondary)
+                        }
+                        if let snippet = item.textContent, !snippet.isEmpty {
+                            Text(snippet)
+                                .font(SendriftTypography.caption)
+                                .foregroundStyle(SendriftColors.inkSecondary)
+                                .lineLimit(3)
+                        }
+                    }
+                    .padding(12)
+                    if item.id != session.items.last?.id {
+                        Divider().overlay(SendriftColors.border)
+                    }
+                }
+            }
+            .sendriftCard()
+        }
+    }
+
+    private func footer(expired: Bool) -> some View {
+        HStack(spacing: 10) {
+            TransferActionButton(
+                title: phase.secondaryAction,
+                style: phase == .review ? .secondary : .destructive,
+                action: onSecondary
+            )
+            TransferActionButton(
+                title: incoming && expired ? "Offer expired" : phase.primaryAction,
+                style: .primary,
+                disabled: incoming && expired,
+                action: onPrimary
+            )
+        }
+    }
+}
+
+struct TransferActionButton: View {
+    enum Style {
+        case primary
+        case secondary
+        case destructive
+    }
+
+    let title: String
+    var style: Style = .secondary
+    var disabled = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(SendriftTypography.navigation)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5)
+                .frame(maxWidth: .infinity, minHeight: SendriftMetrics.minimumControlSize)
+                .foregroundStyle(foreground)
+                .background(background, in: Capsule())
+                .overlay {
+                    if style == .secondary {
+                        Capsule().strokeBorder(SendriftColors.outline).allowsHitTesting(false)
+                    }
+                }
+        }
+        .buttonStyle(SendriftTactileButtonStyle(highlightsOnHover: true))
+        .disabled(disabled)
+    }
+
+    private var foreground: Color {
+        switch style {
+        case .primary: SendriftColors.onPrimary
+        case .secondary: SendriftColors.inkPrimary
+        case .destructive: SendriftColors.onDangerContainer
+        }
+    }
+
+    private var background: Color {
+        switch style {
+        case .primary: SendriftColors.primary
+        case .secondary: SendriftColors.surface
+        case .destructive: SendriftColors.dangerContainer
+        }
     }
 }

@@ -1,530 +1,398 @@
 import SwiftUI
-import UIKit
 import Shared
 
 struct ActiveTransferView: View {
     let transferState: TransferState
-    let recent: TransferHistoryRecord?
-    var inline: Bool = false
-    var scrollable: Bool = true
-    var horizontalPadding: CGFloat = 20
-    var bottomPadding: CGFloat = 20
+    let endNotice: TransferEndNotice?
+    let recentRecords: [TransferHistoryRecord]
+    let peers: [PeerDevice]
+    var horizontalPadding: CGFloat = SendriftMetrics.compactInset
     let onAction: (SendriftAction) -> Void
     let onNavigateToNearby: () -> Void
     let onNavigateToHistory: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(WorkspacePresentation.self) private var workspace
 
-    private var hasActiveSession: Bool {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Active transfer")
+                    .font(SendriftTypography.brand)
+                    .accessibilityAddTraits(.isHeader)
+                currentTransfer
+                recentTransfers
+            }
+            .foregroundStyle(SendriftColors.inkPrimary)
+            .frame(maxWidth: 740)
+            .padding(.horizontal, horizontalPadding)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .top)
+        }
+    }
+
+    @ViewBuilder private var currentTransfer: some View {
         switch onEnum(of: transferState) {
-        case .waitingForPeerApproval, .transferring, .paused, .completed:
-            return true
-        default:
+        case .idle, .discovering:
+            if let endNotice {
+                noticeCard(
+                    title: endTitle(endNotice.kind),
+                    message: endNotice.message,
+                    symbol: "info.circle",
+                    tint: SendriftColors.amberContainer
+                ) {
+                    TransferActionButton(title: "Dismiss") { onAction(SendriftActionDismissCompletedOrError.shared) }
+                }
+            } else {
+                idleCard
+            }
+        case .confirmingSend(let review):
+            noticeCard(title: "Review transfer", message: "To \(review.session.peer.name)", symbol: "arrow.up.circle") {
+                EmptyView()
+            }
+        case .awaitingApproval(let offer):
+            noticeCard(title: "Incoming transfer", message: "From \(offer.session.peer.name)", symbol: "arrow.down.circle") {
+                EmptyView()
+            }
+        case .waitingForPeerApproval(let waiting):
+            noticeCard(
+                title: "Waiting for approval",
+                message: "Waiting for \(waiting.session.peer.name) to accept",
+                symbol: "clock",
+                tint: SendriftColors.amberContainer
+            ) {
+                if !waiting.verificationCode.isEmpty {
+                    SegmentedVerificationCodeView(
+                        code: waiting.verificationCode,
+                        expiresAtMs: waiting.expiresAtMs,
+                        connectionLabel: TransferDisplayHelpers.connectionLabel(waiting.session.peer)
+                    )
+                }
+                Text(TransferDisplayHelpers.itemSummary(waiting.session.items))
+                    .font(SendriftTypography.caption)
+                    .foregroundStyle(SendriftColors.inkSecondary)
+                TransferActionButton(title: "Cancel request", style: .destructive) {
+                    onAction(SendriftActionCancelTransfer(sessionId: waiting.session.sessionId))
+                }
+            }
+        case .transferring(let transfer):
+            sessionCard(transfer.session, phase: .transferring(transfer.throughputBytesPerSecond, transfer.canPause))
+        case .paused(let transfer):
+            sessionCard(transfer.session, phase: .paused)
+        case .completed(let transfer):
+            sessionCard(transfer.session, phase: .completed(transfer.durationMs))
+        case .error(let failure):
+            errorCard(failure)
+        }
+    }
+
+    private var idleCard: some View {
+        noticeCard(
+            title: "No active transfer",
+            message: "Start a share to send files, notes, or links.",
+            symbol: "arrow.left.arrow.right"
+        ) {
+            TransferActionButton(title: "Start sharing", action: onNavigateToNearby)
+        }
+    }
+
+    private enum SessionPhase {
+        case transferring(Int64, Bool)
+        case paused
+        case completed(Int64)
+
+        var label: String {
+            switch self {
+            case .transferring: "Transferring"
+            case .paused: "Paused"
+            case .completed: "Completed"
+            }
+        }
+
+        var completed: Bool {
+            if case .completed = self { return true }
+            return false
+        }
+
+        var paused: Bool {
+            if case .paused = self { return true }
             return false
         }
     }
 
-    private var isCompletedState: Bool {
-        if case .completed = onEnum(of: transferState) { return true }
-        return false
-    }
+    private func sessionCard(_ session: TransferSession, phase: SessionPhase) -> some View {
+        let total = TransferDisplayHelpers.totalBytes(session.items)
+        let transferred = phase.completed ? total : TransferDisplayHelpers.transferredBytes(session.items)
+        let progress = phase.completed ? 1 : TransferDisplayHelpers.progress(session.items)
+        let direction = phase.completed
+            ? (session.isIncoming ? "Received from" : "Sent to")
+            : (session.isIncoming ? "Receiving from" : "Sending to")
 
-    var body: some View {
-        Group {
-            if scrollable {
-                ScrollView {
-                    contentStack
-                }
-            } else {
-                contentStack
-            }
-        }
-    }
-
-    private var contentStack: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text(isCompletedState ? "Transfer complete" : (inline ? "Active transfers" : "Active transfer"))
-                    .font(inline ? .title3.weight(.semibold) : .headline)
-                    .foregroundStyle(SendriftColors.inkPrimary)
-                    .contentTransition(.opacity)
-                    .animation(SendriftMotion.smoothEase(reduceMotion: reduceMotion), value: isCompletedState)
-                Spacer()
-                if hasActiveSession {
-                    StatusPillView(
-                        label: "LAN · P2P",
-                        background: SendriftColors.sageContainer,
-                        foreground: SendriftColors.onSageContainer
-                    )
-                    .transition(.opacity)
-                }
-            }
-            .animation(SendriftMotion.smoothEase(reduceMotion: reduceMotion), value: hasActiveSession)
-
-            switch onEnum(of: transferState) {
-            case .idle, .discovering, .confirmingSend, .awaitingApproval:
-                idleCard
-
-            case .waitingForPeerApproval(let waiting):
-                waitingForApprovalCard(
-                    session: waiting.session,
-                    code: waiting.verificationCode,
-                    expiresAtMs: waiting.expiresAtMs
-                )
-
-            case .transferring(let transferring):
-                activeSessionCard(
-                    session: transferring.session,
-                    completed: false,
-                    paused: false,
-                    canPause: transferring.canPause,
-                    throughput: transferring.throughputBytesPerSecond,
-                    durationMs: 0
-                )
-
-            case .paused(let paused):
-                activeSessionCard(
-                    session: paused.session,
-                    completed: false,
-                    paused: true,
-                    canPause: false,
-                    throughput: 0,
-                    durationMs: 0
-                )
-
-            case .completed(let completed):
-                activeSessionCard(
-                    session: completed.session,
-                    completed: true,
-                    paused: false,
-                    canPause: false,
-                    throughput: 0,
-                    durationMs: completed.durationMs
-                )
-
-            case .error(let error):
-                errorCard(message: error.message, retryable: error.retryable)
-            }
-
-            if let recent, !isCompletedState {
-                recentCard(recent)
-            }
-        }
-        .padding(.horizontal, horizontalPadding)
-        .padding(.top, 4)
-        .padding(.bottom, bottomPadding)
-    }
-
-    private var idleCard: some View {
-        VStack(spacing: 8) {
-            Text("No active transfer")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(SendriftColors.inkPrimary)
-            Text(
-                inline
-                    ? "Pick a nearby device and choose an item from the send tray."
-                    : "Pick a nearby device to send files, notes, or links."
-            )
-            .font(.caption)
-            .foregroundStyle(SendriftColors.inkSecondary)
-            .multilineTextAlignment(.center)
-
-            if !inline {
-                Button(action: onNavigateToNearby) {
-                    Text("Browse devices")
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 18)
-                        .frame(height: 44)
-                        .foregroundStyle(SendriftColors.inkPrimary)
-                        .background(Capsule().fill(SendriftColors.tonalSurface))
-                }
-                .buttonStyle(.plain)
-                .padding(.top, 4)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(20)
-        .sendriftCard(cornerRadius: 20)
-    }
-
-    private func waitingForApprovalCard(session: TransferSession, code: String, expiresAtMs: Int64) -> some View {
-        VStack(spacing: 14) {
-            StatusPillView(
-                label: "Waiting for approval",
-                background: SendriftColors.amberContainer,
-                foreground: SendriftColors.onAmberContainer
-            )
-            Text("Ask \(session.peer.name) to confirm this code")
-                .font(.headline)
-                .foregroundStyle(SendriftColors.inkPrimary)
-                .multilineTextAlignment(.center)
-            if !code.isEmpty {
-                SegmentedVerificationCodeView(code: code, expiresAtMs: expiresAtMs)
-            }
-            Button {
-                onAction(SendriftActionCancelTransfer(sessionId: session.sessionId))
-            } label: {
-                Label("Cancel request", systemImage: "xmark")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 44)
-                    .foregroundStyle(SendriftColors.onDangerContainer)
-                    .background(Capsule().fill(SendriftColors.dangerContainer))
-            }
-            .buttonStyle(.plain)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(20)
-        .sendriftCard(cornerRadius: 20)
-    }
-
-    private func activeSessionCard(
-        session: TransferSession,
-        completed: Bool,
-        paused: Bool,
-        canPause: Bool,
-        throughput: Int64,
-        durationMs: Int64
-    ) -> some View {
-        let totalBytes = session.items.reduce(Int64(0)) { $0 + $1.sizeBytes }
-        let transferredBytes = completed
-            ? totalBytes
-            : session.items.reduce(Int64(0)) { $0 + min(max(0, $1.bytesTransferred), max(0, $1.sizeBytes)) }
-        let progress = completed ? 1.0 : (totalBytes > 0 ? min(1.0, Double(transferredBytes) / Double(totalBytes)) : 0.0)
-        let prefix: String = {
-            if completed { return session.isIncoming ? "Received from" : "Sent to" }
-            return session.isIncoming ? "Receiving from" : "Sending to"
-        }()
-
-        return VStack(alignment: .leading, spacing: 16) {
-            // Peer & percentage header
-            HStack(alignment: .top, spacing: 12) {
-                Circle()
-                    .fill(SendriftColors.terracottaContainer)
-                    .frame(width: 40, height: 40)
-                    .overlay(
-                        Image(systemName: session.isIncoming ? "arrow.down" : "arrow.up")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(SendriftColors.onTerracottaContainer)
-                    )
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(prefix) \(session.peer.name)")
-                        .font(.headline)
-                        .foregroundStyle(SendriftColors.inkPrimary)
-                        .lineLimit(1)
-                    Text("\(session.items.count) \(session.items.count == 1 ? "item" : "items") · \(displayOSName(session.peer.os))")
-                        .font(.caption)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: session.isIncoming ? "arrow.down.circle.fill" : "arrow.up.circle.fill")
+                    .font(.system(size: 30))
+                    .foregroundStyle(SendriftColors.primary)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(direction) \(session.peer.name)")
+                        .font(SendriftTypography.navigation)
+                    Text("\(TransferDisplayHelpers.itemSummary(session.items)) · \(TransferDisplayHelpers.connectionLabel(session.peer))")
+                        .font(SendriftTypography.caption)
                         .foregroundStyle(SendriftColors.inkSecondary)
                 }
-
-                Spacer(minLength: 8)
-
-                Text("\(Int(progress * 100))%")
-                    .font(.title3.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(SendriftColors.terracotta)
+                Spacer(minLength: 4)
+                StatusPillView(
+                    label: phase.label,
+                    background: phase.paused ? SendriftColors.amberContainer : SendriftColors.secondaryContainer,
+                    foreground: phase.paused ? SendriftColors.onAmberContainer : SendriftColors.onSecondaryContainer
+                )
             }
 
-            // Progress bar & metric wells
-            VStack(spacing: 10) {
-                TransferProgressBarView(progress: progress, height: 10)
-
-                HStack(spacing: 8) {
-                    metricWell(
-                        label: "Transferred",
-                        value: "\(formatBytes(transferredBytes)) / \(formatBytes(totalBytes))",
-                        valueColor: SendriftColors.inkPrimary
-                    )
-                    metricWell(
-                        label: completed ? "Duration" : (paused ? "Status" : "Speed"),
-                        value: completed
-                            ? String(format: "%.1fs", Double(durationMs) / 1000.0)
-                            : (paused ? "Paused" : "\(formatBytes(throughput))/s"),
-                        valueColor: SendriftColors.onTerracottaContainer
-                    )
-                }
-            }
-
-            Divider().overlay(SendriftColors.border)
-
-            // Per-file status breakdown
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Items in this transfer")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(SendriftColors.inkSecondary)
-
-                ForEach(session.items, id: \.id) { item in
-                    itemRow(item, isIncoming: session.isIncoming, isCompleted: completed)
-                }
-            }
-
-            // Action footer
+            TransferProgressBarView(progress: progress)
             HStack(spacing: 8) {
-                if completed {
-                    Button {
-                        SendriftHaptics.notify(.success)
+                metric("Transferred", "\(formatBytes(transferred)) / \(formatBytes(total))")
+                switch phase {
+                case .transferring(let speed, _):
+                    metric("Speed", "\(formatBytes(speed))/s")
+                case .paused:
+                    metric("Status", "Paused")
+                case .completed(let duration):
+                    metric("Duration", String(format: "%.1f s", Double(duration) / 1_000))
+                }
+            }
+
+            Text("Items in this transfer").font(SendriftTypography.navigation)
+            LazyVStack(spacing: 8) {
+                ForEach(session.items, id: \.id) { item in
+                    itemRow(item, incoming: session.isIncoming, phase: phase)
+                }
+            }
+
+            HStack(spacing: 8) {
+                switch phase {
+                case .completed:
+                    TransferActionButton(title: "Done", style: .primary) {
                         onAction(SendriftActionDismissCompletedOrError.shared)
-                    } label: {
-                        Label("Done", systemImage: "checkmark.circle")
-                            .font(.subheadline.weight(.semibold))
-                            .frame(maxWidth: .infinity)
-                            .frame(minHeight: 44)
-                            .foregroundStyle(SendriftColors.onTerracotta)
-                            .background(Capsule().fill(SendriftColors.terracotta))
                     }
-                    .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.97))
-                } else if paused {
-                    Button {
-                        SendriftHaptics.impact(.light)
+                case .paused:
+                    TransferActionButton(title: "Resume", style: .primary) {
                         onAction(SendriftActionResumeTransfer(sessionId: session.sessionId))
-                    } label: {
-                        Label("Resume", systemImage: "play.fill")
-                            .font(.subheadline.weight(.semibold))
-                            .frame(maxWidth: .infinity)
-                            .frame(minHeight: 44)
-                            .foregroundStyle(SendriftColors.onTerracotta)
-                            .background(Capsule().fill(SendriftColors.terracotta))
                     }
-                    .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.97))
-
-                    Button {
-                        SendriftHaptics.impact(.medium)
-                        onAction(SendriftActionCancelTransfer(sessionId: session.sessionId))
-                    } label: {
-                        Label("Cancel", systemImage: "xmark")
-                            .font(.subheadline.weight(.semibold))
-                            .frame(maxWidth: .infinity)
-                            .frame(minHeight: 44)
-                            .foregroundStyle(SendriftColors.onDangerContainer)
-                            .background(Capsule().fill(SendriftColors.dangerContainer))
+                    cancelButton(session)
+                case .transferring(_, let canPause):
+                    if canPause {
+                        TransferActionButton(title: "Pause") {
+                            onAction(SendriftActionPauseTransfer(sessionId: session.sessionId))
+                        }
                     }
-                    .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.97))
-                } else {
-                    Button {
-                        SendriftHaptics.impact(.light)
-                        onAction(SendriftActionPauseTransfer(sessionId: session.sessionId))
-                    } label: {
-                        Label("Pause", systemImage: "pause.fill")
-                            .font(.subheadline.weight(.semibold))
-                            .frame(maxWidth: .infinity)
-                            .frame(minHeight: 44)
-                            .foregroundStyle(SendriftColors.inkPrimary)
-                            .background(Capsule().fill(SendriftColors.tonalSurface))
-                            .opacity(canPause ? 1.0 : 0.5)
-                    }
-                    .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.97))
-                    .disabled(!canPause)
-
-                    Button {
-                        SendriftHaptics.impact(.medium)
-                        onAction(SendriftActionCancelTransfer(sessionId: session.sessionId))
-                    } label: {
-                        Label("Cancel", systemImage: "xmark")
-                            .font(.subheadline.weight(.semibold))
-                            .frame(maxWidth: .infinity)
-                            .frame(minHeight: 44)
-                            .foregroundStyle(SendriftColors.onDangerContainer)
-                            .background(Capsule().fill(SendriftColors.dangerContainer))
-                    }
-                    .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.97))
+                    cancelButton(session)
                 }
             }
         }
         .padding(16)
-        .sendriftCard(cornerRadius: 20)
+        .sendriftCard()
     }
 
-    private func metricWell(label: String, value: String, valueColor: Color) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .font(.caption2.weight(.medium))
-                .foregroundStyle(SendriftColors.inkSecondary)
-            Text(value)
-                .font(.caption.weight(.medium).monospacedDigit())
-                .foregroundStyle(valueColor)
-                .lineLimit(1)
+    private func cancelButton(_ session: TransferSession) -> some View {
+        TransferActionButton(title: "Cancel transfer", style: .destructive) {
+            workspace.cancelTransferSessionID = session.sessionId
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(SendriftColors.tonalSurface)
-        )
     }
 
-    private func itemRow(_ item: TransferItem, isIncoming: Bool, isCompleted: Bool) -> some View {
-        let pct = max(0, min(100, Int(item.progress * 100)))
-        let isDone = isCompleted || pct >= 100
-        let isMoving = !isDone && pct > 0
+    private func metric(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(SendriftTypography.caption)
+                .foregroundStyle(SendriftColors.inkSecondary)
+            Text(value).font(SendriftTypography.compactCode)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .sendriftCard(background: SendriftColors.tonalSurface, cornerRadius: 10)
+    }
 
+    private func itemRow(_ item: TransferItem, incoming: Bool, phase: SessionPhase) -> some View {
+        let progress = phase.completed ? 1 : TransferDisplayHelpers.progress([item])
+        let done = phase.completed || progress >= 1
+        let moving = !done && item.bytesTransferred > 0
         return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Image(systemName: isDone ? "checkmark.circle.fill" : (isMoving ? "arrow.down.circle" : "clock"))
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(isDone ? SendriftColors.sage : (isMoving ? SendriftColors.onTerracottaContainer : SendriftColors.inkSecondary))
-
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(item.fileName)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(SendriftColors.inkPrimary)
+            HStack(spacing: 10) {
+                Image(systemName: itemSymbolName(for: item))
+                    .foregroundStyle(SendriftColors.primary)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(item.relativePath ?? item.fileName)
+                        .font(SendriftTypography.navigation)
                         .lineLimit(1)
-                    Text(
-                        isMoving
-                            ? "\(formatBytes(item.bytesTransferred)) / \(formatBytes(item.sizeBytes))"
-                            : formatBytes(item.sizeBytes)
-                    )
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(SendriftColors.inkSecondary)
-                }
-
-                Spacer(minLength: 8)
-
-                if isMoving {
-                    Text("\(pct)%")
-                        .font(.caption.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(SendriftColors.onTerracottaContainer)
-                } else if isDone {
-                    StatusPillView(
-                        label: "Done",
-                        background: SendriftColors.sageContainer,
-                        foreground: SendriftColors.onSageContainer
-                    )
-                } else {
-                    StatusPillView(
-                        label: "Queued",
-                        background: SendriftColors.insetHigh,
-                        foreground: SendriftColors.inkSecondary
-                    )
-                }
-            }
-
-            if let textContent = item.textContent, !textContent.isEmpty {
-                InlineTextContentCardView(text: textContent, isLink: item.kind == .link)
-            }
-
-            if isCompleted, isIncoming, let uriString = item.localUri, let fileURL = URL(string: uriString) {
-                HStack {
-                    Text("Saved to Files · Sendrift")
-                        .font(.caption)
+                        .truncationMode(.middle)
+                    Text(moving ? "\(formatBytes(item.bytesTransferred)) / \(formatBytes(item.sizeBytes))" : formatBytes(item.sizeBytes))
+                        .font(SendriftTypography.compactCode)
                         .foregroundStyle(SendriftColors.inkSecondary)
-                        .lineLimit(1)
-                    Spacer()
-                    ShareLink(item: fileURL) {
+                }
+                Spacer(minLength: 4)
+                StatusPillView(
+                    label: done ? "Done" : phase.paused && moving ? "Paused" : moving ? "\(Int(progress * 100))%" : "Queued",
+                    background: done ? SendriftColors.secondaryContainer : SendriftColors.insetHigh,
+                    foreground: done ? SendriftColors.onSecondaryContainer : SendriftColors.inkSecondary
+                )
+            }
+            if moving { TransferProgressBarView(progress: progress, height: 5) }
+            if let text = item.textContent, !text.isEmpty {
+                if done && incoming {
+                    InlineTextContentCardView(text: text, isLink: item.kind == .link)
+                } else {
+                    Text(text)
+                        .font(SendriftTypography.caption)
+                        .foregroundStyle(SendriftColors.inkSecondary)
+                        .lineLimit(3)
+                }
+            }
+            if phase.completed, incoming, let uri = item.localUri, let url = URL(string: uri), url.isFileURL {
+                if FileManager.default.isReadableFile(atPath: url.path) {
+                    ShareLink(item: url) {
                         Label("Open / Save", systemImage: "square.and.arrow.up")
-                            .font(.caption.weight(.semibold))
-                            .padding(.horizontal, 12)
-                            .frame(height: 34)
-                            .foregroundStyle(SendriftColors.inkPrimary)
-                            .background(Capsule().stroke(SendriftColors.border, lineWidth: 1))
+                            .font(SendriftTypography.navigation)
+                            .frame(minHeight: SendriftMetrics.minimumControlSize)
+                    }
+                } else {
+                    Text("File unavailable").font(SendriftTypography.caption)
+                }
+            }
+        }
+        .padding(10)
+        .sendriftCard(background: SendriftColors.tonalSurface, cornerRadius: 12)
+    }
+
+    private func errorCard(_ failure: TransferStateError) -> some View {
+        let session = failure.retryable ? failure.session : nil
+        let peer = session.flatMap { failed in peers.first { $0.id == failed.peer.id } }
+        let canRetry = session.map { !$0.isIncoming && !$0.items.isEmpty && $0.items.allSatisfy(sourceAvailable) } ?? false
+        return noticeCard(
+            title: failure.session == nil ? "Connection issue" : "Transfer failed",
+            message: failure.message,
+            symbol: "exclamationmark.triangle.fill",
+            tint: SendriftColors.dangerContainer
+        ) {
+            if canRetry, peer == nil {
+                Text("Reconnect the recipient to retry.")
+                    .font(SendriftTypography.caption)
+                    .foregroundStyle(SendriftColors.inkSecondary)
+            }
+            HStack(spacing: 8) {
+                TransferActionButton(title: "Dismiss") { onAction(SendriftActionDismissCompletedOrError.shared) }
+                if canRetry, let session, let peer {
+                    TransferActionButton(title: "Retry", style: .primary) {
+                        onAction(SendriftActionRetrySend(sessionId: session.sessionId, peer: peer))
                     }
                 }
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(isMoving ? SendriftColors.terracottaContainer : SendriftColors.tonalSurface)
-        )
     }
 
-    private func errorCard(message: String, retryable: Bool) -> some View {
-        VStack(spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(SendriftColors.onDangerContainer)
+    private func sourceAvailable(_ item: TransferItem) -> Bool {
+        if item.kind == .text || item.kind == .link { return item.textContent?.isEmpty == false }
+        guard let uri = item.localUri, let url = URL(string: uri), url.isFileURL else { return false }
+        return FileManager.default.isReadableFile(atPath: url.path)
+    }
+
+    private func endTitle(_ kind: TransferEndKind) -> String {
+        switch kind {
+        case .declined: "Transfer declined"
+        case .cancelled: "Transfer cancelled"
+        case .expired: "Request expired"
+        }
+    }
+
+    private func noticeCard<Content: View>(
+        title: String,
+        message: String,
+        symbol: String,
+        tint: Color = SendriftColors.surface,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(spacing: 10) {
+            Image(systemName: symbol)
+                .font(.system(size: 21, weight: .semibold))
+                .foregroundStyle(SendriftColors.primary)
                 .accessibilityHidden(true)
-            Text("Transfer interrupted")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(SendriftColors.onDangerContainer)
+            Text(title).font(SendriftTypography.navigation)
             Text(message)
-                .font(.caption)
-                .foregroundStyle(SendriftColors.onDangerContainer)
+                .font(SendriftTypography.caption)
+                .foregroundStyle(SendriftColors.inkSecondary)
                 .multilineTextAlignment(.center)
-            Button {
-                SendriftHaptics.impact(.light)
-                onAction(SendriftActionDismissCompletedOrError.shared)
-            } label: {
-                Text(retryable ? "Dismiss" : "Dismiss")
-                    .font(.subheadline.weight(.semibold))
-                    .padding(.horizontal, 18)
-                    .frame(minHeight: 44)
-                    .foregroundStyle(SendriftColors.inkPrimary)
-                    .background(Capsule().fill(SendriftColors.surface))
-            }
-            .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.97))
-            .padding(.top, 4)
+            content()
         }
         .frame(maxWidth: .infinity)
-        .padding(20)
-        .sendriftCard(
-            background: SendriftColors.dangerContainer,
-            borderColor: SendriftColors.danger.opacity(0.35),
-            cornerRadius: 20
-        )
+        .padding(16)
+        .sendriftCard(background: tint)
     }
 
-    @ViewBuilder
-    private func recentCard(_ recent: TransferHistoryRecord) -> some View {
-        let dir = recent.isIncoming ? "From" : "To"
-        if inline {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Last transfer · \(dir) \(recent.peerName)")
-                        .font(.caption)
-                        .foregroundStyle(SendriftColors.onInverseSurface.opacity(0.82))
-                        .lineLimit(1)
-                    Text("\(recent.fileName) · \(formatBytes(recent.sizeBytes))")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(SendriftColors.onInverseSurface)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 8)
-                Button(action: onNavigateToHistory) {
-                    Text("History")
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 14)
-                        .frame(height: 36)
-                        .foregroundStyle(SendriftColors.onTerracotta)
-                        .background(Capsule().fill(SendriftColors.terracotta))
-                }
-                .buttonStyle(.plain)
+    private var recentTransfers: some View {
+        let groups = Dictionary(grouping: recentRecords, by: \.sessionId)
+        let recent = groups.values.sorted { ($0.first?.createdAt ?? 0) > ($1.first?.createdAt ?? 0) }.prefix(5)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Recent transfers")
+                    .font(SendriftTypography.brand)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button("View history", action: onNavigateToHistory)
+                    .font(SendriftTypography.navigation)
+                    .frame(minHeight: SendriftMetrics.minimumControlSize)
             }
-            .padding(16)
-            .background(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(SendriftColors.inverseSurface)
-            )
-        } else {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Just finished")
-                    .font(.headline)
-                    .foregroundStyle(SendriftColors.inkPrimary)
-                HStack(spacing: 12) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 18))
-                        .foregroundStyle(SendriftColors.sage)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(dir) \(recent.peerName)")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(SendriftColors.inkPrimary)
-                            .lineLimit(1)
-                        Text("\(recent.fileName) · \(formatBytes(recent.sizeBytes))")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(SendriftColors.inkSecondary)
-                            .lineLimit(1)
+            if recent.isEmpty {
+                Text("No recent transfers")
+                    .font(SendriftTypography.caption)
+                    .foregroundStyle(SendriftColors.inkSecondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(16)
+                    .sendriftCard()
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(recent.compactMap(\.first), id: \.sessionId) { first in
+                        recentRow(first, items: groups[first.sessionId] ?? [])
                     }
-                    Spacer()
-                    StatusPillView(
-                        label: "Completed",
-                        background: SendriftColors.sageContainer,
-                        foreground: SendriftColors.onSageContainer
-                    )
                 }
-                .padding(12)
-                .sendriftCard(cornerRadius: 20)
+                .sendriftCard()
             }
         }
+    }
+
+    private func recentRow(_ record: TransferHistoryRecord, items: [TransferHistoryRecord]) -> some View {
+        let label: String
+        let background: Color
+        let foreground: Color
+        switch record.status {
+        case .completed:
+            label = "Completed"
+            background = SendriftColors.secondaryContainer
+            foreground = SendriftColors.onSecondaryContainer
+        case .failed:
+            label = "Failed"
+            background = SendriftColors.dangerContainer
+            foreground = SendriftColors.onDangerContainer
+        case .cancelled:
+            label = "Cancelled"
+            background = SendriftColors.amberContainer
+            foreground = SendriftColors.onAmberContainer
+        }
+        return HStack(spacing: 10) {
+            Image(systemName: record.isIncoming ? "arrow.down.circle" : "arrow.up.circle")
+                .foregroundStyle(SendriftColors.primary)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(items.count == 1 ? record.fileName : "\(items.count) items")
+                    .font(SendriftTypography.navigation)
+                    .lineLimit(1)
+                Text("\(record.isIncoming ? "From" : "To") \(record.peerName) · \(formatBytes(items.reduce(0) { $0 + $1.sizeBytes }))")
+                    .font(SendriftTypography.caption)
+                    .foregroundStyle(SendriftColors.inkSecondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            StatusPillView(label: label, background: background, foreground: foreground)
+        }
+        .padding(12)
     }
 }

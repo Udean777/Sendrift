@@ -17,6 +17,7 @@ import id.sendrift.com.features.transfer.domain.PeerOfferOutcome
 import id.sendrift.com.features.transfer.domain.PeerSessionTransport
 import id.sendrift.com.features.transfer.domain.RelayConnectionStatus
 import id.sendrift.com.features.transfer.domain.RelayDiscovery
+import id.sendrift.com.features.transfer.domain.TransferEndKind
 import id.sendrift.com.features.transfer.domain.TransferIntent
 import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.TransferItemKind
@@ -407,6 +408,7 @@ class TransferStateMachineTest {
 
             assertIs<TransferState.Idle>(machine.state.value)
             assertEquals("Declined by recipient", machine.messages.first())
+            assertEquals(TransferEndKind.DECLINED, machine.transferEndNotice.value?.kind)
             assertEquals(
                 TransferRecordStatus.CANCELLED,
                 history.saved.value
@@ -734,6 +736,15 @@ class TransferStateMachineTest {
                     .single()
                     .status,
             )
+            val failed = checkNotNull(error.session)
+            assertEquals(samplePeer, failed.peer)
+            machine.dispatch(TransferIntent.RetryOutgoingTransfer("incorrect-session", samplePeer))
+            assertIs<TransferState.Error>(machine.state.value)
+            machine.dispatch(TransferIntent.RetryOutgoingTransfer(failed.sessionId, samplePeer))
+            val retry = assertIs<TransferState.ConfirmingSend>(machine.state.value)
+            assertTrue(retry.session.sessionId != failed.sessionId)
+            val retriedItem = retry.session.items.single()
+            assertEquals(0L, retriedItem.bytesTransferred)
         }
 
     @Test

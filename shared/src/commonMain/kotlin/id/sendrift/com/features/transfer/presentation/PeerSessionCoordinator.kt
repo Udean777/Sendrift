@@ -8,6 +8,8 @@ import id.sendrift.com.features.transfer.domain.IncomingServerEvent
 import id.sendrift.com.features.transfer.domain.OutgoingTransferEvent
 import id.sendrift.com.features.transfer.domain.PeerOfferOutcome
 import id.sendrift.com.features.transfer.domain.PeerSessionTransport
+import id.sendrift.com.features.transfer.domain.TransferEndKind
+import id.sendrift.com.features.transfer.domain.TransferEndNotice
 import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.TransferSession
 import id.sendrift.com.features.transfer.domain.TransferState
@@ -36,6 +38,8 @@ internal interface TransferSessionHost {
     var sessionStartMs: Long?
 
     fun setState(newState: TransferState)
+
+    fun finishWithNotice(notice: TransferEndNotice)
 
     fun updateActiveSession(session: TransferSession?)
 
@@ -182,8 +186,9 @@ internal class PeerSessionCoordinator(
                                     reason = "Timed out waiting for recipient",
                                 )
                             }
-                            host.setState(TransferState.Idle)
-                            host.emitMessage("The request from ${session.peer.name} expired.")
+                            val message = "The request from ${session.peer.name} expired."
+                            host.finishWithNotice(TransferEndNotice(TransferEndKind.EXPIRED, message))
+                            host.emitMessage(message)
                             durationMs
                         } else {
                             null
@@ -307,7 +312,7 @@ internal class PeerSessionCoordinator(
                         if (active != null) {
                             host.updateActiveSession(null)
                             host.sessionStartMs = null
-                            host.setState(TransferState.Error(e.message ?: "Transfer failed", retryable = true))
+                            host.setState(TransferState.Error(e.message ?: "Transfer failed", retryable = true, session = currentSession))
                         }
                         currentSession to durationMs
                     }
@@ -438,8 +443,9 @@ internal class PeerSessionCoordinator(
             is PeerOfferOutcome.Declined -> {
                 host.updateActiveSession(null)
                 host.sessionStartMs = null
-                host.setState(TransferState.Idle)
-                host.emitMessage(outcome.reason ?: "${session.peer.name} declined the file transfer")
+                val message = outcome.reason ?: "${session.peer.name} declined the file transfer"
+                host.finishWithNotice(TransferEndNotice(TransferEndKind.DECLINED, message))
+                host.emitMessage(message)
             }
 
             is PeerOfferOutcome.Busy -> {
@@ -452,19 +458,20 @@ internal class PeerSessionCoordinator(
             PeerOfferOutcome.Cancelled -> {
                 host.updateActiveSession(null)
                 host.sessionStartMs = null
-                host.setState(TransferState.Idle)
+                host.finishWithNotice(TransferEndNotice(TransferEndKind.CANCELLED, "The transfer was cancelled."))
             }
 
             PeerOfferOutcome.TimedOut -> {
                 host.updateActiveSession(null)
                 host.sessionStartMs = null
-                host.setState(TransferState.Idle)
-                host.emitMessage("${session.peer.name} didn’t respond in time. Send the request again when they’re ready.")
+                val message = "${session.peer.name} didn’t respond in time. Send the request again when they’re ready."
+                host.finishWithNotice(TransferEndNotice(TransferEndKind.EXPIRED, message))
+                host.emitMessage(message)
             }
 
             is PeerOfferOutcome.Failed -> {
                 host.sessionStartMs = null
-                host.setState(TransferState.Error(outcome.message, retryable = true))
+                host.setState(TransferState.Error(outcome.message, retryable = true, session = session))
             }
         }
     }
@@ -557,7 +564,7 @@ internal class PeerSessionCoordinator(
                         liveIncomingSessions.remove(event.sessionId)
                         val durationMs = host.computeDurationMs(host.sessionStartMs)
                         host.sessionStartMs = null
-                        host.setState(TransferState.Error(event.message, retryable = true))
+                        host.setState(TransferState.Error(event.message, retryable = true, session = session))
                         session to durationMs
                     }
                 historyRecorder.persistSessionRecords(
@@ -576,8 +583,9 @@ internal class PeerSessionCoordinator(
                         val durationMs = host.computeDurationMs(host.sessionStartMs)
                         host.updateActiveSession(null)
                         host.sessionStartMs = null
-                        host.setState(TransferState.Idle)
-                        host.emitMessage(event.reason ?: "${session.peer.name} cancelled the transfer")
+                        val message = event.reason ?: "${session.peer.name} cancelled the transfer"
+                        host.finishWithNotice(TransferEndNotice(TransferEndKind.CANCELLED, message))
+                        host.emitMessage(message)
                         session to durationMs
                     }
                 historyRecorder.persistSessionRecords(

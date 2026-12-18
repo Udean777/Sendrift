@@ -154,35 +154,50 @@ export function QrScannerModal({
   }, [open, requestTick, initialError]);
 
   return (
-    <SendriftModal open={open} titleId="qr-scanner-title" closeOnBackdrop onClose={onClose}>
-      <div className="sr-form">
-        <div className="sr-between">
-          <h2 id="qr-scanner-title" className="sr-headline">Scan QR invitation</h2>
-          <button type="button" className="sr-icon-button" aria-label="Close scanner" onClick={onClose}>
-            <Icon name="close" />
+    <SendriftModal open={open} titleId="qr-scanner-title" variant="sheet" closeOnBackdrop onClose={onClose}>
+      <div className="sr-modal-shell">
+        <header className="sr-modal-header">
+          <div className="sr-column sr-modal-heading">
+            <h2 id="qr-scanner-title" className="sr-headline">Scan QR invitation</h2>
+            <span className="sr-small sr-muted">Point your camera at a Sendrift QR code</span>
+          </div>
+          <button type="button" className="sr-icon-button sr-modal-close" aria-label="Close scanner" onClick={onClose}>
+            <Icon name="close" size={18} />
           </button>
+        </header>
+        <div className="sr-modal-body">
+          {error ? (
+            <div className="sr-qr-error-card" role="alert">
+              <span className="sr-avatar sr-avatar-outlined"><Icon name="error" size={18} /></span>
+              <p className="sr-small sr-muted">{error}</p>
+            </div>
+          ) : (
+            <div className="sr-qr-viewport">
+              <video
+                ref={attachVideoRef}
+                playsInline
+                muted
+                autoPlay
+                className="sr-qr-video"
+              />
+              <div className="sr-qr-reticle" aria-hidden="true" />
+            </div>
+          )}
         </div>
-        <p className="sr-small sr-muted">Point your camera at a Sendrift QR code.</p>
-        {error ? (
-          <div className="sr-section">
-            <p className="sr-small sr-muted" role="alert">{error}</p>
+        <footer className="sr-modal-footer">
+          <button type="button" className="sr-button" onClick={onClose}>
+            Close
+          </button>
+          {error && (
             <button
               type="button"
-              className="sr-button"
+              className="sr-button sr-primary"
               onClick={() => setRequestTick((prev) => prev + 1)}
             >
               Try camera again
             </button>
-          </div>
-        ) : (
-          <video
-            ref={attachVideoRef}
-            playsInline
-            muted
-            autoPlay
-            style={{ width: '100%', maxHeight: 320, borderRadius: 12, background: '#000', objectFit: 'cover' }}
-          />
-        )}
+          )}
+        </footer>
       </div>
     </SendriftModal>
   );

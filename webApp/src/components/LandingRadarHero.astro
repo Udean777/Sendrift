@@ -1,0 +1,308 @@
+---
+import { ArrowUpRightIcon, DownloadSimpleIcon } from '@phosphor-icons/react/ssr';
+---
+
+<section class="relative overflow-hidden pt-10 pb-14 sm:pt-16 sm:pb-20">
+  <div class="sr-bg-grid pointer-events-none absolute inset-0" aria-hidden="true"></div>
+  <div
+    class="pointer-events-none absolute -top-28 left-1/2 h-80 w-[40rem] -translate-x-1/2 rounded-full"
+    style="background: radial-gradient(circle, color-mix(in srgb, var(--sr-primary) 22%, transparent) 0%, transparent 70%);"
+    aria-hidden="true"
+  ></div>
+
+  <div class="relative z-10 mx-auto max-w-5xl text-center">
+    <div class="sr-shimmer-pill mx-auto inline-flex items-center gap-2 rounded-full border border-[var(--sr-border)] bg-[var(--sr-surface)]/95 px-3.5 py-1.5 font-mono text-[11px] font-medium tracking-wide text-[var(--sr-muted)]">
+      <span class="h-1.5 w-1.5 rounded-full bg-[var(--sr-secondary)] shadow-[0_0_8px_var(--sr-secondary)]"></span>
+      <span>M-DNS + WEBRTC · ZERO CLOUD STORAGE</span>
+    </div>
+
+    <h1 class="sr-hero-title mx-auto mt-5 max-w-3xl text-[clamp(2.35rem,5.8vw,4.5rem)] leading-[1.04] font-bold tracking-[-0.04em]">
+      Drop files at wire speed across every screen.
+    </h1>
+
+    <p class="mx-auto mt-5 max-w-xl text-base leading-relaxed text-balance text-[var(--sr-muted)] sm:text-lg">
+      Direct LAN TCP &amp; encrypted WebRTC with 2-way 4-digit verification across Android, macOS, Windows, Linux, and Web.
+    </p>
+
+    <div class="mt-7 flex flex-wrap justify-center gap-3.5 font-semibold">
+      <a
+        href="/app"
+        class="group sr-btn-glossy sr-btn-pulse inline-flex min-h-11 items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-[var(--sr-on-primary)] no-underline"
+      >
+        <span>Open Web Workspace</span>
+        <ArrowUpRightIcon size={17} aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+      </a>
+      <a
+        href="/download"
+        class="group sr-btn-glossy-ghost inline-flex min-h-11 items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-[var(--sr-ink)] no-underline"
+      >
+        <DownloadSimpleIcon size={17} aria-hidden="true" className="transition-transform duration-200 group-hover:translate-y-0.5" />
+        <span>Download Native</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Interactive Spatial Radar Window -->
+  <div class="sr-glass-shell relative z-10 mx-auto mt-10 max-w-4xl">
+    <div class="overflow-hidden rounded-[15px] bg-[var(--sr-surface)]">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sr-border)] bg-[var(--sr-surface-variant)]/55 px-4 py-2.5 font-mono text-[11px]">
+        <div class="flex items-center gap-1.5" aria-hidden="true">
+          <span class="h-2.5 w-2.5 rounded-full bg-[#ABA6FF]/80"></span>
+          <span class="h-2.5 w-2.5 rounded-full bg-[#50D9FA]/80"></span>
+          <span class="h-2.5 w-2.5 rounded-full bg-[#55E5BB]/80"></span>
+        </div>
+        <span class="text-[var(--sr-muted)]">sendrift://spatial-radar</span>
+        <span id="radar-conn-badge" class="font-semibold text-[var(--sr-secondary)]">● LAN DIRECT</span>
+      </div>
+
+      <div class="grid md:grid-cols-[1.05fr_0.95fr]">
+        <!-- Left: Spatial Proximity Radar -->
+        <div
+          class="relative flex flex-col justify-between overflow-hidden border-b border-[var(--sr-border)] p-4 md:border-r md:border-b-0 sm:p-5"
+          style="background: radial-gradient(circle at 50% 54%, color-mix(in srgb, var(--sr-secondary) 9%, transparent) 0%, transparent 66%);"
+        >
+          <div class="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-[var(--sr-muted)]">
+            <span>Spatial Proximity</span>
+            <span>3 nearby · click peer</span>
+          </div>
+
+          <div class="relative mx-auto my-2 grid h-52 w-full max-w-[20rem] place-items-center">
+            <div class="pointer-events-none absolute h-20 w-20 rounded-full border border-[var(--sr-border)]"></div>
+            <div class="pointer-events-none absolute h-36 w-36 rounded-full border border-dashed border-[var(--sr-control-border)]/60"></div>
+            <div class="pointer-events-none absolute h-52 w-52 rounded-full border border-[var(--sr-border)]"></div>
+            <div class="sr-radar-sweep pointer-events-none absolute h-52 w-52 rounded-full"></div>
+
+            <svg class="pointer-events-none absolute inset-0 z-10 h-full w-full" viewBox="0 0 320 208" aria-hidden="true">
+              <line
+                id="radar-beam-line"
+                x1="160"
+                y1="104"
+                x2="246"
+                y2="46"
+                stroke="var(--sr-primary)"
+                stroke-width="1.5"
+                stroke-dasharray="4 4"
+                opacity="0.75"
+              >
+                <animate attributeName="stroke-dashoffset" from="16" to="0" dur="0.7s" repeatCount="indefinite" />
+              </line>
+              <circle r="3.5" fill="var(--sr-primary)">
+                <animateMotion id="radar-pkt-motion" dur="0.9s" repeatCount="indefinite" path="M160,104 L246,46" />
+              </circle>
+            </svg>
+
+            <div class="z-20 grid h-9 w-9 place-items-center rounded-full bg-[var(--sr-primary)] font-mono text-[10px] font-bold text-[var(--sr-on-primary)] shadow-[0_0_0_4px_color-mix(in_srgb,var(--sr-primary)_20%,transparent),0_0_20px_color-mix(in_srgb,var(--sr-primary)_40%,transparent)]">
+              YOU
+            </div>
+
+            <button
+              type="button"
+              data-radar-peer
+              data-name="MacBook Pro"
+              data-proto="LAN TCP"
+              data-speed="142.8"
+              data-code="8429"
+              data-x="246"
+              data-y="46"
+              aria-pressed="true"
+              class="sr-radar-node is-selected absolute top-5 right-2 z-30 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--sr-primary)] bg-[var(--sr-surface)]/95 px-2.5 py-1 text-[11px] font-semibold text-[var(--sr-ink)] shadow-sm transition"
+            >
+              <span class="h-1.5 w-1.5 rounded-full bg-[var(--sr-secondary)]"></span>
+              MacBook Pro
+            </button>
+
+            <button
+              type="button"
+              data-radar-peer
+              data-name="Pixel 9 Pro"
+              data-proto="WebRTC"
+              data-speed="64.2"
+              data-code="3194"
+              data-x="68"
+              data-y="52"
+              aria-pressed="false"
+              class="sr-radar-node absolute top-7 left-2 z-30 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--sr-border)] bg-[var(--sr-surface)]/95 px-2.5 py-1 text-[11px] font-semibold text-[var(--sr-ink)] shadow-sm transition"
+            >
+              <span class="h-1.5 w-1.5 rounded-full bg-[#50D9FA]"></span>
+              Pixel 9 Pro
+            </button>
+
+            <button
+              type="button"
+              data-radar-peer
+              data-name="Ubuntu Desk"
+              data-proto="Relay v2"
+              data-speed="28.5"
+              data-code="5072"
+              data-x="232"
+              data-y="162"
+              aria-pressed="false"
+              class="sr-radar-node absolute right-5 bottom-4 z-30 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--sr-border)] bg-[var(--sr-surface)]/95 px-2.5 py-1 text-[11px] font-semibold text-[var(--sr-ink)] shadow-sm transition"
+            >
+              <span class="h-1.5 w-1.5 rounded-full bg-[#C8A3FF]"></span>
+              Ubuntu Desk
+            </button>
+          </div>
+        </div>
+
+        <!-- Right: Live Telemetry & 2-Way Verification -->
+        <div class="flex flex-col justify-between gap-3 p-4 sm:p-5">
+          <div class="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-[var(--sr-muted)]">
+            <span id="radar-target-lbl">Target: MacBook Pro</span>
+            <span id="radar-proto-lbl">LAN TCP</span>
+          </div>
+
+          <div class="space-y-2.5 rounded-xl border border-[var(--sr-border)] bg-[var(--sr-surface-variant)]/50 p-3.5">
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="truncate text-xs font-semibold text-[var(--sr-ink)]">design-bundle.zip</span>
+              <span id="radar-speed-lbl" class="font-mono text-xs font-semibold tabular-nums text-[var(--sr-secondary)]">142.8 MB/s</span>
+            </div>
+            <div class="h-1.5 overflow-hidden rounded-full bg-[var(--sr-border)]">
+              <div id="radar-bar-fill" class="h-full rounded-full bg-[var(--sr-secondary)] transition-all duration-300" style="width: 68%;"></div>
+            </div>
+            <div class="flex items-center justify-between font-mono text-[10px] tabular-nums text-[var(--sr-muted)]">
+              <span id="radar-bytes-lbl">244.8 / 360.0 MB</span>
+              <span id="radar-pct-lbl">68% · 0.8s left</span>
+            </div>
+            <div id="radar-sparkline" class="flex h-7 items-end gap-1 pt-1" aria-hidden="true"></div>
+          </div>
+
+          <div class="flex items-center justify-between rounded-xl border border-[var(--sr-primary)]/30 bg-[var(--sr-primary-container)]/60 px-3.5 py-2.5">
+            <div>
+              <div class="text-xs font-semibold text-[var(--sr-ink)]">2-Way Verification</div>
+              <div class="text-[11px] text-[var(--sr-muted)]">Confirm code on receiver</div>
+            </div>
+            <div id="radar-code-val" class="font-mono text-xl font-bold tracking-[0.2em] tabular-nums text-[var(--sr-primary)]">
+              8429
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .sr-radar-sweep {
+    background: conic-gradient(
+      from 0deg,
+      color-mix(in srgb, var(--sr-secondary) 28%, transparent) 0deg,
+      color-mix(in srgb, var(--sr-secondary) 5%, transparent) 55deg,
+      transparent 85deg
+    );
+    animation: srSpinRadar 4.5s linear infinite;
+  }
+
+  .sr-radar-node:hover,
+  .sr-radar-node.is-selected {
+    border-color: var(--sr-primary);
+    box-shadow: 0 0 16px color-mix(in srgb, var(--sr-primary) 28%, transparent);
+    transform: scale(1.04);
+  }
+
+  @keyframes srSpinRadar {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+</style>
+
+<script>
+  const sparkEl = document.getElementById('radar-sparkline');
+  if (sparkEl) {
+    const heights = [42, 58, 65, 72, 85, 78, 92, 88, 95, 82, 90, 96, 84, 91];
+    sparkEl.innerHTML = heights
+      .map(
+        (h) =>
+          `<div style="height:${h}%;flex:1;border-radius:2px;background:color-mix(in srgb, var(--sr-secondary) 50%, transparent);transition:height 0.25s ease;"></div>`,
+      )
+      .join('');
+    const bars = Array.from(sparkEl.children) as HTMLElement[];
+
+    let pct = 68;
+    let baseSpeed = 142.8;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const renderStats = (speed: number) => {
+      const barFill = document.getElementById('radar-bar-fill');
+      const speedLbl = document.getElementById('radar-speed-lbl');
+      const bytesLbl = document.getElementById('radar-bytes-lbl');
+      const pctLbl = document.getElementById('radar-pct-lbl');
+      if (barFill) barFill.style.width = `${pct}%`;
+      if (speedLbl) speedLbl.textContent = `${speed.toFixed(1)} MB/s`;
+      if (bytesLbl) bytesLbl.textContent = `${((360 * pct) / 100).toFixed(1)} / 360.0 MB`;
+      if (pctLbl) {
+        const eta = (((360 * (100 - pct)) / 100) / Math.max(10, baseSpeed)).toFixed(1);
+        pctLbl.textContent = `${pct}% · ${eta}s left`;
+      }
+    };
+
+    if (!reducedMotion) {
+      let timerId = 0;
+      const startTicker = () => {
+        if (timerId) return;
+        timerId = window.setInterval(() => {
+          pct = pct >= 100 ? 12 : pct + 4;
+          const jitter = (Math.random() - 0.5) * 8;
+          const spd = Math.max(8, baseSpeed + jitter);
+          renderStats(spd);
+          bars.forEach((b, i) => {
+            const nextH =
+              i < bars.length - 1
+                ? parseFloat(bars[i + 1].style.height || '50')
+                : Math.min(100, Math.max(25, 45 + Math.random() * 55));
+            b.style.height = `${nextH}%`;
+          });
+        }, 700);
+      };
+      const stopTicker = () => {
+        if (timerId) {
+          window.clearInterval(timerId);
+          timerId = 0;
+        }
+      };
+      const observer = new IntersectionObserver((entries) => {
+        if (entries[0]?.isIntersecting) startTicker();
+        else stopTicker();
+      });
+      observer.observe(sparkEl);
+    }
+
+    document.querySelectorAll<HTMLButtonElement>('[data-radar-peer]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll<HTMLButtonElement>('[data-radar-peer]').forEach((b) => {
+          b.classList.remove('is-selected');
+          b.setAttribute('aria-pressed', 'false');
+        });
+        btn.classList.add('is-selected');
+        btn.setAttribute('aria-pressed', 'true');
+
+        const name = btn.dataset.name ?? 'Peer';
+        const proto = btn.dataset.proto ?? 'LAN TCP';
+        baseSpeed = parseFloat(btn.dataset.speed ?? '142.8');
+        const code = btn.dataset.code ?? '8429';
+        const x = btn.dataset.x ?? '246';
+        const y = btn.dataset.y ?? '46';
+
+        const targetLbl = document.getElementById('radar-target-lbl');
+        const protoLbl = document.getElementById('radar-proto-lbl');
+        const connBadge = document.getElementById('radar-conn-badge');
+        const codeVal = document.getElementById('radar-code-val');
+        const beamLine = document.getElementById('radar-beam-line');
+        const pktMotion = document.getElementById('radar-pkt-motion');
+
+        if (targetLbl) targetLbl.textContent = `Target: ${name}`;
+        if (protoLbl) protoLbl.textContent = proto;
+        if (connBadge) connBadge.textContent = `● ${proto.toUpperCase()}`;
+        if (codeVal) codeVal.textContent = code;
+        if (beamLine) {
+          beamLine.setAttribute('x2', x);
+          beamLine.setAttribute('y2', y);
+        }
+        if (pktMotion) pktMotion.setAttribute('path', `M160,104 L${x},${y}`);
+
+        pct = 18;
+        renderStats(baseSpeed);
+      });
+    });
+  }
+</script>

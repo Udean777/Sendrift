@@ -1,3 +1,4 @@
+import { motion } from 'motion/react';
 import { useState } from 'react';
 import {
   type TransferHistoryRecord,
@@ -30,7 +31,8 @@ function ProgressTrack({ percent }: { percent: number }) {
   return (
     <div className="sr-progress" role="progressbar" aria-label="Overall transfer progress"
       aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
-      <div style={{ transform: `scaleX(${percent / 100})` }} />
+      <motion.div initial={false} animate={{ scaleX: percent / 100 }}
+        transition={{ duration: percent === 100 ? 0 : 0.14, ease: 'linear' }} style={{ transition: 'none' }} />
     </div>
   );
 }
@@ -189,10 +191,10 @@ export function TransferPanel({
               <p className="sr-heading-label">No active transfer</p>
               <p className="sr-small sr-muted">
                 {inline
-                  ? 'Choose a device, then drop files or pick what to send.'
-                  : 'Choose a device to send files, notes, or links.'}
+                  ? 'Add files or text, then choose a recipient.'
+                  : 'Start a share to send files, notes, or links.'}
               </p>
-              {!inline && <button type="button" className="sr-button" onClick={onNavigateDevices}>Browse devices</button>}
+              {!inline && <button type="button" className="sr-button" onClick={onNavigateDevices}>Start sharing</button>}
             </>}
           </div>
         )}

@@ -55,19 +55,19 @@ internal fun SendriftSnackbarHost(
 ) {
     val palette = SendriftThemeExtras.palette
     SnackbarHost(hostState = hostState, modifier = modifier.fillMaxWidth()) { data ->
-        val (background, foreground, icon) =
+        val (accentColor, icon) =
             when ((data.visuals as? SendriftMessage)?.tone ?: SendriftMessageTone.INFO) {
-                SendriftMessageTone.INFO -> Triple(palette.terracottaContainer, palette.onTerracottaContainer, SendriftIcons.Radar)
-                SendriftMessageTone.SUCCESS -> Triple(palette.sageContainer, palette.onSageContainer, SendriftIcons.CheckCircle)
-                SendriftMessageTone.WARNING -> Triple(palette.amberContainer, palette.onAmberContainer, SendriftIcons.Warning)
-                SendriftMessageTone.ERROR -> Triple(palette.dangerContainer, palette.onDangerContainer, SendriftIcons.Warning)
+                SendriftMessageTone.INFO -> MaterialTheme.colorScheme.primary to SendriftIcons.Radar
+                SendriftMessageTone.SUCCESS -> palette.sage to SendriftIcons.CheckCircle
+                SendriftMessageTone.WARNING -> palette.amber to SendriftIcons.Warning
+                SendriftMessageTone.ERROR -> palette.danger to SendriftIcons.Warning
             }
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Surface(
-                color = background,
-                contentColor = foreground,
+                color = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
                 shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, palette.border),
+                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f)),
                 shadowElevation = 6.dp,
                 modifier = Modifier.widthIn(max = 480.dp),
             ) {
@@ -76,7 +76,12 @@ internal fun SendriftSnackbarHost(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(18.dp),
+                    )
                     Text(
                         text = data.visuals.message,
                         style = MaterialTheme.typography.bodyMedium,

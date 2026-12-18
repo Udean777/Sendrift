@@ -6,13 +6,17 @@ import id.sendrift.com.features.transfer.data.WsRelayControlOutgoingDto
 import id.sendrift.com.features.transfer.data.WsServerMessageDto
 import id.sendrift.com.features.transfer.domain.LocalDeviceIdentity
 import id.sendrift.com.features.transfer.domain.RelayConnectionStatus
+import id.sendrift.com.features.transfer.domain.RelayInvitation
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.ClientRequestException
+import io.ktor.client.plugins.expectSuccess
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
 import io.ktor.http.URLProtocol
 import io.ktor.http.encodedPath
@@ -87,9 +91,10 @@ internal class RelayWebSocketClient(
         val pair: String,
         val hostToken: String,
         val guestToken: String,
+        val inviteExpiresAt: Long? = null,
     )
 
-    suspend fun createPrivateInvite(): Pair<String, String> {
+    suspend fun createPrivateInvite(): RelayInvitation {
         val endpoint =
             privateUrl("/v2/pairs", null, null).apply {
                 protocol = if (protocol == URLProtocol.WSS) URLProtocol.HTTPS else URLProtocol.HTTP
@@ -104,7 +109,7 @@ internal class RelayWebSocketClient(
         val host = PrivateRelayInvitation(tokens.pair, tokens.hostToken, key, true).format()
         val guest = PrivateRelayInvitation(tokens.pair, tokens.guestToken, key, false).format()
         require(PrivateRelayInvitation.parse(host) != null && PrivateRelayInvitation.parse(guest) != null)
-        return host to guest
+        return RelayInvitation(host, guest, tokens.inviteExpiresAt)
     }
 
     private val roomSelection = MutableStateFlow(RoomSelection(null))
@@ -237,10 +242,11 @@ internal class RelayWebSocketClient(
                     } else {
                         privateUrl("/v2/ws", invite.pairId, cipher.localPeerId).buildString()
                     }
-                var terminalClose = false
+                var terminalStatus: RelayConnectionStatus? = null
                 httpClient.value.webSocket(
                     urlString = targetUrl,
                     request = {
+                        expectSuccess = true
                         header("X-Sendrift-Client", "native")
                         if (invite != null) header("Sec-WebSocket-Protocol", "sendrift.v2, ${room.resumeToken ?: invite.token}")
                     },
@@ -277,19 +283,38 @@ internal class RelayWebSocketClient(
                     } finally {
                         heartbeatJob.cancel()
                         val reason = withTimeoutOrNull(CLOSE_TIMEOUT_MS.milliseconds) { closeReason.await() }
-                        if (reason?.code == 1008.toShort() || reason?.code == 1013.toShort()) {
-                            terminalClose = true
-                        }
+                        terminalStatus =
+                            when {
+                                invite != null && reason?.message == "Private room expired" ->
+                                    RelayConnectionStatus.INVITATION_UNAVAILABLE
+                                reason?.code == 1008.toShort() || reason?.code == 1013.toShort() ->
+                                    RelayConnectionStatus.DISCONNECTED
+                                else -> null
+                            }
                         if (activeConnection === connection) activeConnection = null
                         withContext(NonCancellable) { onDisconnected() }
                     }
                 }
-                if (terminalClose) {
-                    status.value = RelayConnectionStatus.DISCONNECTED
+                terminalStatus?.let {
+                    if (isActiveConnection(room)) status.value = it
                     return
                 }
             } catch (ce: CancellationException) {
                 throw ce
+            } catch (rejected: ClientRequestException) {
+                val rejection =
+                    when {
+                        room.invite != null && rejected.response.status == HttpStatusCode.Forbidden ->
+                            RelayConnectionStatus.INVITATION_UNAVAILABLE
+                        room.invite == null && room.code != null && rejected.response.status == HttpStatusCode.Gone ->
+                            RelayConnectionStatus.ROOM_CODE_UNAVAILABLE
+                        else -> null
+                    }
+                if (rejection != null) {
+                    if (isActiveConnection(room)) status.value = rejection
+                    return
+                }
+                onRoomSwitched()
             } catch (_: Throwable) {
                 onRoomSwitched()
             }
