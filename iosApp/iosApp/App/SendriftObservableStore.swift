@@ -9,6 +9,8 @@ final class SendriftObservableStore {
 
     private(set) var state: SendriftUiState
     var bannerMessage: String?
+    private(set) var endNotice: TransferEndNotice?
+    private(set) var recentTransfers: [TransferHistoryRecord] = []
 
     init(store: SendriftTransferStore = SendriftIosContainer.shared.getTransferStore()) {
         self.store = store
@@ -22,6 +24,16 @@ final class SendriftObservableStore {
                     await MainActor.run {
                         self.state = nextState
                     }
+                }
+            }
+            group.addTask { [store] in
+                for await notice in store.transferEndNotice {
+                    await MainActor.run { self.endNotice = notice }
+                }
+            }
+            group.addTask { [store] in
+                for await records in store.observeRecentTransfers() {
+                    await MainActor.run { self.recentTransfers = records }
                 }
             }
             group.addTask { [store] in

@@ -11,8 +11,8 @@ struct InlineTextContentCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(text)
-                .font(isLink ? .caption.monospaced() : .subheadline)
-                .foregroundStyle(isLink ? SendriftColors.terracotta : SendriftColors.inkPrimary)
+                .font(isLink ? SendriftTypography.compactCode : SendriftTypography.body)
+                .foregroundStyle(isLink ? SendriftColors.primary : SendriftColors.inkPrimary)
                 .textSelection(.enabled)
 
             HStack(spacing: 8) {
@@ -43,8 +43,8 @@ struct InlineTextContentCardView: View {
                             .font(.caption.weight(.semibold))
                             .frame(maxWidth: .infinity)
                             .frame(minHeight: 44)
-                            .foregroundStyle(SendriftColors.onTerracotta)
-                            .background(Capsule().fill(SendriftColors.terracotta))
+                            .foregroundStyle(SendriftColors.onPrimary)
+                            .background(Capsule().fill(SendriftColors.primary))
                     }
                     .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.97))
                 }

@@ -6,6 +6,17 @@
 	<true/>
 	<key>CFBundleDisplayName</key>
 	<string>Sendrift</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>id.sendrift.join</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>sendrift</string>
+			</array>
+		</dict>
+	</array>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>NSSupportsLiveActivities</key>
@@ -20,6 +31,11 @@
 	<string>Allow camera access so Sendrift can scan QR invitations from other devices.</string>
 	<key>SendriftSignalingURL</key>
 	<string>$(SENDRIFT_SIGNALING_URL)</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>schibsted_grotesk_variable.ttf</string>
+		<string>fragment_mono_regular.ttf</string>
+	</array>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 </dict>

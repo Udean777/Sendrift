@@ -15,6 +15,8 @@ import com.adamglin.phosphoricons.regular.ArrowUpRight
 import com.adamglin.phosphoricons.regular.ArrowsClockwise
 import com.adamglin.phosphoricons.regular.ArrowsLeftRight
 import com.adamglin.phosphoricons.regular.Broadcast
+import com.adamglin.phosphoricons.regular.CaretRight
+import com.adamglin.phosphoricons.regular.Check
 import com.adamglin.phosphoricons.regular.CheckCircle
 import com.adamglin.phosphoricons.regular.Clock
 import com.adamglin.phosphoricons.regular.ClockCounterClockwise
@@ -28,6 +30,7 @@ import com.adamglin.phosphoricons.regular.FilePdf
 import com.adamglin.phosphoricons.regular.FileText
 import com.adamglin.phosphoricons.regular.FilmStrip
 import com.adamglin.phosphoricons.regular.FolderOpen
+import com.adamglin.phosphoricons.regular.Gear
 import com.adamglin.phosphoricons.regular.Globe
 import com.adamglin.phosphoricons.regular.Image
 import com.adamglin.phosphoricons.regular.Images
@@ -39,7 +42,9 @@ import com.adamglin.phosphoricons.regular.Moon
 import com.adamglin.phosphoricons.regular.NotePencil
 import com.adamglin.phosphoricons.regular.Pause
 import com.adamglin.phosphoricons.regular.Play
+import com.adamglin.phosphoricons.regular.QrCode
 import com.adamglin.phosphoricons.regular.SidebarSimple
+import com.adamglin.phosphoricons.regular.SlidersHorizontal
 import com.adamglin.phosphoricons.regular.Sun
 import com.adamglin.phosphoricons.regular.Trash
 import com.adamglin.phosphoricons.regular.UploadSimple
@@ -56,6 +61,8 @@ internal object DesktopIcons {
     val ArrowOutward: ImageVector get() = PhosphorIcons.Regular.ArrowUpRight
     val Broadcast: ImageVector get() = PhosphorIcons.Regular.Broadcast
     val BroadcastActive: ImageVector get() = PhosphorIcons.Fill.Broadcast
+    val Check: ImageVector get() = PhosphorIcons.Regular.Check
+    val ChevronRight: ImageVector get() = PhosphorIcons.Regular.CaretRight
     val CheckCircle: ImageVector get() = PhosphorIcons.Regular.CheckCircle
     val Clock: ImageVector get() = PhosphorIcons.Regular.Clock
     val Close: ImageVector get() = PhosphorIcons.Regular.X
@@ -69,6 +76,7 @@ internal object DesktopIcons {
     val FilePdf: ImageVector get() = PhosphorIcons.Regular.FilePdf
     val FileText: ImageVector get() = PhosphorIcons.Regular.FileText
     val FilmStrip: ImageVector get() = PhosphorIcons.Regular.FilmStrip
+    val Filter: ImageVector get() = PhosphorIcons.Regular.SlidersHorizontal
     val FolderOpen: ImageVector get() = PhosphorIcons.Regular.FolderOpen
     val Globe: ImageVector get() = PhosphorIcons.Regular.Globe
     val History: ImageVector get() = PhosphorIcons.Regular.ClockCounterClockwise
@@ -83,8 +91,10 @@ internal object DesktopIcons {
     val Pause: ImageVector get() = PhosphorIcons.Regular.Pause
     val Phone: ImageVector get() = PhosphorIcons.Regular.DeviceMobile
     val Play: ImageVector get() = PhosphorIcons.Regular.Play
+    val QrCode: ImageVector get() = PhosphorIcons.Regular.QrCode
     val Refresh: ImageVector get() = PhosphorIcons.Regular.ArrowsClockwise
     val Search: ImageVector get() = PhosphorIcons.Regular.MagnifyingGlass
+    val Settings: ImageVector get() = PhosphorIcons.Regular.Gear
     val Sidebar: ImageVector get() = PhosphorIcons.Regular.SidebarSimple
     val Transfer: ImageVector get() = PhosphorIcons.Regular.ArrowsLeftRight
     val TransferActive: ImageVector get() = PhosphorIcons.Bold.ArrowsLeftRight

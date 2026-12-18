@@ -59,6 +59,7 @@ internal fun ApprovalDialog(
     state: TransferState,
     localDeviceName: String,
     dispatch: (SendriftAction) -> Unit,
+    onConfirmedSend: () -> Unit = {},
 ) {
     val prompt =
         when (state) {
@@ -296,7 +297,12 @@ internal fun ApprovalDialog(
                             icon = null,
                             background = palette.terracotta,
                             foreground = palette.onTerracotta,
-                            onClick = { dispatch(prompt.acceptAction) },
+                            onClick = {
+                                if (prompt.acceptAction is SendriftAction.ConfirmSend) {
+                                    onConfirmedSend()
+                                }
+                                dispatch(prompt.acceptAction)
+                            },
                             modifier = Modifier.weight(1f),
                         )
                     }

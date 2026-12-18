@@ -41,6 +41,7 @@ import java.io.File
 import java.io.FilenameFilter
 import java.net.InetAddress
 import javax.imageio.ImageIO
+import javax.swing.JFileChooser
 
 private val MEDIA_EXTENSIONS =
     setOf("jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp", "mp4", "mov", "mkv", "avi", "webm")
@@ -224,6 +225,61 @@ fun main() {
                                     } finally {
                                         picker.dispose()
                                     }
+                                }
+                            },
+                            chooseFolder = {
+                                val isMac =
+                                    System
+                                        .getProperty("os.name")
+                                        .orEmpty()
+                                        .lowercase()
+                                        .contains("mac")
+                                val root: File? =
+                                    if (isMac) {
+                                        val prev = System.getProperty("apple.awt.fileDialogForDirectories")
+                                        System.setProperty("apple.awt.fileDialogForDirectories", "true")
+                                        try {
+                                            FileDialog(window, "Choose folder to send", FileDialog.LOAD).let { picker ->
+                                                try {
+                                                    picker.isVisible = true
+                                                    picker.files.firstOrNull()
+                                                } finally {
+                                                    picker.dispose()
+                                                }
+                                            }
+                                        } finally {
+                                            if (prev == null) {
+                                                System.clearProperty("apple.awt.fileDialogForDirectories")
+                                            } else {
+                                                System.setProperty("apple.awt.fileDialogForDirectories", prev)
+                                            }
+                                        }
+                                    } else {
+                                        val chooser =
+                                            JFileChooser().apply {
+                                                dialogTitle = "Choose folder to send"
+                                                fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
+                                                isAcceptAllFileFilterUsed = false
+                                            }
+                                        if (chooser.showOpenDialog(window) == JFileChooser.APPROVE_OPTION) {
+                                            chooser.selectedFile
+                                        } else {
+                                            null
+                                        }
+                                    }
+                                if (root != null && root.isDirectory) {
+                                    root
+                                        .walkTopDown()
+                                        .filter { it.isFile }
+                                        .map { file ->
+                                            val rel =
+                                                "${root.name}/${file.relativeTo(
+                                                    root,
+                                                ).path.replace(File.separatorChar, '/')}"
+                                            file to rel
+                                        }.toList()
+                                } else {
+                                    emptyList()
                                 }
                             },
                         )

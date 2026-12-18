@@ -8,17 +8,10 @@ enum IosComposerMode: String, Identifiable {
     var id: String { rawValue }
 }
 
-struct IosComposerTarget: Identifiable {
-    let id: String
-    let peer: PeerDevice
-    let mode: IosComposerMode
-}
-
 struct TextComposerSheetView: View {
-    let peer: PeerDevice
     let mode: IosComposerMode
     let onCancel: () -> Void
-    let onSend: (String) -> Void
+    let onAdd: (String) -> Void
 
     @State private var draftText: String = ""
     @State private var pasteFeedback: String?
@@ -44,16 +37,13 @@ struct TextComposerSheetView: View {
                     Text(mode == .link ? "Share link" : "Quick note")
                         .font(.title3.weight(.bold))
                         .foregroundStyle(SendriftColors.inkPrimary)
-                    Text("To \(peer.name)")
-                        .font(.caption)
-                        .foregroundStyle(SendriftColors.inkSecondary)
                 }
                 Spacer(minLength: 8)
                 if !trimmed.isEmpty {
                     StatusPillView(
                         label: isLink ? "Web link" : "Note",
-                        background: isLink ? SendriftColors.terracottaContainer : SendriftColors.tonalSurface,
-                        foreground: isLink ? SendriftColors.onTerracottaContainer : SendriftColors.inkSecondary
+                        background: isLink ? SendriftColors.primaryContainer : SendriftColors.tonalSurface,
+                        foreground: isLink ? SendriftColors.onPrimaryContainer : SendriftColors.inkSecondary
                     )
                 }
             }
@@ -87,7 +77,7 @@ struct TextComposerSheetView: View {
                 PasteButton(supportedContentTypes: [.url, .utf8PlainText, .plainText, .text]) { providers in
                     loadPastedText(from: providers)
                 }
-                .tint(SendriftColors.terracotta)
+                .tint(SendriftColors.primary)
                 .buttonBorderShape(.capsule)
 
                 if !draftText.isEmpty {
@@ -121,7 +111,7 @@ struct TextComposerSheetView: View {
             if let pasteFeedback {
                 Text(pasteFeedback)
                     .font(.caption)
-                    .foregroundStyle(SendriftColors.sage)
+                    .foregroundStyle(SendriftColors.secondary)
             }
 
             HStack(spacing: 12) {
@@ -139,16 +129,16 @@ struct TextComposerSheetView: View {
                     if mode == .link && !isLink {
                         validationError = "Paste a full link starting with https:// or http://."
                     } else {
-                        onSend(trimmed)
+                        onAdd(trimmed)
                     }
                 } label: {
-                    Text("Review transfer")
+                    Text("Add to draft")
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .frame(height: 46)
-                        .foregroundStyle(trimmed.isEmpty ? SendriftColors.inkSecondary : SendriftColors.onTerracotta)
+                        .foregroundStyle(trimmed.isEmpty ? SendriftColors.inkSecondary : SendriftColors.onPrimary)
                         .background(
-                            Capsule().fill(trimmed.isEmpty ? SendriftColors.tonalSurface : SendriftColors.terracotta)
+                            Capsule().fill(trimmed.isEmpty ? SendriftColors.tonalSurface : SendriftColors.primary)
                         )
                 }
                 .buttonStyle(.plain)

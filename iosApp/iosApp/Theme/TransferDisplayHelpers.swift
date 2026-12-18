@@ -1,11 +1,6 @@
 import Foundation
 import Shared
 
-struct DockSatelliteDisplay {
-    let isIncoming: Bool
-    let label: String
-}
-
 enum TransferDisplayHelpers {
     static func isTransferActive(_ state: TransferState) -> Bool {
         switch onEnum(of: state) {
@@ -16,23 +11,32 @@ enum TransferDisplayHelpers {
         }
     }
 
-    static func dockSatellite(for state: TransferState) -> DockSatelliteDisplay? {
+    static func itemSummary(_ items: [TransferItem]) -> String {
+        "\(items.count) \(items.count == 1 ? "item" : "items") · \(formatBytes(totalBytes(items)))"
+    }
+
+    static func totalBytes(_ items: [TransferItem]) -> Int64 {
+        items.reduce(0) { $0 + max(0, $1.sizeBytes) }
+    }
+
+    static func transferredBytes(_ items: [TransferItem]) -> Int64 {
+        items.reduce(0) { $0 + min(max(0, $1.bytesTransferred), max(0, $1.sizeBytes)) }
+    }
+
+    static func progress(_ items: [TransferItem]) -> Double {
+        let total = totalBytes(items)
+        return total > 0 ? Double(transferredBytes(items)) / Double(total) : 0
+    }
+
+    static func connectionLabel(_ peer: PeerDevice) -> String {
+        peer.host.hasPrefix("ws-peer:") ? "Via relay" : "Direct connection"
+    }
+
+    static func cancellableSessionID(_ state: TransferState) -> String? {
         switch onEnum(of: state) {
-        case .transferring(let transferring):
-            let total = transferring.session.items.reduce(Int64(0)) { $0 + $1.sizeBytes }
-            let done = transferring.session.items.reduce(Int64(0)) { $0 + $1.bytesTransferred }
-            let pct = total > 0 ? min(100, max(0, Int((Double(done) / Double(total)) * 100.0))) : 0
-            return DockSatelliteDisplay(isIncoming: transferring.session.isIncoming, label: "\(pct)%")
-        case .paused(let paused):
-            return DockSatelliteDisplay(isIncoming: paused.session.isIncoming, label: "Paused")
-        case .waitingForPeerApproval(let waiting):
-            return DockSatelliteDisplay(isIncoming: waiting.session.isIncoming, label: "Waiting")
-        case .awaitingApproval:
-            return DockSatelliteDisplay(isIncoming: true, label: "Review")
-        case .confirmingSend:
-            return DockSatelliteDisplay(isIncoming: false, label: "Review")
-        default:
-            return nil
+        case .transferring(let transfer): transfer.session.sessionId
+        case .paused(let transfer): transfer.session.sessionId
+        default: nil
         }
     }
 

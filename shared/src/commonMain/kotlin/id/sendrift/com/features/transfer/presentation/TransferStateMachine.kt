@@ -12,6 +12,8 @@ import id.sendrift.com.features.transfer.domain.PeerDevice
 import id.sendrift.com.features.transfer.domain.PeerSessionTransport
 import id.sendrift.com.features.transfer.domain.RelayConnectionStatus
 import id.sendrift.com.features.transfer.domain.RelayDiscovery
+import id.sendrift.com.features.transfer.domain.TransferEndKind
+import id.sendrift.com.features.transfer.domain.TransferEndNotice
 import id.sendrift.com.features.transfer.domain.TransferIntent
 import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.TransferSession
@@ -43,6 +45,8 @@ class TransferStateMachine(
 ) {
     private val _state = MutableStateFlow<TransferState>(TransferState.Idle)
     val state: StateFlow<TransferState> = _state.asStateFlow()
+    private val _transferEndNotice = MutableStateFlow<TransferEndNotice?>(null)
+    val transferEndNotice: StateFlow<TransferEndNotice?> = _transferEndNotice.asStateFlow()
 
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages: Flow<String> = _messages.receiveAsFlow()
@@ -78,6 +82,10 @@ class TransferStateMachine(
 
             override fun setState(newState: TransferState) {
                 setTransferState(newState)
+            }
+
+            override fun finishWithNotice(notice: TransferEndNotice) {
+                this@TransferStateMachine.finishWithNotice(notice)
             }
 
             override fun updateActiveSession(session: TransferSession?) {
@@ -124,6 +132,7 @@ class TransferStateMachine(
         val code: String? = null,
         val pending: TransferIntent.SetRelayRoom? = null,
         val guestInvite: String? = null,
+        val inviteExpiresAtMs: Long? = null,
     ) {
         val displayCode: String?
             get() = code?.let { if (it.length == 6) it else "Private" }
@@ -160,6 +169,7 @@ class TransferStateMachine(
             TransferIntent.RefreshDiscovery -> discoveryCoordinator.start(forceRestart = true)
             is TransferIntent.SetForeground -> handleForegroundChange(intent.isForeground)
             is TransferIntent.PrepareOutgoingTransfer -> prepareOutgoing(intent.peer, intent.items)
+            is TransferIntent.RetryOutgoingTransfer -> retryOutgoing(intent.sessionId, intent.peer)
             is TransferIntent.ConfirmOutgoingTransfer -> confirmOutgoing(intent.sessionId)
             is TransferIntent.CancelOutgoingConfirmation -> cancelOutgoingConfirmation(intent.sessionId)
             is TransferIntent.SelectPeerAndSend -> startOutgoingDirect(intent.peer, intent.items)
@@ -202,13 +212,18 @@ class TransferStateMachine(
         relayInviteJob =
             scope.launch {
                 try {
-                    val (hostCode, guestCode) = discovery.createPrivateInvite() ?: return@launch
+                    val invite = discovery.createPrivateInvite() ?: return@launch
                     stateMutex.withLock {
                         if (mutableRelayRoom.value != originalRoom || isSessionBusy() || peerSessionCoordinator.hasPendingTransportWork) {
                             return@withLock
                         }
-                        discovery.switchRoom(hostCode)
-                        mutableRelayRoom.value = RelayRoom(code = hostCode, guestInvite = guestCode)
+                        discovery.switchRoom(invite.hostCode)
+                        mutableRelayRoom.value =
+                            RelayRoom(
+                                code = invite.hostCode,
+                                guestInvite = invite.guestCode,
+                                inviteExpiresAtMs = invite.expiresAtMs,
+                            )
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -248,6 +263,9 @@ class TransferStateMachine(
     }
 
     private fun setTransferState(state: TransferState) {
+        if (state !is TransferState.Idle && state !is TransferState.Discovering) {
+            _transferEndNotice.value = null
+        }
         _state.value = state
         reconcileTransferLifecycle()
     }
@@ -281,6 +299,21 @@ class TransferStateMachine(
         val session = createOutgoingSession(peer, items)
         activeSession = session
         setTransferState(TransferState.ConfirmingSend(session))
+    }
+
+    private fun retryOutgoing(
+        sessionId: String,
+        peer: PeerDevice,
+    ) {
+        val failure = _state.value as? TransferState.Error ?: return
+        val session = failure.session ?: return
+        if (!failure.retryable || session.isIncoming || session.sessionId != sessionId || session.peer.id != peer.id) return
+        prepareOutgoing(peer, session.items.map { it.copy(bytesTransferred = 0L) })
+    }
+
+    private fun finishWithNotice(notice: TransferEndNotice) {
+        _transferEndNotice.value = notice
+        setTransferState(TransferState.Idle)
     }
 
     private fun cancelOutgoingConfirmation(sessionId: String) {
@@ -373,9 +406,12 @@ class TransferStateMachine(
             activeSession = null
             sessionStartMs = null
             peerSessionCoordinator.declineLiveIncoming(session, sessionId, startMs)
-            setTransferState(TransferState.Idle)
+            finishWithNotice(TransferEndNotice(TransferEndKind.DECLINED, "You declined the transfer from ${session.peer.name}."))
         } else {
-            cancelTransfer(sessionId)
+            cancelTransfer(
+                sessionId,
+                notice = TransferEndNotice(TransferEndKind.DECLINED, "You declined the transfer from ${session.peer.name}."),
+            )
         }
     }
 
@@ -409,6 +445,7 @@ class TransferStateMachine(
     private fun cancelTransfer(
         sessionId: String,
         interruption: String? = null,
+        notice: TransferEndNotice = TransferEndNotice(TransferEndKind.CANCELLED, "You cancelled the transfer."),
     ) {
         val session = activeSession?.takeIf { it.sessionId == sessionId && isSessionBusy() } ?: return
         val startMs = sessionStartMs
@@ -421,7 +458,11 @@ class TransferStateMachine(
         activeSession = null
         sessionStartMs = null
         val status = if (interruption == null) TransferRecordStatus.CANCELLED else TransferRecordStatus.FAILED
-        setTransferState(interruption?.let { TransferState.Error(it, retryable = true) } ?: TransferState.Idle)
+        if (interruption == null) {
+            finishWithNotice(notice)
+        } else {
+            setTransferState(TransferState.Error(interruption, retryable = true, session = session))
+        }
 
         scope.launch {
             if (!cancelledLive) transport.cancel(sessionId)
@@ -430,6 +471,7 @@ class TransferStateMachine(
     }
 
     private fun resetToIdle() {
+        _transferEndNotice.value = null
         if (_state.value is TransferState.Completed || _state.value is TransferState.Error) {
             activeSession = null
             sessionStartMs = null

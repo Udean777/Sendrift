@@ -23,8 +23,8 @@
   --sr-on-secondary-container: #006b56;
   --sr-danger: #b91c1c;
   --sr-on-danger: #ffffff;
-  --sr-danger-container: #fee2e2;
-  --sr-on-danger-container: #991b1b;
+  --sr-danger-container: #fff1f2;
+  --sr-on-danger-container: #b91c1c;
   --sr-amber: #b45309;
   --sr-amber-container: #fef3c7;
   --sr-on-amber-container: #78350f;
@@ -55,8 +55,8 @@
   --sr-on-secondary-container: #83f4d1;
   --sr-danger: #fca5a5;
   --sr-on-danger: #450a0a;
-  --sr-danger-container: rgba(252, 165, 165, 0.16);
-  --sr-on-danger-container: #fecaca;
+  --sr-danger-container: #331b26;
+  --sr-on-danger-container: #fca5a5;
   --sr-amber: #fbbf24;
   --sr-amber-container: #47320f;
   --sr-on-amber-container: #fef3c7;

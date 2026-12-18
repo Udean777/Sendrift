@@ -1,5 +1,27 @@
 ---
+import { ArrowLeftIcon, ArrowUpRightIcon } from '@phosphor-icons/react/ssr';
 import BaseLayout from '@/layouts/BaseLayout.astro';
+
+const quickRoutes = [
+  {
+    code: '01',
+    title: 'Sendrift Web',
+    description: 'Send files, photos, notes, and links straight from your browser.',
+    href: '/app',
+  },
+  {
+    code: '02',
+    title: 'Download apps',
+    description: 'Get Sendrift for Android, macOS, Windows, and Linux.',
+    href: '/download',
+  },
+  {
+    code: '03',
+    title: 'How it works',
+    description: 'See how local discovery, direct P2P, and private rooms connect.',
+    href: '/how-it-works',
+  },
+];
 ---
 
 <BaseLayout
@@ -7,119 +29,273 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
   description="Find downloads, transfer instructions, and Sendrift Web on the homepage."
   noindex
 >
-  <section class="mx-auto grid min-h-[68svh] max-w-3xl place-items-center px-5 py-12 text-center">
-    <div class="w-full">
-      <svg data-radar-404 class="mx-auto w-full max-w-xl cursor-pointer" viewBox="0 0 600 260" fill="none" aria-hidden="true">
-        <defs>
-          <linearGradient id="digit" x2="0" y2="1">
-            <stop stop-color="var(--sr-ink)" />
-            <stop offset=".52" stop-color="var(--sr-primary)" />
-            <stop offset="1" stop-color="var(--sr-primary)" stop-opacity=".42" />
-          </linearGradient>
-          <radialGradient id="field">
-            <stop stop-color="var(--sr-secondary)" stop-opacity=".2" />
-            <stop offset=".72" stop-color="var(--sr-primary)" stop-opacity=".09" />
-            <stop offset="1" stop-color="var(--sr-primary)" stop-opacity="0" />
-          </radialGradient>
-          <linearGradient id="sweep" x2="0" y2="1">
-            <stop stop-color="#50D9FA" stop-opacity="0" />
-            <stop offset="1" stop-color="#50D9FA" stop-opacity=".42" />
-          </linearGradient>
-          <path id="four" d="M112 51 38 150v13h130M135 101v105" stroke="url(#digit)" stroke-width="29" stroke-linejoin="round" />
-        </defs>
-        <use href="#four" />
-        <use href="#four" x="394" />
-        <g transform="translate(300 130)">
-          <circle r="130" fill="url(#field)" />
-          <g stroke="var(--sr-primary)">
-            <circle r="110" stroke-dasharray="1 6.2" stroke-width="5" opacity=".55" />
-            <circle r="96" stroke-width="2" opacity=".65" />
-            <circle r="64" opacity=".34" />
-            <circle r="32" opacity=".34" />
-            <path d="M-103 0H103M0-103V103" opacity=".28" />
-            <circle class="orbit" r="101" pathLength="100" stroke-dasharray="14 36" stroke-width="4" stroke-linecap="round" />
-          </g>
-          <g class="scan">
-            <path d="M0 0V-95A95 95 0 0 1 95 0Z" fill="url(#sweep)" />
-            <path d="M0 0H95" stroke="#50D9FA" stroke-width="2" />
-          </g>
-          <circle data-sonar-404 r="18" stroke="var(--sr-primary)" stroke-width="2" opacity="0" />
-          <circle class="echo" r="18" stroke="var(--sr-secondary)" />
-          <circle r="7" fill="var(--sr-secondary)" />
-          <g transform="translate(54 -34)">
-            <circle class="ping" r="9" stroke="var(--sr-secondary)" />
-            <circle r="5" fill="var(--sr-secondary)" />
-          </g>
-          <circle cx="-43" cy="47" r="4" fill="var(--sr-primary)" />
-          <circle cx="-25" cy="-20" r="3" fill="#50D9FA" />
-        </g>
-      </svg>
-      <h1 class="mt-4 text-[clamp(2.5rem,6vw,4rem)] leading-[1.05] font-semibold tracking-[-0.045em]">
-        <span class="sr-only">Error 404. </span>Page not found
+  <section class="not-found-hero">
+    <div class="not-found-copy">
+      <span class="not-found-badge">
+        <span class="not-found-dot" aria-hidden="true"></span>
+        404 · OFF ORBIT
+      </span>
+      <h1>
+        <span class="sr-only">Error 404. Page not found. </span>
+        Signal lost<br />in <em>space.</em>
       </h1>
-      <p class="mx-auto mt-4 max-w-md text-pretty text-[var(--sr-muted)]">
-        Check the address or open Sendrift Web to send a file.
+      <p>
+        We couldn’t find that page on this network. Check the address, head back home, or open Sendrift Web to start sharing.
       </p>
-      <div class="mt-7 flex flex-wrap justify-center gap-3">
-        <a href="/" class="sr-btn-glossy sr-btn-pulse inline-flex min-h-11 items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-[var(--sr-on-primary)] no-underline">
-          <span aria-hidden="true">←</span> Go to homepage
+      <div class="launch-actions">
+        <a href="/app" class="sr-btn-glossy">
+          Open Sendrift Web
+          <ArrowUpRightIcon size={20} aria-hidden="true" />
         </a>
-        <a href="/app" class="sr-btn-glossy-ghost inline-flex min-h-11 items-center rounded-xl px-5 py-2.5 text-sm font-semibold no-underline">Open Sendrift Web</a>
+        <a href="/" class="sr-btn-glossy-ghost">
+          <ArrowLeftIcon size={18} aria-hidden="true" />
+          Go to homepage
+        </a>
       </div>
     </div>
+
+    <div class="not-found-visual" data-drift-404 aria-hidden="true">
+      <span class="not-found-backdrop-code">404</span>
+      <img
+        src="/courier.svg"
+        width="360"
+        height="307"
+        alt=""
+        class="not-found-courier"
+      />
+    </div>
   </section>
+
+  <div class="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
+    <nav class="not-found-routes" aria-label="Popular destinations">
+      {quickRoutes.map((route) => (
+        <a href={route.href} class="sr-spotlight-card not-found-route-card">
+          <span class="not-found-route-code" aria-hidden="true">{route.code}</span>
+          <span class="not-found-route-title">
+            {route.title}
+            <ArrowUpRightIcon size={16} aria-hidden="true" />
+          </span>
+          <span class="not-found-route-desc">{route.description}</span>
+        </a>
+      ))}
+    </nav>
+  </div>
 </BaseLayout>
 
 <script>
   import { animate, springValue } from 'motion';
 
-  const radar = document.querySelector<SVGSVGElement>('[data-radar-404]');
-  const sonar = radar?.querySelector<SVGCircleElement>('[data-sonar-404]');
+  const stage = document.querySelector<HTMLElement>('[data-drift-404]');
+  const courier = stage?.querySelector<HTMLImageElement>('.not-found-courier');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
-  if (radar && !reduced.matches) {
-    const rx = springValue<number>(0, { stiffness: 160, damping: 20 });
-    const ry = springValue<number>(0, { stiffness: 160, damping: 20 });
+  if (stage && courier && !reduced.matches) {
+    const px = springValue<number>(0, { stiffness: 140, damping: 18 });
+    const py = springValue<number>(0, { stiffness: 140, damping: 18 });
 
     const sync = () => {
-      radar.style.transform = `translate3d(${rx.get() * 10}px, ${ry.get() * 8}px, 0)`;
+      courier.style.transform = `translate3d(${px.get() * 14}px, ${py.get() * 10}px, 0) rotate(${px.get() * 4}deg)`;
     };
-    rx.on('change', sync);
-    ry.on('change', sync);
+    px.on('change', sync);
+    py.on('change', sync);
 
-    radar.addEventListener('pointermove', (event) => {
+    stage.addEventListener('pointermove', (event) => {
       if (event.pointerType === 'touch') return;
-      const box = radar.getBoundingClientRect();
-      rx.set((2 * (event.clientX - box.left)) / box.width - 1);
-      ry.set((2 * (event.clientY - box.top)) / box.height - 1);
+      const box = stage.getBoundingClientRect();
+      px.set((2 * (event.clientX - box.left)) / box.width - 1);
+      py.set((2 * (event.clientY - box.top)) / box.height - 1);
     });
-    radar.addEventListener('pointerleave', () => {
-      rx.set(0);
-      ry.set(0);
+    stage.addEventListener('pointerleave', () => {
+      px.set(0);
+      py.set(0);
     });
-    radar.addEventListener('click', () => {
-      if (sonar) {
-        animate(sonar, { r: [16, 108], opacity: [0.9, 0] }, { duration: 0.72, ease: 'easeOut' });
-      }
-      animate(radar, { scale: [1, 1.03, 1] }, { type: 'spring', stiffness: 360, damping: 20 });
+    stage.addEventListener('click', () => {
+      animate(courier, { scale: [1, 1.06, 1] }, { type: 'spring', stiffness: 360, damping: 18 });
     });
   }
 </script>
 
 <style>
+  .not-found-hero {
+    max-width: 72rem;
+    margin: auto;
+    display: grid;
+    grid-template-columns: 1.08fr 1fr;
+    align-items: center;
+    gap: 2rem;
+    padding: clamp(2.5rem, 6vw, 5rem) 1.5rem clamp(2rem, 4vw, 3.5rem);
+  }
+
+  .not-found-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.9rem;
+    border-radius: 9999px;
+    background: var(--sr-primary-container);
+    color: var(--sr-on-primary-container);
+    font: 600 0.78rem/1 var(--font-mono);
+    letter-spacing: 0.06em;
+  }
+
+  .not-found-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 9999px;
+    background: var(--sr-secondary);
+  }
+
+  .not-found-copy h1 {
+    margin-top: 1.15rem;
+    font-size: clamp(3rem, 6vw, 4.7rem);
+    letter-spacing: -0.06em;
+    line-height: 1.02;
+    font-weight: 800;
+  }
+
+  .not-found-copy em {
+    color: var(--sr-primary);
+    font-style: normal;
+  }
+
+  .not-found-copy p {
+    max-width: 29rem;
+    margin: 1.35rem 0 1.85rem;
+    color: var(--sr-muted);
+    font-size: 1.1rem;
+    line-height: 1.65;
+  }
+
+  .not-found-visual {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 320px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .not-found-backdrop-code {
+    position: absolute;
+    font: 800 clamp(7rem, 16vw, 11.5rem)/1 var(--font-mono);
+    letter-spacing: -0.06em;
+    color: var(--sr-primary);
+    opacity: 0.11;
+    pointer-events: none;
+  }
+
+  .not-found-courier {
+    position: relative;
+    width: min(86%, 360px);
+    height: auto;
+    will-change: transform;
+  }
+
+  .not-found-routes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    border-top: 1px solid var(--sr-border);
+    padding-top: 2rem;
+  }
+
+  .not-found-route-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding: 1.25rem;
+    text-decoration: none;
+    color: inherit;
+    transition: border-color 160ms ease-out, transform 160ms ease-out;
+  }
+
+  .not-found-route-card:hover {
+    transform: translateY(-2px);
+  }
+
+  .not-found-route-code {
+    font: 600 0.85rem/1 var(--font-mono);
+    color: var(--sr-primary);
+  }
+
+  .not-found-route-title {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--sr-ink);
+  }
+
+  .not-found-route-desc {
+    font-size: 0.92rem;
+    line-height: 1.55;
+    color: var(--sr-muted);
+  }
+
   @media (prefers-reduced-motion: no-preference) {
-    .scan { animation: rotate 5s linear infinite; }
-    .orbit { animation: rotate 14s linear infinite reverse; }
-    .echo { animation: expand 2.5s ease-out infinite; }
-    .ping { animation: expand 5s -0.45s ease-out infinite; }
+    .not-found-dot {
+      animation: nf-pulse 2.2s ease-in-out infinite;
+    }
+
+    .not-found-visual {
+      animation: nf-float 5.4s ease-in-out infinite;
+    }
   }
 
-  @keyframes rotate {
-    to { transform: rotate(1turn); }
+  @keyframes nf-pulse {
+    0%, 100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.45;
+      transform: scale(0.85);
+    }
   }
 
-  @keyframes expand {
-    from { transform: scale(.6); opacity: .9; }
-    60%, 100% { transform: scale(3.5); opacity: 0; }
+  @keyframes nf-float {
+    0%, 100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-10px);
+    }
+  }
+
+  @media (max-width: 800px) {
+    .not-found-hero {
+      grid-template-columns: 1fr;
+      text-align: center;
+      padding: 2.25rem 1.25rem 1.5rem;
+      gap: 1.25rem;
+    }
+
+    .not-found-copy {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .not-found-copy p {
+      margin: 1rem auto 1.5rem;
+      font-size: 1rem;
+    }
+
+    .not-found-visual {
+      order: -1;
+      min-height: 220px;
+    }
+
+    .not-found-courier {
+      width: min(70%, 240px);
+    }
+
+    .not-found-routes {
+      grid-template-columns: 1fr;
+      padding-top: 1.5rem;
+    }
   }
 </style>

@@ -107,8 +107,8 @@ private val LightExtendedPalette =
         onSageContainer = Color(0xFF006B56),
         danger = Color(0xFFB91C1C),
         onDanger = Color(0xFFFFFFFF),
-        dangerContainer = Color(0xFFFEE2E2),
-        onDangerContainer = Color(0xFF991B1B),
+        dangerContainer = Color(0xFFFFF1F2),
+        onDangerContainer = Color(0xFFB91C1C),
         amber = Color(0xFFB45309),
         amberContainer = Color(0xFFFEF3C7),
         onAmberContainer = Color(0xFF78350F),
@@ -134,8 +134,8 @@ private val DarkExtendedPalette =
         onSageContainer = Color(0xFF83F4D1),
         danger = Color(0xFFFCA5A5),
         onDanger = Color(0xFF450A0A),
-        dangerContainer = Color(0x29FCA5A5),
-        onDangerContainer = Color(0xFFFECACA),
+        dangerContainer = Color(0xFF331B26),
+        onDangerContainer = Color(0xFFFCA5A5),
         amber = Color(0xFFFBBF24),
         amberContainer = Color(0xFF47320F),
         onAmberContainer = Color(0xFFFEF3C7),
@@ -165,8 +165,8 @@ private val LightColors =
         outlineVariant = Color(0xFFD6D5E1),
         error = Color(0xFFB91C1C),
         onError = Color(0xFFFFFFFF),
-        errorContainer = Color(0xFFFEE2E2),
-        onErrorContainer = Color(0xFF991B1B),
+        errorContainer = Color(0xFFFFF1F2),
+        onErrorContainer = Color(0xFFB91C1C),
     )
 
 private val DarkColors =
@@ -193,8 +193,8 @@ private val DarkColors =
         outlineVariant = Color(0x29BAC6EC),
         error = Color(0xFFFCA5A5),
         onError = Color(0xFF450A0A),
-        errorContainer = Color(0x29FCA5A5),
-        onErrorContainer = Color(0xFFFECACA),
+        errorContainer = Color(0xFF331B26),
+        onErrorContainer = Color(0xFFFCA5A5),
     )
 
 private val SendriftShapes =

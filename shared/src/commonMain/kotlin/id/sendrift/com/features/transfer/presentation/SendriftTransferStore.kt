@@ -45,6 +45,9 @@ class SendriftTransferStore(
         )
 
     val transferState: StateFlow<TransferState> = stateMachine.state
+    val transferEndNotice = stateMachine.transferEndNotice
+
+    fun observeRecentTransfers(): Flow<List<TransferHistoryRecord>> = historyRepository.observeAll()
 
     private val searchQuery = MutableStateFlow("")
     private val statusFilter = MutableStateFlow<TransferRecordStatus?>(null)
@@ -149,6 +152,7 @@ class SendriftTransferStore(
                 relayInvite = relayRoom.guestInvite,
                 privateRelayEnabled = privateRelayEnabled,
                 isRelayRoomChangePending = relayRoom.pending != null,
+                relayInviteExpiresAtMs = relayRoom.inviteExpiresAtMs,
             )
         }.stateIn(
             scope = storeScope,
@@ -158,6 +162,7 @@ class SendriftTransferStore(
                     relayConnectionStatus = stateMachine.relayConnectionStatus.value,
                     relayRoomCode = stateMachine.relayRoom.value.displayCode,
                     relayInvite = stateMachine.relayRoom.value.guestInvite,
+                    relayInviteExpiresAtMs = stateMachine.relayRoom.value.inviteExpiresAtMs,
                     privateRelayEnabled = stateMachine.privateRelayEnabled.value,
                 ),
         )
@@ -250,6 +255,7 @@ private fun SendriftAction.toTransferIntentOrNull(): TransferIntent? =
         is SendriftAction.SetRelayRoom -> TransferIntent.SetRelayRoom(code)
         SendriftAction.CreateRelayInvite -> TransferIntent.CreateRelayInvite
         is SendriftAction.PrepareSendFiles -> TransferIntent.PrepareOutgoingTransfer(peer, items)
+        is SendriftAction.RetrySend -> TransferIntent.RetryOutgoingTransfer(sessionId, peer)
         is SendriftAction.ConfirmSend -> TransferIntent.ConfirmOutgoingTransfer(sessionId)
         is SendriftAction.CancelSendConfirmation -> TransferIntent.CancelOutgoingConfirmation(sessionId)
         is SendriftAction.SendFiles -> TransferIntent.SelectPeerAndSend(peer, items)

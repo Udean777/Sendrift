@@ -158,7 +158,18 @@ export function HistoryPanel({ records, loading = false, onDeleteRecord, onClear
           {filtered.length} {filtered.length === 1 ? 'transfer' : 'transfers'}
           {filtered.length !== records.length ? ` of ${records.length}` : ''}
         </h2>
-        <span className="sr-label sr-muted">History stays in this browser</span>
+        <div className="sr-inline sr-history-summary-end">
+          <span className="sr-label sr-muted">History stays in this browser</span>
+          {records.length > 0 && (
+            <button
+              type="button"
+              className="sr-history-mobile-clear"
+              onClick={() => setConfirmClearOpen(true)}
+            >
+              Clear all
+            </button>
+          )}
+        </div>
       </div>
 
       {loading && records.length === 0 ? (
@@ -316,20 +327,6 @@ export function HistoryPanel({ records, loading = false, onDeleteRecord, onClear
                 ))}
               </div>
             </div>
-            {records.length > 0 && (
-              <div className="sr-section">
-                <button
-                  type="button"
-                  className="sr-button sr-danger"
-                  onClick={() => {
-                    setFilterSheetOpen(false);
-                    setConfirmClearOpen(true);
-                  }}
-                >
-                  Clear all history
-                </button>
-              </div>
-            )}
           </div>
           <footer className="sr-modal-footer">
             <button type="button" className="sr-button sr-primary" onClick={() => setFilterSheetOpen(false)}>

@@ -4,15 +4,16 @@ import Shared
 struct WideShellView: View {
     let state: SendriftUiState
     let viewport: SendriftViewport
-    let showSplitPane: Bool
     let isTransferActive: Bool
-    let recentCompleted: TransferHistoryRecord?
+    let recentTransfers: [TransferHistoryRecord]
+    let transferEndNotice: TransferEndNotice?
     let localDeviceName: String
     let effectiveDark: Bool
     let reduceMotion: Bool
     @Binding var selectedTab: SendriftTab
     @Binding var sidebarOpen: Bool
-    @Binding var themeOverride: ColorScheme?
+    let onToggleAppearance: () -> Void
+    let onOpenSettings: (SettingsTab) -> Void
     let dispatch: (SendriftAction) -> Void
     var onCheckUpdates: () -> Void = {}
 
@@ -20,11 +21,11 @@ struct WideShellView: View {
         let sidebarWidth: CGFloat = {
             switch viewport {
             case .expanded: return 256
-            case .medium: return 224
+            case .medium: return 204
             default: return 208
             }
         }()
-        let horizontalInset: CGFloat = viewport == .expanded ? 24 : 16
+        let horizontalInset = viewport == .expanded ? SendriftMetrics.wideInset : SendriftMetrics.compactInset
         let isLandscapePhone = viewport == .landscapePhone
 
         HStack(spacing: 0) {
@@ -52,7 +53,7 @@ struct WideShellView: View {
                             }
                             SendriftLogoMark(size: 26)
                             Text("Sendrift")
-                                .font(.title3.weight(.bold))
+                                .font(SendriftTypography.brand)
                                 .foregroundStyle(SendriftColors.inkPrimary)
                         }
                     }
@@ -60,9 +61,15 @@ struct WideShellView: View {
                     Spacer()
 
                     HStack(spacing: 10) {
-                        Text("Local Wi-Fi · Direct P2P")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(SendriftColors.inkSecondary)
+                        Button {
+                            onOpenSettings(.connection)
+                        } label: {
+                            Text(connectionLabel)
+                                .font(SendriftTypography.caption)
+                                .foregroundStyle(SendriftColors.inkSecondary)
+                                .frame(minHeight: SendriftMetrics.minimumControlSize)
+                        }
+                        .buttonStyle(SendriftTactileButtonStyle())
                         CircleIconButtonView(
                             systemImage: "arrow.down.circle",
                             accessibilityLabel: "Check for updates",
@@ -76,7 +83,10 @@ struct WideShellView: View {
                             size: 44
                         ) {
                             SendriftHaptics.selection()
-                            themeOverride = effectiveDark ? .light : .dark
+                            onToggleAppearance()
+                        }
+                        CircleIconButtonView(systemImage: "gearshape", accessibilityLabel: "Settings") {
+                            onOpenSettings(.device)
                         }
                     }
                 }
@@ -86,75 +96,22 @@ struct WideShellView: View {
                 Group {
                     switch selectedTab {
                     case .nearby:
-                        if showSplitPane {
-                            GeometryReader { splitProxy in
-                                let gap: CGFloat = viewport == .expanded ? 24 : 18
-                                let available = min(splitProxy.size.width, 1160)
-                                let leftWidth = (available - gap) * (7.0 / 12.0)
-                                let rightWidth = (available - gap) * (5.0 / 12.0)
-
-                                HStack(alignment: .top, spacing: gap) {
-                                    NearbyDevicesView(
-                                        state: state,
-                                        isTransferActive: isTransferActive,
-                                        viewport: viewport,
-                                        sidebarOpen: sidebarOpen,
-                                        showDockedStrip: false,
-                                        horizontalPadding: 0,
-                                        onOpenTransfers: { selectedTab = .queue },
-                                        onAction: dispatch
-                                    )
-                                    .frame(width: max(220, leftWidth))
-
-                                    ActiveTransferView(
-                                        transferState: state.transferState,
-                                        recent: recentCompleted,
-                                        inline: true,
-                                        horizontalPadding: 0,
-                                        onAction: dispatch,
-                                        onNavigateToNearby: { selectedTab = .nearby },
-                                        onNavigateToHistory: { selectedTab = .history }
-                                    )
-                                    .frame(width: max(180, rightWidth))
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            .padding(.horizontal, horizontalInset)
-                        } else {
-                            ScrollView {
-                                VStack(spacing: 20) {
-                                    NearbyDevicesView(
-                                        state: state,
-                                        isTransferActive: isTransferActive,
-                                        viewport: viewport,
-                                        sidebarOpen: sidebarOpen,
-                                        showDockedStrip: false,
-                                        scrollable: false,
-                                        horizontalPadding: 0,
-                                        onOpenTransfers: { selectedTab = .queue },
-                                        onAction: dispatch
-                                    )
-                                    ActiveTransferView(
-                                        transferState: state.transferState,
-                                        recent: recentCompleted,
-                                        inline: true,
-                                        scrollable: false,
-                                        horizontalPadding: 0,
-                                        onAction: dispatch,
-                                        onNavigateToNearby: { selectedTab = .nearby },
-                                        onNavigateToHistory: { selectedTab = .history }
-                                    )
-                                }
-                                .padding(.horizontal, horizontalInset)
-                                .padding(.bottom, 24)
-                            }
-                        }
+                        NearbyDevicesView(
+                            state: state,
+                            isTransferActive: isTransferActive,
+                            endNotice: transferEndNotice,
+                            allowsSideBySide: true,
+                            horizontalPadding: horizontalInset,
+                            onOpenTransfers: { selectedTab = .queue },
+                            onAction: dispatch
+                        )
 
                     case .queue:
                         ActiveTransferView(
                             transferState: state.transferState,
-                            recent: recentCompleted,
-                            inline: false,
+                            endNotice: transferEndNotice,
+                            recentRecords: recentTransfers,
+                            peers: state.discoveredPeers,
                             horizontalPadding: 0,
                             onAction: dispatch,
                             onNavigateToNearby: { selectedTab = .nearby },
@@ -169,8 +126,10 @@ struct WideShellView: View {
                             historyRecords: state.historyRecords,
                             searchQuery: state.searchQuery,
                             selectedStatusFilter: state.selectedStatusFilter,
+                            isWide: true,
                             horizontalPadding: 0,
-                            onAction: dispatch
+                            onAction: dispatch,
+                            onNavigateToNearby: { selectedTab = .nearby }
                         )
                         .frame(maxWidth: 680, maxHeight: .infinity, alignment: .topLeading)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -182,17 +141,14 @@ struct WideShellView: View {
         }
     }
 
-    private func sidebarView(width: CGFloat) -> some View {
-        let isLandscapePhone = viewport == .landscapePhone
-        let live = !state.isAutoDiscoveryPaused && state.isDiscovering
-        let count = state.discoveredPeers.count
-        let statusLabel = TransferDisplayHelpers.sidebarDiscoveryLabel(
-            isAutoDiscoveryPaused: state.isAutoDiscoveryPaused,
-            isDiscovering: state.isDiscovering
-        )
+    private var connectionLabel: String {
+        guard let room = state.relayRoomCode else { return "Local network" }
+        return room == "Private" ? "Private room" : "Room \(room)"
+    }
 
+    private func sidebarView(width: CGFloat) -> some View {
         return ScrollView {
-            VStack(alignment: .leading, spacing: isLandscapePhone ? 14 : 22) {
+            VStack(alignment: .leading, spacing: 22) {
                 HStack(alignment: .top, spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(localDeviceName)
@@ -202,9 +158,13 @@ struct WideShellView: View {
                         HStack(spacing: 8) {
                             SendriftLogoMark(size: viewport == .expanded ? 28 : 24)
                             Text("Sendrift")
-                                .font(viewport == .expanded ? .title.weight(.bold) : .title3.weight(.bold))
+                                .font(SendriftTypography.brand)
                                 .foregroundStyle(SendriftColors.inkPrimary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .accessibilityAddTraits(.isHeader)
                         }
+                        .layoutPriority(1)
                     }
                     Spacer(minLength: 4)
                     CircleIconButtonView(
@@ -233,87 +193,35 @@ struct WideShellView: View {
                                     .font(.system(size: 15, weight: selected ? .semibold : .regular))
                                     .accessibilityHidden(true)
                                 Text(tab.sidebarTitle)
-                                    .font(.subheadline.weight(.semibold))
+                                    .font(SendriftTypography.navigation)
                                     .lineLimit(1)
                                 Spacer()
                                 if tab == .queue && isTransferActive {
                                     Text("1")
                                         .font(.caption2.weight(.bold).monospacedDigit())
-                                        .foregroundStyle(SendriftColors.onTerracotta)
+                                        .foregroundStyle(SendriftColors.onPrimary)
                                         .padding(.horizontal, 6)
                                         .padding(.vertical, 2)
-                                        .background(Capsule().fill(SendriftColors.terracotta))
+                                        .background(Capsule().fill(SendriftColors.primary))
                                 }
                             }
                             .padding(.horizontal, 12)
                             .frame(minHeight: 44)
-                            .foregroundStyle(selected ? SendriftColors.onTerracottaContainer : SendriftColors.inkSecondary)
+                            .foregroundStyle(selected ? SendriftColors.onPrimaryContainer : SendriftColors.inkSecondary)
                             .background(
-                                Capsule().fill(selected ? SendriftColors.terracottaContainer : Color.clear)
+                                Capsule().fill(selected ? SendriftColors.primaryContainer : Color.clear)
                             )
                             .contentShape(Capsule())
                         }
-                        .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.98))
+                        .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.98, highlightsOnHover: true))
                         .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }
 
-                Spacer(minLength: 16)
 
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        StatusPillView(
-                            label: statusLabel,
-                            background: live ? SendriftColors.sageContainer : SendriftColors.amberContainer,
-                            foreground: live ? SendriftColors.onSageContainer : SendriftColors.onAmberContainer,
-                            showDot: true,
-                            dotColor: live ? SendriftColors.sage : SendriftColors.amber
-                        )
-                        Spacer()
-                        Text("\(count) \(count == 1 ? "peer" : "peers")")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(SendriftColors.inkSecondary)
-                    }
-
-                    HStack(spacing: 6) {
-                        Button {
-                            SendriftHaptics.selection()
-                            if state.isDiscovering {
-                                dispatch(SendriftActionStopDiscovery.shared)
-                            } else {
-                                dispatch(SendriftActionStartDiscovery.shared)
-                            }
-                        } label: {
-                            Text(state.isDiscovering ? "Pause" : "Resume")
-                                .font(.caption.weight(.medium))
-                                .frame(maxWidth: .infinity)
-                                .frame(minHeight: 44)
-                                .foregroundStyle(SendriftColors.inkPrimary)
-                                .background(Capsule().fill(SendriftColors.surface))
-                                .overlay(Capsule().stroke(SendriftColors.outline, lineWidth: 1))
-                        }
-                        .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.96))
-
-                        Button {
-                            SendriftHaptics.impact(.light)
-                            dispatch(SendriftActionRefreshDiscovery.shared)
-                        } label: {
-                            Text("Refresh")
-                                .font(.caption.weight(.medium))
-                                .frame(maxWidth: .infinity)
-                                .frame(minHeight: 44)
-                                .foregroundStyle(SendriftColors.inkPrimary)
-                                .background(Capsule().fill(SendriftColors.surface))
-                                .overlay(Capsule().stroke(SendriftColors.outline, lineWidth: 1))
-                        }
-                        .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.96))
-                    }
-                }
-                .padding(12)
-                .sendriftCard(background: SendriftColors.tonalSurface, cornerRadius: 20)
             }
-            .padding(isLandscapePhone ? 14 : 20)
-            .frame(minHeight: isLandscapePhone ? nil : 520, alignment: .top)
+            .padding(SendriftMetrics.compactInset)
+            .frame(minHeight: 520, alignment: .top)
         }
         .frame(width: width)
         .background(SendriftColors.surface.ignoresSafeArea(edges: .vertical))

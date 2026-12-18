@@ -29,9 +29,9 @@ struct UpdateSheetView: View {
         case .done(let result):
             switch onEnum(of: result) {
             case .upToDate:
-                return ("Up to date", SendriftColors.sageContainer, SendriftColors.onSageContainer)
+                return ("Up to date", SendriftColors.secondaryContainer, SendriftColors.onSecondaryContainer)
             case .available:
-                return ("Update available", SendriftColors.terracottaContainer, SendriftColors.onTerracottaContainer)
+                return ("Update available", SendriftColors.primaryContainer, SendriftColors.onPrimaryContainer)
             case .failed:
                 return ("Check failed", SendriftColors.dangerContainer, SendriftColors.onDangerContainer)
             }
@@ -118,7 +118,7 @@ struct UpdateSheetView: View {
                     case .checking:
                         HStack(spacing: 12) {
                             ProgressView()
-                                .tint(SendriftColors.terracotta)
+                                .tint(SendriftColors.primary)
                             Text("Checking GitHub Releases…")
                                 .font(.subheadline)
                                 .foregroundStyle(SendriftColors.inkSecondary)
@@ -227,8 +227,8 @@ struct UpdateSheetView: View {
                             .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)
-                            .background(Capsule().fill(SendriftColors.terracotta))
-                            .foregroundStyle(SendriftColors.onTerracotta)
+                            .background(Capsule().fill(SendriftColors.primary))
+                            .foregroundStyle(SendriftColors.onPrimary)
                     }
                 } else {
                     Button {
@@ -242,8 +242,8 @@ struct UpdateSheetView: View {
                             .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)
-                            .background(Capsule().fill(SendriftColors.terracotta))
-                            .foregroundStyle(SendriftColors.onTerracotta)
+                            .background(Capsule().fill(SendriftColors.primary))
+                            .foregroundStyle(SendriftColors.onPrimary)
                     }
                     .disabled({
                         if case .checking = checkState { return true }
@@ -284,9 +284,9 @@ private struct IosUpdateStepCard: View {
             HStack(spacing: 8) {
                 Text("\(index)")
                     .font(.caption.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(SendriftColors.onTerracottaContainer)
+                    .foregroundStyle(SendriftColors.onPrimaryContainer)
                     .frame(width: 22, height: 22)
-                    .background(Circle().fill(SendriftColors.terracottaContainer))
+                    .background(Circle().fill(SendriftColors.primaryContainer))
                 Text(step.title)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(SendriftColors.inkPrimary)
@@ -296,7 +296,7 @@ private struct IosUpdateStepCard: View {
             if let command = step.command {
                 HStack(spacing: 8) {
                     Text(command)
-                        .font(.caption.monospaced())
+                        .font(SendriftTypography.compactCode)
                         .foregroundStyle(SendriftColors.inkPrimary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Button {

@@ -11,6 +11,7 @@ import id.sendrift.com.features.transfer.domain.PeerDevice
 import id.sendrift.com.features.transfer.domain.PeerSessionTransport
 import id.sendrift.com.features.transfer.domain.RelayConnectionStatus
 import id.sendrift.com.features.transfer.domain.RelayDiscovery
+import id.sendrift.com.features.transfer.domain.RelayInvitation
 import id.sendrift.com.features.transfer.domain.TransferSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -72,7 +73,7 @@ internal class WebRelayBridge(
 
     fun sessionTransport(): PeerSessionTransport = BridgePeerSessionTransport()
 
-    override suspend fun createPrivateInvite(): Pair<String, String> = wsClient.createPrivateInvite()
+    override suspend fun createPrivateInvite(): RelayInvitation = wsClient.createPrivateInvite()
 
     override fun switchRoom(code: String?) {
         wsClient.switchRoom(code)

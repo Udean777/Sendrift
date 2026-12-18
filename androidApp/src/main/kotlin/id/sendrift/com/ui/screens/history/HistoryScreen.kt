@@ -626,6 +626,7 @@ private fun LocalHistorySummaryRow(
     onClearAll: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val palette = SendriftThemeExtras.palette
     Row(
         modifier = modifier.fillMaxWidth().padding(horizontal = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -636,20 +637,40 @@ private fun LocalHistorySummaryRow(
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Text(
                 "Stored locally",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (recordCount > 0) {
-                PillActionButton(
-                    label = "Clear all",
-                    background = SendriftThemeExtras.palette.dangerContainer,
-                    foreground = SendriftThemeExtras.palette.onDangerContainer,
-                    onClick = onClearAll,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
+                val interactionSource = remember { MutableInteractionSource() }
+                Surface(
+                    modifier =
+                        Modifier
+                            .tactilePress(interactionSource = interactionSource, pressedScale = 0.96f)
+                            .focusRing(interactionSource = interactionSource, shape = CircleShape)
+                            .clip(CircleShape)
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = androidx.compose.material3.ripple(),
+                                role = Role.Button,
+                                onClick = onClearAll,
+                            ),
+                    shape = CircleShape,
+                    color = palette.dangerContainer,
+                    border = BorderStroke(1.dp, palette.danger.copy(alpha = 0.35f)),
+                ) {
+                    Text(
+                        text = "Clear all",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = palette.onDangerContainer,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
             }
         }
     }

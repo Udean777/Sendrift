@@ -4,6 +4,7 @@ import id.sendrift.com.core.database.DatabaseDriverFactory
 import id.sendrift.com.core.sync.OfflineSyncEngine
 import id.sendrift.com.features.transfer.data.LocalDiscoveryDriverFactory
 import id.sendrift.com.features.transfer.data.TransferHistoryRepository
+import id.sendrift.com.features.transfer.data.relay.PrivateRelayInvitation
 import id.sendrift.com.features.transfer.presentation.SendriftTransferStore
 import id.sendrift.com.features.transfer.presentation.TransferStateMachine
 import id.sendrift.com.features.update.UpdateChecker
@@ -51,6 +52,12 @@ object SendriftIosContainer {
     fun getOfflineSyncEngine(): OfflineSyncEngine? = SendriftSharedContainer.getOfflineSyncEngine()
 
     fun getUpdateChecker(): UpdateChecker = SendriftSharedContainer.getUpdateChecker()
+
+    fun normalizeRoomInput(value: String): String? {
+        val input = value.trim()
+        PrivateRelayInvitation.parse(input)?.let { return if (it.isHost) null else it.format() }
+        return input.uppercase().takeIf { it.length == 6 && it.all { c -> c in 'A'..'Z' || c in '0'..'9' } }
+    }
 }
 
 private fun readBundleSignalingUrl(): String? =

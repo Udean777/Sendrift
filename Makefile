@@ -160,6 +160,7 @@ ios-sim:
 		-configuration "$(IOS_CONFIG)" \
 		-destination "id=$$SIM_UDID" \
 		-derivedDataPath "$(IOS_DERIVED_DATA)" \
+		SENDRIFT_SIGNALING_URL="$(SIGNALING_URL)" \
 		CODE_SIGNING_ALLOWED=NO \
 		build; \
 	SETTINGS="$$(xcodebuild -project "$(IOS_PROJECT)" -scheme "$(IOS_SCHEME)" -configuration "$(IOS_CONFIG)" -destination "id=$$SIM_UDID" -derivedDataPath "$(IOS_DERIVED_DATA)" -showBuildSettings)"; \
@@ -198,6 +199,7 @@ ios-device:
 		-configuration "$(IOS_CONFIG)" \
 		-destination "id=$$DEVICE_ID" \
 		-derivedDataPath "$(IOS_DERIVED_DATA)" \
+		SENDRIFT_SIGNALING_URL="$(SIGNALING_URL)" \
 		-allowProvisioningUpdates \
 		$${TEAM_ARGS[@]+"$${TEAM_ARGS[@]}"} \
 		build; \

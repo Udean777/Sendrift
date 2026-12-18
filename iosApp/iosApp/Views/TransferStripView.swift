@@ -3,14 +3,15 @@ import Shared
 
 struct TransferStripView: View {
     let state: TransferState
+    let notice: TransferEndNotice?
     let onOpen: () -> Void
 
     private var stripInfo: (title: String, subtitle: String, isIncoming: Bool, progress: Double?, trailingLabel: String?) {
         switch onEnum(of: state) {
         case .transferring(let t):
-            let total = t.session.items.reduce(Int64(0)) { $0 + $1.sizeBytes }
-            let done = t.session.items.reduce(Int64(0)) { $0 + $1.bytesTransferred }
-            let pct = total > 0 ? min(1.0, max(0.0, Double(done) / Double(total))) : 0.0
+            let total = TransferDisplayHelpers.totalBytes(t.session.items)
+            let done = TransferDisplayHelpers.transferredBytes(t.session.items)
+            let pct = TransferDisplayHelpers.progress(t.session.items)
             let prefix = t.session.isIncoming ? "Receiving from" : "Sending to"
             return (
                 "\(prefix) \(t.session.peer.name)",
@@ -21,15 +22,31 @@ struct TransferStripView: View {
             )
         case .paused(let p):
             let prefix = p.session.isIncoming ? "Receiving from" : "Sending to"
-            return ("\(prefix) \(p.session.peer.name)", "Paused · Tap to resume", p.session.isIncoming, nil, "Paused")
+            return ("\(prefix) \(p.session.peer.name)", "View transfer to resume", p.session.isIncoming,
+                    TransferDisplayHelpers.progress(p.session.items), "Paused")
         case .waitingForPeerApproval(let w):
-            return ("Waiting for \(w.session.peer.name)", "Code \(w.verificationCode)", w.session.isIncoming, nil, "Waiting")
+            return ("Waiting for \(w.session.peer.name)",
+                    w.verificationCode.isEmpty ? "Pending approval" : "Code \(w.verificationCode)",
+                    w.session.isIncoming, nil, "Waiting")
+        case .awaitingApproval(let offer):
+            return ("Incoming transfer", "From \(offer.session.peer.name)", true, nil, "Review")
+        case .confirmingSend(let review):
+            return ("Confirm transfer", "To \(review.session.peer.name)", false, nil, "Review")
         case .completed(let c):
             let prefix = c.session.isIncoming ? "Received from" : "Sent to"
             return ("\(prefix) \(c.session.peer.name)", "Transfer complete", c.session.isIncoming, nil, "Done")
         case .error(let e):
-            return ("Transfer interrupted", e.message, false, nil, "Error")
-        default:
+            return (e.session == nil ? "Connection issue" : "Transfer failed", e.message, e.session?.isIncoming ?? false, nil, "Error")
+        case .idle, .discovering:
+            if let notice {
+                let title: String
+                switch notice.kind {
+                case .declined: title = "Transfer declined"
+                case .cancelled: title = "Transfer cancelled"
+                case .expired: title = "Request expired"
+                }
+                return (title, notice.message, false, nil, nil)
+            }
             return ("No active transfer", "View transfers", false, nil, nil)
         }
     }

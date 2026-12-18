@@ -722,6 +722,7 @@
 .sr-button.sr-danger {
   background: var(--sr-danger-container);
   color: var(--sr-on-danger-container);
+  border-color: color-mix(in srgb, var(--sr-danger) 35%, transparent);
 }
 
 .sr-button.sr-danger:hover:not(:disabled) {
@@ -2302,6 +2303,26 @@
   flex-wrap: wrap;
 }
 
+.sr-history-mobile-clear {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 5px 12px;
+  border-radius: var(--sr-pill-radius);
+  border: 1px solid color-mix(in srgb, var(--sr-danger) 35%, transparent);
+  background: var(--sr-danger-container);
+  color: var(--sr-on-danger-container);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.sr-history-mobile-clear:hover:enabled {
+  background: var(--sr-danger);
+  color: var(--sr-on-danger);
+}
+
 @media (max-width: 800px) {
   .sr-history-filter-trigger {
     display: inline-flex;
@@ -2309,6 +2330,10 @@
 
   .sr-history-active-filters {
     display: flex;
+  }
+
+  .sr-history-mobile-clear {
+    display: inline-flex;
   }
 
   .sr-history-toolbar-controls {
@@ -2376,7 +2401,7 @@
 }
 
 .sr-pill-danger {
-  border-color: transparent;
+  border-color: color-mix(in srgb, var(--sr-danger) 35%, transparent);
   background: var(--sr-danger-container);
   color: var(--sr-on-danger-container);
 }

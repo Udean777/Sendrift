@@ -28,7 +28,7 @@ internal class LoopbackSessionRunner(
                                 host.activeSession?.takeIf { it.sessionId == session.sessionId } ?: session
                             val duration = host.computeDurationMs(host.sessionStartMs)
                             host.sessionStartMs = null
-                            host.setState(TransferState.Error(e.message ?: "Transfer failed", retryable = true))
+                            host.setState(TransferState.Error(e.message ?: "Transfer failed", retryable = true, session = current))
                             current to duration
                         }
                     historyRecorder.persistSessionRecords(failedSession, TransferRecordStatus.FAILED, durationMs)
