@@ -228,12 +228,13 @@ internal class WebRelayBridge(
                         ?: outgoingSender.cancelOutgoingLocked(sessionId, reason)
                 } ?: return
 
-            runCatching {
-                wsClient.sendControl(
-                    targetPeerId,
-                    json.encodeToJsonElement(WebWireCancel(sessionId = sessionId, reason = reason)).jsonObject,
-                )
-            }
+            val ignoredSendResult =
+                runCatching {
+                    wsClient.sendControl(
+                        targetPeerId,
+                        json.encodeToJsonElement(WebWireCancel(sessionId = sessionId, reason = reason)).jsonObject,
+                    )
+                }
         }
     }
 }

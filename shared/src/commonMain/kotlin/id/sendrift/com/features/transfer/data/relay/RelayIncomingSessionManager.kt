@@ -196,20 +196,21 @@ internal class RelayIncomingSessionManager(
         val isItemComplete = itemState.bytesReceived >= itemState.item.sizeBytes
         if (isItemComplete || itemState.bytesReceived - itemState.lastAckedBytes >= RELAY_FLOW_ACK_INTERVAL_BYTES) {
             itemState.lastAckedBytes = itemState.bytesReceived
-            runCatching {
-                transport.sendControl(
-                    targetPeerId = active.remotePeerId,
-                    payload =
-                        json
-                            .encodeToJsonElement(
-                                WebWireProgressAck(
-                                    sessionId = active.session.sessionId,
-                                    itemId = itemId,
-                                    bytesReceived = itemState.bytesReceived,
-                                ),
-                            ).jsonObject,
-                )
-            }
+            val ignoredAckResult =
+                runCatching {
+                    transport.sendControl(
+                        targetPeerId = active.remotePeerId,
+                        payload =
+                            json
+                                .encodeToJsonElement(
+                                    WebWireProgressAck(
+                                        sessionId = active.session.sessionId,
+                                        itemId = itemId,
+                                        bytesReceived = itemState.bytesReceived,
+                                    ),
+                                ).jsonObject,
+                    )
+                }
         }
 
         val elapsedMs = active.startMark.elapsedNow().inWholeMilliseconds
@@ -423,7 +424,7 @@ internal class RelayIncomingSessionManager(
     private suspend fun abortSessionItems(session: IncomingRelaySession) {
         session.items.values.forEach { item ->
             item.abortWriter()
-            runCatching { item.target?.abort() }
+            val ignoredAbortResult = runCatching { item.target?.abort() }
         }
     }
 

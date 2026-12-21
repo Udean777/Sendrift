@@ -24,7 +24,7 @@ internal class JvmIncomingStorage(
             ): Int = runInterruptible { stream.read(buffer, 0, maxBytes) }
 
             override suspend fun close() {
-                runCatching { stream.close() }
+                val ignoredStreamCloseResult = runCatching { stream.close() }
             }
         }
     }
@@ -56,7 +56,7 @@ internal class JvmIncomingStorage(
             }
 
             override suspend fun abort() {
-                runCatching { file.close() }
+                val ignoredFileCloseResult = runCatching { file.close() }
             }
         }
     }

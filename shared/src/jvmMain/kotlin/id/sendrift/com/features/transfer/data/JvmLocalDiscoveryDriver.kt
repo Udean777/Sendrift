@@ -96,7 +96,7 @@ internal class JvmLocalDiscoveryDriver(
                             instances.add(dns)
                         } catch (failure: IOException) {
                             lastFailure = failure
-                            runCatching { dns?.close() }
+                            val ignoredDnsCloseResult = runCatching { dns?.close() }
                         }
                     }
                     if (instances.isEmpty()) {
@@ -108,7 +108,7 @@ internal class JvmLocalDiscoveryDriver(
                     }
                     awaitClose()
                 } finally {
-                    instances.forEach { dns -> runCatching { dns.close() } }
+                    instances.forEach { dns -> val ignoredDnsCloseResult = runCatching { dns.close() } }
                     active.compareAndSet(job, null)
                 }
             }

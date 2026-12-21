@@ -51,8 +51,8 @@ internal class CompositeDiscoveryDriver(
     }
 
     override suspend fun stop() {
-        runCatching { primary.stop() }
-        runCatching { secondary?.stop() }
+        val ignoredPrimaryStopResult = runCatching { primary.stop() }
+        val ignoredSecondaryStopResult = runCatching { secondary?.stop() }
     }
 }
 
@@ -100,8 +100,8 @@ internal class CompositePeerSessionTransport(
     }
 
     override suspend fun stopServer() {
-        runCatching { primary.stopServer() }
-        runCatching { secondary?.stopServer() }
+        val ignoredPrimaryStopResult = runCatching { primary.stopServer() }
+        val ignoredSecondaryStopResult = runCatching { secondary?.stopServer() }
     }
 
     override fun sendOfferAndStream(

@@ -133,8 +133,10 @@ class SqlDelightPendingSyncQueue(
     override suspend fun markFailed(
         operationId: String,
         error: String,
-    ) = withContext(ioDispatcher) {
-        queries.markSyncOpFailed(lastError = error, operationId = operationId)
+    ) {
+        withContext(ioDispatcher) {
+            queries.markSyncOpFailed(lastError = error, operationId = operationId)
+        }
     }
 }
 
