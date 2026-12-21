@@ -1,7 +1,7 @@
 cask "sendrift-app" do
   arch arm: "arm64"
-  version "1.1.4"
-  sha256 "ebdc5f6b1c9216b68f88be6bff706fd8a1a3521e655b4b4da25ef04bf4cf6212"
+  version "1.2.0"
+  sha256 "c16c552505f080f6cf473232187f57d26a9e862535dc796080baf715cee87d47"
 
   url "https://github.com/Udean777/Sendrift/releases/download/v#{version}/Sendrift-v#{version}-macOS-#{arch}.dmg"
   name "Sendrift"
