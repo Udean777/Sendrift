@@ -104,7 +104,7 @@ internal class AndroidIncomingStorage(
         val out =
             resolver.openOutputStream(insertedUri)
                 ?: run {
-                    runCatching { resolver.delete(insertedUri, null, null) }
+                    val ignoredDeleteResult = runCatching { resolver.delete(insertedUri, null, null) }
                     throw IllegalStateException("Unable to open output stream for $safeName")
                 }
         val buffered = BufferedOutputStream(out, WRITE_BUFFER_BYTES)
@@ -127,7 +127,7 @@ internal class AndroidIncomingStorage(
 
             override suspend fun abort() {
                 withContext(Dispatchers.IO) {
-                    runCatching { buffered.close() }
+                    val ignoredCloseResult = runCatching { buffered.close() }
                     runCatching { resolver.delete(insertedUri, null, null) }
                 }
             }
@@ -164,7 +164,7 @@ internal class AndroidIncomingStorage(
 
             override suspend fun abort() {
                 withContext(Dispatchers.IO) {
-                    runCatching { stream.close() }
+                    val ignoredCloseResult = runCatching { stream.close() }
                     runCatching { destFile.delete() }
                 }
             }

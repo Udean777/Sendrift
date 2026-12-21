@@ -113,10 +113,10 @@ class AndroidPeerSessionTransport(
             stopping = true
             acceptJob?.cancel()
             acceptJob = null
-            runCatching { serverSocket?.close() }
+            val ignoredServerCloseResult = runCatching { serverSocket?.close() }
             serverSocket = null
             sessions.drainAll().forEach { (_, handle) ->
-                runCatching { handle.transport.close() }
+                val ignoredTransportCloseResult = runCatching { handle.transport.close() }
             }
             serverJob?.cancelAndJoin()
             serverJob = null
@@ -146,7 +146,7 @@ class AndroidPeerSessionTransport(
                         )
                         SocketFrameTransport(socket)
                     } catch (failure: Throwable) {
-                        runCatching { socket.close() }
+                        val ignoredSocketCloseResult = runCatching { socket.close() }
                         throw failure
                     }
                 },
