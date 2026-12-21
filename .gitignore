@@ -27,6 +27,8 @@ captures/
 
 # IDE
 .idea/
+.vscode/
+.serena/
 *.iml
 
 # iOS & Xcode
@@ -49,11 +51,17 @@ iosApp/Configuration/Local.xcconfig
 .DS_Store
 .AppleDouble
 .LSOverride
+Thumbs.db
 .env
 .env.*
 .dev.vars
 .dev.vars.*
 *.log
+*.bak
+*.orig
+*.rej
+*.swp
+*~
 node_modules/
 
 # Web & Cloudflare
@@ -63,3 +71,8 @@ webApp/.astro/
 webApp/dist/
 webSignaling/.wrangler/
 webSignaling/dist/
+*.tsbuildinfo
+coverage/
+test-results/
+playwright-report/
+.vitest/

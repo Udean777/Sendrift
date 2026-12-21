@@ -148,12 +148,13 @@ function initSiteScroll(): () => void {
 
   // 2. Cosmic space backdrop parallax (stars and orbital arcs; astronaut floats independently)
   const backdrop = document.querySelector<HTMLElement>('[data-space-backdrop]');
-  if (backdrop) {
+  if (backdrop && document.documentElement.dataset.effects !== 'light') {
     const stars = backdrop.querySelector<HTMLElement>('[data-space-stars]');
     const orbits = backdrop.querySelector<SVGSVGElement>('[data-space-orbits]');
 
     const depth = springValue<number>(0, { stiffness: 105, damping: 24 });
     depth.on('change', (value) => {
+      if (document.documentElement.dataset.effects === 'light') return;
       if (stars) {
         stars.style.transform = `translate3d(0, ${-value * 44}px, 0)`;
       }
@@ -161,7 +162,9 @@ function initSiteScroll(): () => void {
         orbits.style.transform = `translate3d(0, ${-value * 22}px, 0) rotate(${value * 14}deg)`;
       }
     });
-    const stopBackdrop = scroll((progress) => depth.set(progress));
+    const stopBackdrop = scroll((progress) => {
+      if (document.documentElement.dataset.effects !== 'light') depth.set(progress);
+    });
     cleanups.push(() => {
       stopBackdrop();
       depth.destroy();
@@ -174,7 +177,7 @@ function initSiteScroll(): () => void {
   const introTargets = document.querySelectorAll<HTMLElement>(
     'main > .launch > div > *, main > article > header > *, main > section > .guide-intro > *, main > section > header > *',
   );
-  if (introTargets.length > 0) {
+  if (introTargets.length > 0 && document.documentElement.dataset.effects !== 'light') {
     animate(
       introTargets,
       { opacity: [0.35, 1], y: [14, 0] },
@@ -195,6 +198,7 @@ function initSiteScroll(): () => void {
   const stopReveal = inView(
     revealSelector,
     (element) => {
+      if (document.documentElement.dataset.effects === 'light') return;
       const parent = element.parentElement;
       const siblings = parent
         ? Array.from(parent.children).filter((child) => child.matches(revealSelector))

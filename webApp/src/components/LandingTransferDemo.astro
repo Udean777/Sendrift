@@ -27,27 +27,27 @@ const PREVIEWS = [
   {
     id: 'mobile',
     label: 'Mobile',
-    dimensions: '390 × 844',
+    dimensions: '402 × 874',
     videoSrc: '/previews/sendrift-mobile.webm',
     posterSrc: '/previews/sendrift-mobile.jpg',
-    width: 390,
-    height: 844,
-    frameClass: 'mx-auto w-full max-w-[270px] sm:max-w-[300px] aspect-[390/844]',
-    alt: 'Sendrift Web mobile layout with nearby peer cards and bottom navigation',
+    width: 402,
+    height: 874,
+    frameClass: 'mx-auto w-full max-w-[270px] sm:max-w-[300px] aspect-[402/874]',
+    alt: 'Sendrift for iOS receiving a note from the web, sending a photo to macOS, and reviewing transfer history',
   },
 ] as const;
 ---
 
 <section
   data-app-preview
-  aria-label="Sendrift Web preview across desktop, tablet, and mobile"
+  aria-label="Sendrift previews on desktop, tablet, and iPhone"
   class="sr-glass-shell mx-auto max-w-5xl"
 >
   <div class="overflow-hidden rounded-[15px] bg-[var(--sr-surface)]">
   <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--sr-border)] px-4 py-3.5 sm:px-6">
     <div class="flex items-center gap-2 font-bold">
       <img src="/favicon.svg" alt="" width="24" height="24" />
-      <span>Sendrift Web</span>
+      <span>Sendrift</span>
     </div>
 
     <div role="tablist" aria-label="Preview viewport size" class="inline-flex items-center gap-1 rounded-full border border-[var(--sr-border)] bg-[var(--sr-surface-variant)]/80 p-1 shadow-[inset_0_1px_0_color-mix(in_srgb,#ffffff_10%,transparent)]">
@@ -109,7 +109,9 @@ const PREVIEWS = [
           </video>
         </div>
         <p class="mt-3 text-center text-xs text-[var(--sr-muted)]">
-          {preview.label} view ({preview.dimensions}) — recorded live in Sendrift Web
+          {preview.id === 'mobile'
+            ? 'Sendrift for iOS · iPhone 17 Pro simulator'
+            : `${preview.label} view (${preview.dimensions}) — recorded live in Sendrift Web`}
         </p>
       </div>
     ))}

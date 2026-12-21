@@ -229,6 +229,7 @@ const stars = [
 </div>
 
 <script>
+  import { createFrameMonitor } from '@/lib/motionBudget';
   import { animate, springValue } from 'motion';
 
   interface FloatingPose {
@@ -351,6 +352,8 @@ const stars = [
       pulse
     ) {
       const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+      const frameIsSlow = createFrameMonitor();
+      const lightEffects = () => document.documentElement.dataset.effects === 'light';
       const STORAGE_KEY = 'sendrift-space-astronaut-v1';
 
       interface SavedAstronautState {
@@ -559,7 +562,6 @@ const stars = [
       };
 
       const pickNextWaypoint = () => {
-        bounds = getBounds();
         const candidates = [0, 1, 2, 3].filter((z) => z !== lastZone);
         const zone = candidates[Math.floor(Math.random() * candidates.length)];
         lastZone = zone;
@@ -579,7 +581,7 @@ const stars = [
       };
 
       const renderFrame = (dt: number) => {
-        const isReduced = reduced.matches;
+        const isReduced = reduced.matches || lightEffects();
         let speed = 0;
 
         if (!isReduced) {
@@ -746,16 +748,18 @@ const stars = [
 
       let rafId = 0;
       let lastTime = 0;
-      let lastPersistAt = 0;
 
       const tick = (now: number) => {
+        if (!lightEffects() && frameIsSlow(lastTime ? now - lastTime : 0)) {
+          document.documentElement.dataset.effects = 'light';
+        }
+        if (lightEffects()) {
+          renderFrame(0);
+          return;
+        }
         const dt = lastTime ? Math.min(0.05, (now - lastTime) / 1000) : 0.016;
         lastTime = now;
         renderFrame(dt);
-        if (now - lastPersistAt > 300) {
-          lastPersistAt = now;
-          saveState();
-        }
         rafId = requestAnimationFrame(tick);
       };
 
@@ -763,7 +767,7 @@ const stars = [
         cancelAnimationFrame(rafId);
         lastTime = 0;
         renderFrame(0);
-        if (!document.hidden && !reduced.matches) {
+        if (!document.hidden && !reduced.matches && !lightEffects()) {
           rafId = requestAnimationFrame(tick);
         } else {
           saveState();
@@ -774,7 +778,7 @@ const stars = [
       window.addEventListener(
         'pointermove',
         (event) => {
-          if (reduced.matches || event.pointerType === 'touch') return;
+          if (reduced.matches || lightEffects() || event.pointerType === 'touch') return;
           const cx = x + bounds.w * 0.5;
           const cy = y + bounds.h * 0.4;
           const dx = event.clientX - cx;
@@ -796,7 +800,7 @@ const stars = [
       window.addEventListener(
         'scroll',
         () => {
-          if (reduced.matches) return;
+          if (reduced.matches || lightEffects()) return;
           const currentY = window.scrollY;
           const delta = currentY - lastScrollY;
           lastScrollY = currentY;
@@ -808,6 +812,10 @@ const stars = [
       // Click / tap: thruster boost, pose switch, sonar ring & launch to a new side
       svg.addEventListener('click', () => {
         if (reduced.matches) return;
+        if (lightEffects()) {
+          animate(pulse, { r: [42, 152], opacity: [0.9, 0] }, { duration: 0.76, ease: 'easeOut' });
+          return;
+        }
         window.clearTimeout(hopTimer);
         hop.set(1);
         hopTimer = window.setTimeout(() => hop.set(0), 280);
@@ -829,7 +837,7 @@ const stars = [
         bounds = getBounds();
         x = Math.min(Math.max(x, bounds.minX), bounds.maxX);
         y = Math.min(Math.max(y, bounds.minY), bounds.maxY);
-        if (reduced.matches) renderFrame(0);
+        if (reduced.matches || lightEffects()) renderFrame(0);
       });
 
       reduced.addEventListener('change', () => {
@@ -841,7 +849,7 @@ const stars = [
 
       document.addEventListener('visibilitychange', syncLoop);
       window.addEventListener('pagehide', saveState);
-      window.addEventListener('beforeunload', saveState);
+      window.addEventListener('pageshow', (event) => { if (event.persisted) syncLoop(); });
       document.addEventListener(
         'click',
         (event) => {
@@ -870,9 +878,7 @@ const stars = [
   .sr-space-nebula {
     position: absolute;
     border-radius: 9999px;
-    filter: blur(80px);
     opacity: 0.14;
-    will-change: transform;
   }
 
   :global(:root.dark) .sr-space-nebula {
@@ -1000,6 +1006,14 @@ const stars = [
       transform: rotate(16deg);
       animation: sr-comet 15s ease-in 4s infinite;
     }
+  }
+
+  :global(html[data-effects="light"]) :is(.sr-star, .sr-shooting-star) {
+    animation: none;
+  }
+
+  :global(html[data-effects="light"]) :is(.sr-space-stars, .sr-space-orbits) {
+    will-change: auto;
   }
 
   @keyframes sr-twinkle {

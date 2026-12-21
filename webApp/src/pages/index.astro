@@ -54,6 +54,28 @@ const schemas = [
         </div>
       ))}
     </section>
+    <figure class="mx-auto mb-12 max-w-4xl">
+      <figcaption id="showcase-caption" class="mb-5 text-center">
+        <h2 class="text-2xl font-semibold tracking-tight sm:text-3xl">From browser to iPhone to Mac</h2>
+        <p class="mt-2 text-[var(--sr-muted)]">
+          Watch a note arrive on an iPhone simulator, then follow a photo to a Mac over Wi-Fi.
+          The tour ends with history, sharing options, and settings.
+        </p>
+      </figcaption>
+      <video
+        class="aspect-video w-full rounded-2xl border border-[var(--sr-border)]"
+        aria-labelledby="showcase-caption"
+        width="1280"
+        height="720"
+        controls
+        playsinline
+        preload="none"
+        poster="/previews/sendrift-showcase.jpg"
+      >
+        <source src="/previews/sendrift-showcase.mp4" type="video/mp4" />
+        <a href="/previews/sendrift-showcase.mp4">Download the Sendrift demo</a>
+      </video>
+    </figure>
     <section aria-labelledby="platform-heading" class="grid items-center gap-10 border-y border-[var(--sr-border)] py-12 md:grid-cols-2 md:gap-16">
       <StackOrbit />
       <div>
@@ -105,7 +127,7 @@ const schemas = [
           </div>
           <ol class="mt-4 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-[var(--sr-muted)]">
             <li>Open <a href="/app" class="font-semibold text-[var(--sr-primary)] underline">Sendrift Web</a> in Chrome and tap <strong>Install app</strong>.</li>
-            <li>Tap <strong>Install</strong> → <strong>Add to home screen</strong> to launch it without an APK.</li>
+            <li>Tap <strong>Install</strong>, then <strong>Add to home screen</strong> if prompted. Open Sendrift from its new icon.</li>
           </ol>
           <div class="sr-glass-shell mt-5 mx-auto max-w-[14rem]">
             <video
@@ -130,8 +152,8 @@ const schemas = [
             </div>
           </div>
           <ol class="mt-4 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-[var(--sr-muted)]">
-            <li>Open <a href="/app" class="font-semibold text-[var(--sr-primary)] underline">Sendrift Web</a> in Safari and tap <strong>Share</strong> (inside <code class="font-mono text-xs">=</code> on iPhone).</li>
-            <li>Choose <strong>Add to Home Screen</strong>, keep <strong>Open as Web App</strong> on, and tap <strong>Add</strong>.</li>
+            <li>Open <a href="/app" class="font-semibold text-[var(--sr-primary)] underline">Sendrift Web</a> in Safari. Tap <strong>Share</strong>, or open <strong>More (…)</strong> to find it.</li>
+            <li>Tap <strong>Add to Home Screen</strong> under <strong>View More</strong> if needed. Keep <strong>Open as Web App</strong> on if offered, then tap <strong>Add</strong>.</li>
           </ol>
           <div class="sr-glass-shell mt-5 mx-auto max-w-[14rem]">
             <video
@@ -157,7 +179,7 @@ const schemas = [
           </div>
           <ol class="mt-4 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-[var(--sr-muted)]">
             <li>Open <a href="/app" class="font-semibold text-[var(--sr-primary)] underline">Sendrift Web</a> in Safari on macOS Sonoma 14 or later.</li>
-            <li>Choose <strong>File → Add to Dock</strong>, then click <strong>Add</strong> to launch it as a standalone app.</li>
+            <li>Choose <strong>File → Add to Dock</strong>, confirm the name, then click <strong>Add</strong>. Open Sendrift from the Dock.</li>
           </ol>
           <div class="sr-glass-shell mt-5">
             <video

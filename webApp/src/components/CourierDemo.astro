@@ -37,7 +37,12 @@ const artwork = readFileSync('public/courier.svg', 'utf8');
     const scene = get<HTMLElement>('.scene');
     const route = get<SVGPathElement>('[data-route]');
     const length = route.getTotalLength();
+    // Sample before the first write. Reading SVG geometry after each parcel moves forces layout.
+    const points = Array.from({ length: 101 }, (_, i) => route.getPointAtLength(length * i / 100));
     const parcels = root.querySelectorAll<SVGGElement>('[data-parcel]');
+    parcels.forEach((parcel, index) => {
+      parcel.style.opacity = String(1 - index * 0.18);
+    });
     const pulse = get<SVGCircleElement>('[data-pulse]');
     const check = get<SVGPathElement>('[data-check]');
     const pilot = get<SVGGElement>('[data-pilot]');
@@ -47,6 +52,7 @@ const artwork = readFileSync('public/courier.svg', 'utf8');
     const stars = get<SVGGElement>('[data-stars]');
     const orbit = get<SVGGElement>('[data-orbit]');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const staticScene = () => reduced.matches || document.documentElement.dataset.effects === 'light';
     const x = springValue<number>(0, { stiffness: 150, damping: 19 });
     const y = springValue<number>(0, { stiffness: 150, damping: 19 });
     const boost = springValue<number>(0, { stiffness: 260, damping: 16 });
@@ -56,26 +62,32 @@ const artwork = readFileSync('public/courier.svg', 'utf8');
     let phase = 0;
     let visible = false;
     const cycleSeconds = 5.6;
-    const loop = animate(0, cycleSeconds, {
-      autoplay: false,
-      duration: cycleSeconds,
-      ease: 'linear',
-      repeat: Infinity,
-      onUpdate(seconds) {
-        if (reduced.matches) {
-          syncLoop();
-          return;
-        }
-        phase = (seconds / cycleSeconds) * Math.PI * 2;
-        // Hold the delivery check briefly, then fade out before the next launch.
-        draw(clamp(seconds / 3.2), clamp((5 - seconds) / 0.8));
-      },
-    });
+    let frameId = 0;
+    let previous = 0;
+    let seconds = 0;
+
+    function tick(now: number) {
+      if (staticScene()) {
+        syncLoop();
+        return;
+      }
+      if (previous) seconds = (seconds + (now - previous) / 1000) % cycleSeconds;
+      previous = now;
+      phase = (seconds / cycleSeconds) * Math.PI * 2;
+      // Hold the delivery check briefly, then fade out before the next launch.
+      draw(clamp(seconds / 3.2), clamp((5 - seconds) / 0.8));
+      frameId = requestAnimationFrame(tick);
+    }
 
     function syncLoop() {
-      if (visible && !document.hidden && !reduced.matches) loop.play();
-      else loop.pause();
-      if (reduced.matches) draw(1, 1);
+      cancelAnimationFrame(frameId);
+      previous = 0;
+      if (staticScene()) {
+        phase = 0;
+        draw(1, 1);
+      } else if (visible && !document.hidden) {
+        frameId = requestAnimationFrame(tick);
+      }
     }
 
     new IntersectionObserver(([entry]) => {
@@ -90,30 +102,32 @@ const artwork = readFileSync('public/courier.svg', 'utf8');
       const kick = reduced.matches ? 0 : Math.sin(Math.PI * clamp(progress / 0.28));
       const drift = reduced.matches ? 0 : Math.sin(phase);
       const roll = reduced.matches ? 0 : Math.cos(phase);
-      leftLeg.setAttribute('transform', `rotate(${roll * 6 + hop * 18} 237 310)`);
-      rightLeg.setAttribute('transform', `rotate(${-roll * 4 - hop * 14} 298 310)`);
       pilot.setAttribute(
         'transform',
         `translate(${dx * 9 + roll * 3} ${dy * 8 - kick * 12 + drift * 8 - hop * 26}) rotate(${dx * 4 + kick * 6 + roll * 2.5 - hop * 10} 270 230)`,
       );
+      leftLeg.setAttribute('transform', `rotate(${roll * 6 + hop * 18} 237 310)`);
+      rightLeg.setAttribute('transform', `rotate(${-roll * 4 - hop * 14} 298 310)`);
       face.setAttribute('transform', 'translate(' + dx * 2 + ' ' + (dy * 1.5 - hop * 2) + ')');
       stars.setAttribute('transform', 'translate(' + -dx * 17 + ' ' + (-dy * 13 + hop * 10) + ')');
       orbit.setAttribute('transform', 'rotate(' + (dy * 5 - dx * 4 + hop * 14) + ' 270 230)');
     }
-    x.on('change', pose);
-    y.on('change', pose);
-    boost.on('change', pose);
+
     let boostTimer = 0;
     scene.style.cursor = 'pointer';
     scene.addEventListener('click', () => {
       if (reduced.matches) return;
+      if (staticScene()) {
+        animate(pilot, { y: [0, -20, 0] }, { duration: 0.45 });
+        return;
+      }
       window.clearTimeout(boostTimer);
       boost.set(1);
       boostTimer = window.setTimeout(() => boost.set(0), 220);
       animate(pulse, { opacity: [0.95, 0], r: [24, 66] }, { duration: 0.65, ease: 'easeOut' });
     });
     scene.addEventListener('pointermove', (event) => {
-      if (reduced.matches || event.pointerType === 'touch') return;
+      if (staticScene() || event.pointerType === 'touch') return;
       const box = scene.getBoundingClientRect();
       x.set((2 * (event.clientX - box.left)) / box.width - 1);
       y.set((2 * (event.clientY - box.top)) / box.height - 1);
@@ -124,24 +138,30 @@ const artwork = readFileSync('public/courier.svg', 'utf8');
     });
 
     function draw(value: number, opacity: number) {
+      const holding = value === 1 && progress === 1 && !staticScene();
       progress = value;
       route.style.opacity = check.style.opacity = String(opacity);
+      pose();
+      if (holding) return;
       route.style.strokeDashoffset = String(1 - clamp(value / 0.72));
       parcels.forEach((parcel, index) => {
         const t = clamp((value - index * 0.07) / 0.72);
-        const point = route.getPointAtLength(length * t);
+        const sample = t * (points.length - 1);
+        const start = points[Math.floor(sample)];
+        const end = points[Math.ceil(sample)];
+        const fraction = sample - Math.floor(sample);
+        const px = start.x + (end.x - start.x) * fraction;
+        const py = start.y + (end.y - start.y) * fraction;
         const scale = reduced.matches ? 0 : Math.min(1, t * 9, (1 - t) * 9);
         parcel.setAttribute(
           'transform',
-          `translate(${point.x} ${point.y}) rotate(${-22 + 42 * t}) scale(${scale})`,
+          `translate(${px} ${py}) rotate(${-22 + 42 * t}) scale(${scale})`,
         );
-        parcel.style.opacity = String(1 - index * 0.18);
       });
       const arrival = clamp((value - 0.86) / 0.14);
       pulse.setAttribute('r', String(30 + arrival * 30));
       pulse.style.opacity = reduced.matches ? '0' : String(Math.sin(arrival * Math.PI));
       check.style.strokeDashoffset = String(1 - arrival);
-      pose();
     }
     reduced.addEventListener('change', () => {
       x.jump(0);
