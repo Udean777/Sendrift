@@ -36,9 +36,9 @@ Install Sendrift Web to launch it in a standalone window without browser toolbar
 
 | Platform | Steps | Walkthrough |
 | --- | --- | --- |
-| **Android (Chrome / Edge)** | 1. Open [Sendrift Web](https://sendrift.pages.dev/app) (or `/download`) and tap **Install app**.<br>2. Tap **Install** → **Add to home screen**. Also registers in the Android Share Sheet without sideloading an APK. | [install-android-pwa.mp4](assets/install-android-pwa.mp4) |
-| **iPhone & iPad (Safari)** | 1. Open [Sendrift Web](https://sendrift.pages.dev/app) in Safari and tap **Share** (inside `=` on iPhone).<br>2. Tap **Add to Home Screen** (under **View More** if needed), keep **Open as Web App** on, then tap **Add**. | [install-iphone-pwa.mp4](assets/install-iphone-pwa.mp4) |
-| **macOS (Safari, Sonoma 14+)** | 1. Open [Sendrift Web](https://sendrift.pages.dev/app) in Safari.<br>2. Choose **File → Add to Dock**, then click **Add**. | [install-macos-pwa.mp4](assets/install-macos-pwa.mp4) |
+| **Android (Chrome / Edge)** | 1. Open [Sendrift Web](https://sendrift.pages.dev/app) (or `/download`) and tap **Install app**.<br>2. Tap **Install**, then **Add to home screen** if prompted. Open Sendrift from its new icon. | [install-android-pwa.mp4](../webApp/public/media/install-android-pwa.mp4) |
+| **iPhone & iPad (Safari)** | 1. Open [Sendrift Web](https://sendrift.pages.dev/app) in Safari. Tap **Share**, or open **More (…)** to find it.<br>2. Tap **Add to Home Screen** (under **View More** if needed), keep **Open as Web App** on if offered, then tap **Add**. Open Sendrift from the Home Screen. | [install-iphone-pwa.mp4](../webApp/public/media/install-iphone-pwa.mp4) |
+| **macOS (Safari, Sonoma 14+)** | 1. Open [Sendrift Web](https://sendrift.pages.dev/app) in Safari.<br>2. Choose **File → Add to Dock**, confirm the name, then click **Add**. Open Sendrift from the Dock. | [install-macos-pwa.mp4](../webApp/public/media/install-macos-pwa.mp4) |
 | **Desktop (Chrome / Edge)** | Open `/download` or `/app` and click **Install Web App** (or use the browser menu → **Install app**). | — |
 
 ---

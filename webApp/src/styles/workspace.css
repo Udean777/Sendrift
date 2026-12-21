@@ -1110,6 +1110,11 @@
   animation: sr-backdrop-enter var(--sr-dur-dialog, 220ms) ease-out both;
 }
 
+:root[data-effects="light"] .sr-modal-backdrop {
+  background: rgb(31 36 33 / 0.58);
+  backdrop-filter: none;
+}
+
 .sr-modal-root[data-closing="true"] .sr-modal-backdrop {
   animation: sr-backdrop-exit 160ms ease-out both;
 }
@@ -2516,6 +2521,11 @@
   padding: 12px;
 }
 
+.sr-history-list:has(> :nth-child(25)) > .sr-history-record {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 112px;
+}
+
 .sr-history-meta {
   padding-top: 4px;
   border-top: 1px solid var(--sr-border);
@@ -3783,4 +3793,15 @@
   .receive-guide img {
     width: 135px;
   }
+}
+
+
+:root[data-effects="light"] :is(
+  .sr-modal-root .sr-button.sr-primary:not(:disabled),
+  .sr-badge.sr-good .sr-status-dot,
+  .sr-dock-satellite,
+  .sr-peer[aria-pressed="true"],
+  .sr-qr-reticle
+) {
+  animation: none;
 }

@@ -147,10 +147,14 @@ ios-sim:
 		exit 1; \
 	fi; \
 	echo "Using iOS Simulator: $$SIM_UDID"; \
-	xcrun simctl boot "$$SIM_UDID" >/dev/null 2>&1 || true; \
-	SIM_APP="$$(xcode-select -p)/Applications/Simulator.app"; \
+	xcrun simctl bootstatus "$$SIM_UDID" -b; \
+	DEVELOPER_DIR_PATH="$$(xcode-select -p)"; \
+	SIM_APP="$$DEVELOPER_DIR_PATH/Applications/Simulator.app"; \
+	DEVICE_HUB="$$DEVELOPER_DIR_PATH/../Applications/DeviceHub.app"; \
 	if [ -d "$$SIM_APP" ]; then \
 		open "$$SIM_APP" --args -CurrentDeviceUDID "$$SIM_UDID" >/dev/null 2>&1 || true; \
+	elif [ -d "$$DEVICE_HUB" ]; then \
+		open "$$DEVICE_HUB" || true; \
 	else \
 		open -a Simulator >/dev/null 2>&1 || true; \
 	fi; \

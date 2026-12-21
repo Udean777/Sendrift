@@ -38,9 +38,14 @@ describe('PWA deployment files', () => {
     ]));
     for (const size of [192, 512]) {
       for (const purpose of ['any', 'maskable']) {
-        const src = `/icon-${size}${purpose === 'maskable' ? '-maskable' : ''}.png`;
-        expect(manifest.icons).toContainEqual({ src, purpose, sizes: `${size}x${size}`, type: 'image/png' });
-        const png = readPublic(src.slice(1));
+        const path = `/icon-${size}${purpose === 'maskable' ? '-maskable' : ''}.png`;
+        expect(manifest.icons).toContainEqual({
+          src: expect.stringMatching(new RegExp(`^${path.replace('.', '\\.')}(\\?v=\\d+)?$`)),
+          purpose,
+          sizes: `${size}x${size}`,
+          type: 'image/png',
+        });
+        const png = readPublic(path.slice(1));
         expect(png.readUInt32BE(16)).toBe(size);
         expect(png.readUInt32BE(20)).toBe(size);
       }

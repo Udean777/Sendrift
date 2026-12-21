@@ -196,7 +196,7 @@ sendrift-kmp/
 ├── webSignaling/                       # Cloudflare Worker + Durable Objects (SignalingRoom, PrivateRelayRoom, DiscoveryMetrics)
 ├── Casks/sendrift-app.rb               # Homebrew Cask formula for macOS Apple Silicon DMG
 ├── docs/                               # ARCHITECTURE.md, INSTALL.md, SETUP.md, WEB_DEPLOYMENT.md
-├── DESIGN.md                           # Warm Tactile Studio design system tokens & layout spec
+├── DESIGN.md                           # Cross-platform UI guidelines and theme references
 ├── Makefile                            # Unified local dev & verification targets (web, android, desktop, ios, check)
 ├── scripts/
 │   ├── install-linux.sh                # One-line Linux .deb installer

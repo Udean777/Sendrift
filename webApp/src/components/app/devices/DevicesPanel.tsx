@@ -2,7 +2,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { DraftFolder } from './DraftFolder';
 import { readSharedFiles } from '../../../lib/pwa/sharedFiles';
 import type { SignalingConnectionStatus } from '../../../lib/webrtc/signalingClient';
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { memo, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import {
   MAX_INLINE_TEXT_BYTES,
   type TransferItem,
@@ -27,7 +27,7 @@ interface DevicesPanelProps {
   onSendItems: (peer: WebPeerDevice, items: TransferItem[]) => void;
 }
 
-export function DevicesPanel({
+export const DevicesPanel = memo(function DevicesPanel({
   peers,
   paused,
   connectionStatus,
@@ -337,4 +337,4 @@ export function DevicesPanel({
       </div>
     </section>
   );
-}
+});

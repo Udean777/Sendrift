@@ -1,8 +1,8 @@
-import { motion } from 'motion/react';
-import { useState } from 'react';
+import { memo, useCallback, useState } from 'react';
 import {
   type TransferHistoryRecord,
   type TransferSession,
+  type TransferItem,
   type TransferState,
   computeItemProgress,
   formatBytes,
@@ -31,8 +31,7 @@ function ProgressTrack({ percent }: { percent: number }) {
   return (
     <div className="sr-progress" role="progressbar" aria-label="Overall transfer progress"
       aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
-      <motion.div initial={false} animate={{ scaleX: percent / 100 }}
-        transition={{ duration: percent === 100 ? 0 : 0.14, ease: 'linear' }} style={{ transition: 'none' }} />
+      <div style={{ transform: `scaleX(${percent / 100})`, transition: percent === 100 ? 'none' : undefined }} />
     </div>
   );
 }
@@ -61,13 +60,58 @@ export function TransferStrip({ state, onOpen }: { state: TransferState; onOpen:
   );
 }
 
+const TransferRow = memo(function TransferRow({ item, completed, copied, copyText }: {
+  item: TransferItem;
+  completed: boolean;
+  copied: boolean;
+  copyText: (id: string, text: string) => Promise<void>;
+}) {
+  const progress = computeItemProgress(item);
+  const done = completed || progress >= 1;
+  const moving = !done && progress > 0;
+  const text = completed ? item.textContent : undefined;
+  return (
+    <li className="sr-transfer-item" data-moving={moving}>
+      <div className="sr-between">
+        <div className="sr-inline">
+          <span className={done ? 'sr-sage' : moving ? 'sr-accent' : 'sr-muted'}>
+            <Icon name={done ? 'check_circle' : moving ? 'downloading' : 'schedule'} />
+          </span>
+          <div className="sr-column">
+            <span className="sr-text-label sr-truncate" title={item.fileName}>{item.fileName}</span>
+            <span className="sr-metric sr-muted">{moving && `${formatBytes(item.bytesTransferred)} / `}{formatBytes(item.sizeBytes)}</span>
+          </div>
+        </div>
+        {moving ? <span className="sr-metric sr-accent">{Math.round(progress * 100)}%</span> :
+          <span className={`sr-badge ${done ? 'sr-good' : 'sr-badge-neutral'}`}>{done ? 'Done' : 'Queued'}</span>}
+      </div>
+      {completed && item.blobUrl && <a className="sr-button" href={item.blobUrl} download={item.fileName}>Save file</a>}
+      {text && (
+        <div className="sr-section sr-received-text">
+          <pre>{text}</pre>
+          <div className="sr-inline">
+            <button type="button" className="sr-button" onClick={() => void copyText(item.id, text)}>
+              {copied ? 'Copied' : 'Copy text'}
+            </button>
+            {item.kind === 'LINK' && /^https?:\/\//i.test(text) &&
+              <a className="sr-button sr-primary" href={text} target="_blank" rel="noopener noreferrer">Open link</a>}
+          </div>
+        </div>
+      )}
+    </li>
+  );
+});
+
+const recentTime = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+const recentDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+
 function compactRecordTime(timestampMs: number) {
   const date = new Date(timestampMs);
   const today = new Date();
   if (date.toDateString() === today.toDateString()) {
-    return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(date);
+    return recentTime.format(date);
   }
-  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(date);
+  return recentDate.format(date);
 }
 
 export function TransferPanel({
@@ -75,7 +119,7 @@ export function TransferPanel({
 }: TransferPanelProps) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const copyText = async (id: string, text: string) => {
+  const copyText = useCallback(async (id: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedId(id);
@@ -83,15 +127,15 @@ export function TransferPanel({
     } catch {
       // Text remains selectable when clipboard access is unavailable.
     }
-  };
+  }, []);
 
   const completed = state.kind === 'Completed';
   const transferring = state.kind === 'Transferring';
   const session = completed || transferring ? state.session : null;
   const totals = session ? transferTotals(session, completed) : null;
-  const visibleRecent = recentRecords
-    .filter((item) => !completed || item.sessionId !== state.session.sessionId)
-    .slice(0, 5);
+  const visibleRecent = completed
+    ? recentRecords.filter((item) => item.sessionId !== state.session.sessionId).slice(0, 5)
+    : recentRecords.slice(0, 5);
 
   return (
     <div className={`sr-stack ${inline ? 'sr-transfer-inline' : 'sr-transfer-page'}`}>
@@ -130,42 +174,9 @@ export function TransferPanel({
             <div className="sr-section sr-transfer-items">
               <h3 className="sr-label sr-muted">Items in this transfer</h3>
               <ul className="sr-section">
-                {session.items.map((item) => {
-                  const progress = computeItemProgress(item);
-                  const done = completed || progress >= 1;
-                  const moving = !done && progress > 0;
-                  const text = completed ? item.textContent : undefined;
-                  return (
-                    <li key={item.id} className="sr-transfer-item" data-moving={moving}>
-                      <div className="sr-between">
-                        <div className="sr-inline">
-                          <span className={done ? 'sr-sage' : moving ? 'sr-accent' : 'sr-muted'}>
-                            <Icon name={done ? 'check_circle' : moving ? 'downloading' : 'schedule'} />
-                          </span>
-                          <div className="sr-column">
-                            <span className="sr-text-label sr-truncate" title={item.fileName}>{item.fileName}</span>
-                            <span className="sr-metric sr-muted">{moving && `${formatBytes(item.bytesTransferred)} / `}{formatBytes(item.sizeBytes)}</span>
-                          </div>
-                        </div>
-                        {moving ? <span className="sr-metric sr-accent">{Math.round(progress * 100)}%</span> :
-                          <span className={`sr-badge ${done ? 'sr-good' : 'sr-badge-neutral'}`}>{done ? 'Done' : 'Queued'}</span>}
-                      </div>
-                      {completed && item.blobUrl && <a className="sr-button" href={item.blobUrl} download={item.fileName}>Save file</a>}
-                      {text && (
-                        <div className="sr-section sr-received-text">
-                          <pre>{text}</pre>
-                          <div className="sr-inline">
-                            <button type="button" className="sr-button" onClick={() => void copyText(item.id, text)}>
-                              {copiedId === item.id ? 'Copied' : 'Copy text'}
-                            </button>
-                            {item.kind === 'LINK' && /^https?:\/\//i.test(text) &&
-                              <a className="sr-button sr-primary" href={text} target="_blank" rel="noopener noreferrer">Open link</a>}
-                          </div>
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
+                {session.items.map((item) => (
+                  <TransferRow key={item.id} item={item} completed={completed} copied={copiedId === item.id} copyText={copyText} />
+                ))}
               </ul>
             </div>
             <footer className="sr-transfer-actions">

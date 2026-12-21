@@ -81,8 +81,7 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
 
   const workspaceApproval = isTransferApprovalPending(workspace.transferState);
   const activeTransferCount = workspace.transferState.kind === 'Transferring' || workspaceApproval ? 1 : 0;
-  const liveTransferMetrics = getLiveTransferMetrics(workspace.transferState);
-  const showTransferSatellite = liveTransferMetrics !== null && tab !== 'transfer';
+  const liveTransferMetrics = tab === 'transfer' ? null : getLiveTransferMetrics(workspace.transferState);
 
   const discoveryLabel = discoveryPaused
     ? 'Paused'
@@ -100,10 +99,13 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
       : 'Local network';
   const recent = workspace.historyRecords.find((record) => record.status === 'COMPLETED');
 
-  const handleRefreshDiscovery = () => {
+  const toggleDiscovery = useCallback(() => setDiscoveryPaused((paused) => !paused), []);
+  const openConnection = useCallback(() => openSettings('connection'), [openSettings]);
+  const { switchRoom } = workspace;
+  const handleRefreshDiscovery = useCallback(() => {
     setDiscoveryPaused(false);
-    workspace.switchRoom(room.activeRoomCode);
-  };
+    switchRoom(room.activeRoomCode);
+  }, [switchRoom, room.activeRoomCode]);
 
   return (
     <div className="sr-workspace station" data-view={tab}>
@@ -133,7 +135,7 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
                 <Icon name={item.icon} size={18} />
                 {item.id === 'devices' ? 'Share' : item.label}
                 {item.id === 'transfer' &&
-                  (showTransferSatellite ? liveTransferMetrics.label : activeTransferCount ? ' (1)' : '')}
+                  (liveTransferMetrics ? liveTransferMetrics.label : activeTransferCount ? ' (1)' : '')}
               </button>
             ))}
           </nav>
@@ -167,9 +169,9 @@ function SendriftWorkspace({ signalingUrl }: SendriftWebAppProps) {
               connectionStatus={workspace.connectionStatus}
               discoveryLabel={discoveryLabel}
               busy={busy}
-              onToggleDiscoveryPaused={() => setDiscoveryPaused(!discoveryPaused)}
+              onToggleDiscoveryPaused={toggleDiscovery}
               onRefreshDiscovery={handleRefreshDiscovery}
-              onOpenSettings={() => openSettings('connection')}
+              onOpenSettings={openConnection}
               onSendItems={workspace.prepareSend}
             />
           </div>
