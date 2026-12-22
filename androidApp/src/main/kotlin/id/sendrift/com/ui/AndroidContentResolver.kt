@@ -142,7 +142,7 @@ private fun collectTreeDocuments(
             DocumentsContract.Document.COLUMN_MIME_TYPE,
             DocumentsContract.Document.COLUMN_SIZE,
         )
-    runCatching {
+    try {
         resolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
             val idCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
             val nameCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
@@ -171,6 +171,8 @@ private fun collectTreeDocuments(
                 }
             }
         }
+    } catch (_: Exception) {
+        // Keep entries collected before the provider became unavailable.
     }
 }
 
