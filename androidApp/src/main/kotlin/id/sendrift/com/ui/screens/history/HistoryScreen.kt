@@ -61,6 +61,7 @@ import id.sendrift.com.features.transfer.data.TransferRecordStatus
 import id.sendrift.com.features.transfer.data.groupHistoryRecords
 import id.sendrift.com.features.transfer.domain.DeviceOS
 import id.sendrift.com.features.transfer.domain.TransferItemKind
+import id.sendrift.com.features.transfer.domain.isSafeHttpLink
 import id.sendrift.com.features.transfer.presentation.SendriftAction
 import id.sendrift.com.ui.PillActionButton
 import id.sendrift.com.ui.SendriftAlertModal
@@ -105,7 +106,7 @@ fun HistoryScreen(
             copyTextWithFeedback(context, text, onShowMessage)
         },
         onOpenLink = { url ->
-            if (!openUriExternal(context, url, "text/plain")) {
+            if (!isSafeHttpLink(url) || !openUriExternal(context, url, "text/plain")) {
                 onShowMessage(SendriftMessage("No browser found to open link", SendriftMessageTone.WARNING))
             }
         },

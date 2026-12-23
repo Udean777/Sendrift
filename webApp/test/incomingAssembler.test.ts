@@ -87,3 +87,53 @@ it('rejects duplicate item IDs at the offer boundary', () => {
     type: 'OFFER', sessionId: 'offer', verificationCode: '1234', senderName: 'Peer', senderOs: 'WEB', items,
   }))).toBeNull();
 });
+
+it('discards progress from a pending disk write after cancellation', async () => {
+  const write = Promise.withResolvers<void>();
+  const writer = { write: vi.fn(() => write.promise), abort: vi.fn(async () => {}) };
+  const transferDirectory = {
+    getFileHandle: async () => ({ createWritable: async () => writer }),
+  };
+  const parent = {
+    entries: () => new Map().entries(),
+    getDirectoryHandle: async () => transferDirectory,
+    removeEntry: vi.fn(async () => {}),
+  };
+  vi.stubGlobal('navigator', {
+    storage: {
+      estimate: async () => ({}),
+      getDirectory: async () => ({ getDirectoryHandle: async () => parent }),
+    },
+  });
+  const incoming = new IncomingTransferAssembler();
+  const session: TransferSession = {
+    sessionId: 'old-session', isIncoming: true,
+    peer: { peerId: 'device', name: 'Device', os: 'WEB', joinedAtMs: 0 },
+    items: [{
+      id: 'file', fileName: 'report.bin', mimeType: 'application/octet-stream',
+      sizeBytes: 65 * 1024 ** 2, bytesTransferred: 0, kind: 'FILE',
+    }],
+  };
+  try {
+    await incoming.startSession(session);
+    await incoming.startItem('file');
+    const chunk = new Uint8Array(encodeBinaryChunkFrame('file', new Uint8Array([1]))).buffer;
+    const pending = incoming.handleBinaryChunk(chunk, session, false);
+    const cancelled = expect(pending).rejects.toThrow('Transfer cancelled.');
+    expect(writer.write).toHaveBeenCalledOnce();
+    incoming.clear();
+    await incoming.startSession({
+      ...session,
+      sessionId: 'replacement',
+      items: [{ ...session.items[0], sizeBytes: 1 }],
+    });
+    write.resolve();
+    await cancelled;
+    await vi.waitFor(() => expect(parent.removeEntry).toHaveBeenCalledOnce());
+    expect(writer.abort).toHaveBeenCalledOnce();
+  } finally {
+    write.resolve();
+    incoming.clear();
+    vi.unstubAllGlobals();
+  }
+});

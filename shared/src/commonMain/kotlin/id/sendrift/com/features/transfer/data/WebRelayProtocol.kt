@@ -49,10 +49,10 @@ internal object WebRelayProtocol {
     }
 
     fun decodeRelayEnvelope(frame: ByteArray): Pair<String, ByteArray>? {
-        if (frame.size < 3 || frame[0] != ENVELOPE_VERSION) return null
+        if (frame.size !in 3..(256 * 1024) || frame[0] != ENVELOPE_VERSION) return null
         val idLen = frame[1].toInt() and 0xFF
         if (idLen <= 0 || 2 + idLen > frame.size) return null
-        val peerId = frame.decodeToString(startIndex = 2, endIndex = 2 + idLen)
+        val peerId = frame.decodeWireId(2, 2 + idLen) ?: return null
         val payload = frame.copyOfRange(2 + idLen, frame.size)
         return peerId to payload
     }
@@ -65,7 +65,7 @@ internal object WebRelayProtocol {
     ): ByteArray {
         val idBytes = itemId.encodeToByteArray()
         require(idBytes.size in 1..1024) { "itemId length must be 1..1024 bytes" }
-        require(startIndex >= 0 && length >= 0 && startIndex + length <= chunk.size) {
+        require(startIndex >= 0 && length >= 0 && startIndex <= chunk.size && length <= chunk.size - startIndex) {
             "Invalid chunk bounds"
         }
         val frame = ByteArray(4 + idBytes.size + length)
@@ -81,24 +81,33 @@ internal object WebRelayProtocol {
     }
 
     fun decodeWebChunkFrame(frame: ByteArray): Pair<String, ByteArray>? {
-        if (frame.size < 5) return null
+        if (frame.size !in 6..(4 + 1024 + RELAY_CHUNK_SIZE_BYTES)) return null
         val idLength = PeerWireProtocol.readIntBigEndian(frame, 0)
-        if (idLength !in 1..1024 || idLength > frame.size - 4) return null
-        val itemId = frame.decodeToString(startIndex = 4, endIndex = 4 + idLength)
+        if (idLength !in 1..1024 || idLength >= frame.size - 4) return null
+        val itemId = frame.decodeWireId(4, 4 + idLength) ?: return null
         val data = frame.copyOfRange(4 + idLength, frame.size)
         return itemId to data
     }
 
+    private fun ByteArray.decodeWireId(
+        start: Int,
+        end: Int,
+    ): String? =
+        runCatching { decodeToString(startIndex = start, endIndex = end, throwOnInvalidSequence = true) }
+            .getOrNull()
+            ?.takeIf(::isValidWireId)
+
     fun decodeRelayBinaryChunk(frame: ByteArray): Triple<String, String, ByteArray>? {
-        if (frame.size < 8 || frame[0] != ENVELOPE_VERSION) return null
+        if (frame.size !in 9..(256 * 1024) || frame[0] != ENVELOPE_VERSION) return null
         val peerIdLen = frame[1].toInt() and 0xFF
         val payloadOffset = 2 + peerIdLen
         if (peerIdLen <= 0 || payloadOffset + 5 > frame.size) return null
         val itemIdLen = PeerWireProtocol.readIntBigEndian(frame, payloadOffset)
-        if (itemIdLen !in 1..1024 || itemIdLen > frame.size - payloadOffset - 4) return null
+        if (itemIdLen !in 1..1024 || itemIdLen >= frame.size - payloadOffset - 4) return null
         val dataOffset = payloadOffset + 4 + itemIdLen
-        val peerId = frame.decodeToString(startIndex = 2, endIndex = payloadOffset)
-        val itemId = frame.decodeToString(startIndex = payloadOffset + 4, endIndex = dataOffset)
+        if (frame.size - dataOffset > RELAY_CHUNK_SIZE_BYTES) return null
+        val peerId = frame.decodeWireId(2, payloadOffset) ?: return null
+        val itemId = frame.decodeWireId(payloadOffset + 4, dataOffset) ?: return null
         val data = frame.copyOfRange(dataOffset, frame.size)
         return Triple(peerId, itemId, data)
     }
@@ -171,6 +180,7 @@ internal data class WebWireFileEvent(
     val type: String,
     val sessionId: String,
     val itemId: String,
+    val resumeOffset: Long = 0L,
 )
 
 @Serializable
@@ -220,7 +230,7 @@ internal fun WebWireOffer.toIncomingTransferSession(fromPeerId: String): Transfe
         peer =
             PeerDevice(
                 id = "ws:$fromPeerId",
-                name = senderName,
+                name = sanitizePeerDisplayName(senderName),
                 os = parseEnumOrDefault(senderOs, DeviceOS.WEB),
                 host = "$WS_PEER_HOST_PREFIX$fromPeerId",
                 port = 0,

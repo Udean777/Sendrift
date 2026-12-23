@@ -22,7 +22,23 @@ export function formatPrivateInvite(invite: PrivateRelayInvitation): string {
 }
 
 export function parsePrivateInvite(raw: string): PrivateRelayInvitation | null {
-  const [prefix, pairId, token, key, extra] = raw.trim().split('#invite=').at(-1)?.split('.') ?? [];
+  if (raw.length > 2048) return null;
+  let candidate = raw.trim();
+  if (candidate.startsWith('#invite=')) {
+    candidate = candidate.slice('#invite='.length);
+  } else if (candidate.includes('#invite=')) {
+    try {
+      const url = new URL(candidate);
+      const validLocation =
+        ((url.protocol === 'http:' || url.protocol === 'https:') && Boolean(url.hostname) && /^\/app\/?$/.test(url.pathname)) ||
+        (url.protocol === 'sendrift:' && url.hostname === 'join' && /^\/?$/.test(url.pathname));
+      if (!validLocation || url.username || url.password || !url.hash.startsWith('#invite=')) return null;
+      candidate = url.hash.slice('#invite='.length);
+    } catch {
+      return null;
+    }
+  }
+  const [prefix, pairId, token, key, extra] = candidate.split('.');
   if (extra !== undefined || (prefix !== 'SD2' && prefix !== 'SD2H') ||
       !PAIR.test(pairId ?? '') || !TOKEN.test(token ?? '') || !TOKEN.test(key ?? '')) return null;
   return { pairId, token, key, host: prefix === 'SD2H' };

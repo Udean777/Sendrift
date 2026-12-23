@@ -9,11 +9,14 @@ import android.provider.MediaStore
 import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.sanitizeRelativePath
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
+import java.util.UUID
 
 internal class AndroidIncomingStorage(
     private val context: Context,
@@ -78,11 +81,13 @@ internal class AndroidIncomingStorage(
                 "${Environment.DIRECTORY_DOWNLOADS}/Sendrift"
             }
 
+        // MediaStore may reuse a pending row when the same path is inserted before either receive commits.
+        val stagingName = "sendrift-${UUID.randomUUID()}"
         val insertedUri =
             runCatching {
                 val values =
                     ContentValues().apply {
-                        put(MediaStore.MediaColumns.DISPLAY_NAME, safeName)
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, stagingName)
                         put(MediaStore.MediaColumns.MIME_TYPE, normalizedMime)
                         put(MediaStore.MediaColumns.RELATIVE_PATH, relativeDir)
                         put(MediaStore.MediaColumns.IS_PENDING, 1)
@@ -92,7 +97,7 @@ internal class AndroidIncomingStorage(
                 ?: run {
                     val fallbackValues =
                         ContentValues().apply {
-                            put(MediaStore.MediaColumns.DISPLAY_NAME, safeName)
+                            put(MediaStore.MediaColumns.DISPLAY_NAME, stagingName)
                             put(MediaStore.MediaColumns.MIME_TYPE, normalizedMime)
                             put(MediaStore.MediaColumns.RELATIVE_PATH, fallbackDir)
                             put(MediaStore.MediaColumns.IS_PENDING, 1)
@@ -102,11 +107,12 @@ internal class AndroidIncomingStorage(
                 ?: throw IllegalStateException("Unable to create MediaStore download for $safeName")
 
         val out =
-            resolver.openOutputStream(insertedUri)
-                ?: run {
-                    runCatching { resolver.delete(insertedUri, null, null) }
-                    throw IllegalStateException("Unable to open output stream for $safeName")
-                }
+            try {
+                checkNotNull(resolver.openOutputStream(insertedUri)) { "Unable to open output stream for $safeName" }
+            } catch (failure: Exception) {
+                val ignoredDeleteResult = runCatching { resolver.delete(insertedUri, null, null) }
+                throw failure
+            }
         val buffered = BufferedOutputStream(out, WRITE_BUFFER_BYTES)
         return object : IncomingItemTarget {
             override suspend fun writeChunk(bytes: ByteArray) {
@@ -117,12 +123,22 @@ internal class AndroidIncomingStorage(
                 withContext(Dispatchers.IO) {
                     buffered.flush()
                     buffered.close()
-                    val doneValues =
-                        ContentValues().apply {
-                            put(MediaStore.MediaColumns.IS_PENDING, 0)
+                    mediaStorePublishMutex.withLock {
+                        val doneValues =
+                            ContentValues().apply {
+                                put(MediaStore.MediaColumns.DISPLAY_NAME, safeName)
+                                put(MediaStore.MediaColumns.IS_PENDING, 0)
+                            }
+                        check(resolver.update(insertedUri, doneValues, null, null) == 1) {
+                            "Unable to publish MediaStore download for $safeName"
                         }
-                    resolver.update(insertedUri, doneValues, null, null)
-                    IncomingTargetResult(savedUri = insertedUri.toString())
+                        val displayName = MediaStore.MediaColumns.DISPLAY_NAME
+                        val publishedName =
+                            resolver.query(insertedUri, arrayOf(displayName), null, null, null)?.use { rows ->
+                                if (rows.moveToFirst()) rows.getString(0) else null
+                            }
+                        IncomingTargetResult(savedUri = insertedUri.toString(), savedFileName = publishedName)
+                    }
                 }
 
             override suspend fun abort() {
@@ -145,8 +161,14 @@ internal class AndroidIncomingStorage(
                 folderPath,
             )
         dir.mkdirs()
-        val destFile = resolveUniqueFile(dir, safeName)
-        val stream: OutputStream = BufferedOutputStream(FileOutputStream(destFile), WRITE_BUFFER_BYTES)
+        val destFile = reserveUniqueFile(dir, safeName)
+        val stream: OutputStream =
+            try {
+                BufferedOutputStream(FileOutputStream(destFile), WRITE_BUFFER_BYTES)
+            } catch (failure: Exception) {
+                val ignoredDeleteResult = runCatching { destFile.delete() }
+                throw failure
+            }
         return object : IncomingItemTarget {
             override suspend fun writeChunk(bytes: ByteArray) {
                 withContext(Dispatchers.IO) { stream.write(bytes) }
@@ -171,24 +193,26 @@ internal class AndroidIncomingStorage(
         }
     }
 
-    private fun resolveUniqueFile(
+    private fun reserveUniqueFile(
         dir: File,
         fileName: String,
     ): File {
         val candidate = File(dir, fileName)
-        if (!candidate.exists()) return candidate
+        if (candidate.createNewFile()) return candidate
         val base = fileName.substringBeforeLast('.', fileName)
         val ext = fileName.substringAfterLast('.', "")
         var index = 1
         while (true) {
             val nextName = if (ext.isNotEmpty()) "$base ($index).$ext" else "$base ($index)"
             val file = File(dir, nextName)
-            if (!file.exists()) return file
+            if (file.createNewFile()) return file
             index++
         }
     }
 
     private companion object {
+        val mediaStorePublishMutex = Mutex()
+
         const val WRITE_BUFFER_BYTES = 256 * 1024
 
         val GALLERY_IMAGE_MIMES =

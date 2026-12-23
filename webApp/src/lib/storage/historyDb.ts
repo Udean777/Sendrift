@@ -25,6 +25,38 @@ export interface HistoryStore {
   getItemBlob?(recordId: string, itemId: string): Promise<Blob | null>;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isNonnegativeNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
+function isOptionalString(value: unknown): boolean {
+  return value == null || typeof value === 'string';
+}
+
+function isValidHistoryRecord(value: unknown): value is TransferHistoryRecord {
+  if (!isRecord(value)) return false;
+  return typeof value.id === 'string' && Boolean(value.id) && typeof value.sessionId === 'string' &&
+    typeof value.peerName === 'string' && typeof value.peerOs === 'string' && typeof value.summary === 'string' &&
+    (value.direction === 'SENT' || value.direction === 'RECEIVED') &&
+    typeof value.status === 'string' && ['COMPLETED', 'FAILED', 'CANCELLED', 'DECLINED'].includes(value.status) &&
+    isNonnegativeNumber(value.totalBytes) && Number.isSafeInteger(value.totalBytes) &&
+    isNonnegativeNumber(value.itemCount) && Number.isSafeInteger(value.itemCount) &&
+    isNonnegativeNumber(value.timestampMs) && value.timestampMs <= 8.64e15 &&
+    isNonnegativeNumber(value.durationMs) && isOptionalString(value.folderName) &&
+    (value.items === undefined || (Array.isArray(value.items) && value.items.length <= 1024 &&
+      value.items.every((item: unknown) => isRecord(item) && typeof item.id === 'string' &&
+        typeof item.fileName === 'string' && typeof item.mimeType === 'string' &&
+        isNonnegativeNumber(item.sizeBytes) && Number.isSafeInteger(item.sizeBytes) &&
+        typeof item.kind === 'string' && ['FILE', 'MEDIA', 'TEXT', 'LINK'].includes(item.kind) &&
+        isOptionalString(item.relativePath) && isOptionalString(item.textContent) &&
+        (item.previewDataUrl == null || (typeof item.previewDataUrl === 'string' &&
+          /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(item.previewDataUrl))))));
+}
+
 export function createMemoryHistoryStore(): HistoryStore {
   const items = new Map<string, TransferHistoryRecord>();
   const blobs = new Map<string, StoredBlobEntry>();
@@ -34,7 +66,7 @@ export function createMemoryHistoryStore(): HistoryStore {
       return [...items.values()].sort((a, b) => b.timestampMs - a.timestampMs);
     },
     async addRecord(record) {
-      items.set(record.id, record);
+      if (isValidHistoryRecord(record)) items.set(record.id, record);
     },
     async deleteRecord(id) {
       items.delete(id);
@@ -113,14 +145,15 @@ export function createHistoryStore(): HistoryStore {
     async listRecords() {
       if (!hasIndexedDb()) return memoryFallback.listRecords();
       try {
-        const records = await withStore<TransferHistoryRecord[]>(STORE_NAME, 'readonly', (store) => store.getAll());
-        return records.sort((a, b) => b.timestampMs - a.timestampMs);
+        const records = await withStore<unknown[]>(STORE_NAME, 'readonly', (store) => store.getAll());
+        return records.filter(isValidHistoryRecord).sort((a, b) => b.timestampMs - a.timestampMs);
       } catch {
         return memoryFallback.listRecords();
       }
     },
 
     async addRecord(record) {
+      if (!isValidHistoryRecord(record)) return;
       await memoryFallback.addRecord(record);
       if (!hasIndexedDb()) return;
       try {
@@ -216,7 +249,8 @@ export function createHistoryStore(): HistoryStore {
         const entry = await withStore<StoredBlobEntry | undefined>(BLOB_STORE_NAME, 'readonly', (store) =>
           store.get(`${recordId}:${itemId}`),
         );
-        return entry?.blob ?? (await memoryFallback.getItemBlob?.(recordId, itemId)) ?? null;
+        return entry?.recordId === recordId && entry.blob instanceof Blob && entry.blob.size <= MAX_HISTORY_BLOB_BYTES
+          ? entry.blob : (await memoryFallback.getItemBlob?.(recordId, itemId)) ?? null;
       } catch {
         return (await memoryFallback.getItemBlob?.(recordId, itemId)) ?? null;
       }

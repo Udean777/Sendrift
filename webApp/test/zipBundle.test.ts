@@ -18,3 +18,12 @@ describe('zipTransferItems', () => {
     expect(zipped.sizeBytes).toBeLessThan(fileA.size + fileB.size);
   });
 });
+
+it('does not create traversal or reserved-name archive entries', async () => {
+  const { unzipSync } = await import('fflate');
+  const file = new File(['content'], 'file.txt');
+  Object.defineProperty(file, 'webkitRelativePath', { value: '../CON/../../file.txt' });
+  const zipped = await zipTransferItems([createFileTransferItem('id', file)]);
+  const archive = unzipSync(new Uint8Array(await zipped.file!.arrayBuffer()));
+  expect(Object.keys(archive)).toEqual(['_CON/file.txt']);
+});

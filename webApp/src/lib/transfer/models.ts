@@ -1,4 +1,5 @@
 export const DEFAULT_APPROVAL_TIMEOUT_MS = 45_000;
+export const DEFAULT_TRANSFER_IDLE_TIMEOUT_MS = 30_000;
 export const CHUNK_SIZE_BYTES = 16_384;
 export const RELAY_CHUNK_SIZE_BYTES = 65_536;
 export const MAX_INLINE_TEXT_BYTES = 256 * 1024;
@@ -96,9 +97,27 @@ export interface TransferHistoryRecord {
 
 const textEncoder = new TextEncoder();
 
+export function isSafeHttpLink(raw: string): boolean {
+  if (!/^https?:\/\//i.test(raw) || /[\s\u0000-\u001f\u007f\\]/.test(raw)) return false;
+  try {
+    const url = new URL(raw);
+    return (url.protocol === 'http:' || url.protocol === 'https:') &&
+      Boolean(url.hostname) && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
+export function sanitizeReceivedFileName(raw: string): string {
+  const leaf = raw.split(/[/\\]/).at(-1)?.trim() ?? '';
+  const cleaned = leaf.replace(/[\u0000-\u001f\u007f:*?"<>|]/g, '_').replace(/^\.+|[. ]+$/g, '').slice(0, 180);
+  const name = cleaned || 'sendrift_file';
+  return /^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/i.test(name) ? '_' + name : name;
+}
+
 export function detectTextTransferKind(rawText: string): TransferItemKind {
   const trimmed = rawText.trim();
-  if (!trimmed || /\s/.test(trimmed)) {
+  if (!isSafeHttpLink(trimmed)) {
     return 'TEXT';
   }
   const lower = trimmed.toLowerCase();
@@ -161,12 +180,12 @@ export function sanitizeRelativePath(raw: string | null | undefined): string | u
     .map((segment) =>
       segment
         .trim()
-        .replace(/[\u0000-\u001F:*?"<>|]/g, '')
+        .replace(/[\u0000-\u001F\u007F:*?"<>|]/g, '')
         .replace(/^\.+|\.+$/g, ''),
     )
     .filter((segment) => segment.length > 0 && segment !== '.' && segment !== '..');
   if (parts.length < 2) return undefined;
-  return parts.join('/').slice(0, 512);
+  return parts.map(sanitizeReceivedFileName).join('/').slice(0, 512);
 }
 
 export function extractRootFolderName(items: Array<{ relativePath?: string }>): string | undefined {

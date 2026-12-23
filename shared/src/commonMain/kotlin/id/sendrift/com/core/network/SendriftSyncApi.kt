@@ -1,10 +1,14 @@
 package id.sendrift.com.core.network
 
 import id.sendrift.com.core.util.parseEnumOrDefault
+import id.sendrift.com.features.transfer.data.PeerWireProtocol
 import id.sendrift.com.features.transfer.data.TransferHistoryRecord
 import id.sendrift.com.features.transfer.data.TransferRecordStatus
+import id.sendrift.com.features.transfer.data.sanitizePeerDisplayName
+import id.sendrift.com.features.transfer.data.sanitizeReceivedFileName
 import id.sendrift.com.features.transfer.domain.DeviceOS
 import id.sendrift.com.features.transfer.domain.TransferItemKind
+import id.sendrift.com.features.transfer.domain.isSafeHttpLink
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
@@ -42,23 +46,42 @@ data class TransferHistoryDto(
     val itemKind: String = TransferItemKind.FILE.name,
     val textContent: String? = null,
 ) {
-    fun toDomain(): TransferHistoryRecord =
-        TransferHistoryRecord(
+    fun toDomain(): TransferHistoryRecord {
+        val parsedKind = parseEnumOrDefault(itemKind, TransferItemKind.FILE)
+        val sanitizedMime =
+            mimeType
+                .filterNot { it.code < 32 || it.code == 127 }
+                .trim()
+                .take(256)
+                .ifBlank { "application/octet-stream" }
+        val boundedText =
+            textContent?.takeIf {
+                (parsedKind == TransferItemKind.TEXT || parsedKind == TransferItemKind.LINK) &&
+                    it.encodeToByteArray().size.toLong() <= PeerWireProtocol.MAX_INLINE_TEXT_BYTES
+            }
+        val safeKind =
+            if (parsedKind == TransferItemKind.LINK && (boundedText == null || !isSafeHttpLink(boundedText.trim()))) {
+                TransferItemKind.TEXT
+            } else {
+                parsedKind
+            }
+        return TransferHistoryRecord(
             id = id,
             sessionId = sessionId,
             peerId = peerId,
-            peerName = peerName,
+            peerName = sanitizePeerDisplayName(peerName),
             peerOs = parseEnumOrDefault(peerOs, DeviceOS.ANDROID),
-            fileName = fileName,
-            mimeType = mimeType,
-            sizeBytes = sizeBytes,
+            fileName = sanitizeReceivedFileName(fileName),
+            mimeType = sanitizedMime,
+            sizeBytes = sizeBytes.coerceAtLeast(0L),
             status = parseEnumOrDefault(status, TransferRecordStatus.COMPLETED),
             isIncoming = isIncoming,
-            durationMs = durationMs,
-            createdAt = createdAt,
-            itemKind = parseEnumOrDefault(itemKind, TransferItemKind.FILE),
-            textContent = textContent,
+            durationMs = durationMs.coerceAtLeast(0L),
+            createdAt = createdAt.coerceAtLeast(0L),
+            itemKind = safeKind,
+            textContent = boundedText,
         )
+    }
 }
 
 fun TransferHistoryRecord.toDto(updatedAt: Long = createdAt): TransferHistoryDto =
@@ -142,7 +165,7 @@ class KtorSendriftSyncApi(
         if (!response.status.isSuccess()) {
             throw SendriftApiException(
                 statusCode = response.status.value,
-                message = "Sync push failed (${response.status.value}): $body",
+                message = "Sync push failed (HTTP ${response.status.value})",
             )
         }
         return json.decodeFromString<SyncPushResponse>(body)
@@ -157,7 +180,7 @@ class KtorSendriftSyncApi(
         if (!response.status.isSuccess()) {
             throw SendriftApiException(
                 statusCode = response.status.value,
-                message = "History fetch failed (${response.status.value}): $body",
+                message = "History fetch failed (HTTP ${response.status.value})",
             )
         }
         return json.decodeFromString<List<TransferHistoryDto>>(body)

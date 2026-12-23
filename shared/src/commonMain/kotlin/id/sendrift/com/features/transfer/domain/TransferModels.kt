@@ -1,5 +1,6 @@
 package id.sendrift.com.features.transfer.domain
 
+import io.ktor.http.Url
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -51,9 +52,27 @@ data class TransferItem(
             }
 }
 
+fun isSafeHttpLink(rawText: String): Boolean {
+    if (rawText.any { it.isWhitespace() || it.code < 32 || it.code == 127 || it == '\\' }) return false
+    if (!rawText.startsWith("http://", ignoreCase = true) && !rawText.startsWith("https://", ignoreCase = true)) return false
+    if (rawText
+            .substringAfter("://")
+            .substringBefore('/')
+            .substringBefore('?')
+            .substringBefore('#')
+            .isBlank()
+    ) {
+        return false
+    }
+    return runCatching {
+        val url = Url(rawText)
+        url.host.isNotBlank() && url.user == null && url.password == null && url.port in 1..65535
+    }.getOrDefault(false)
+}
+
 fun detectTextTransferKind(rawText: String): TransferItemKind {
     val trimmed = rawText.trim()
-    if (trimmed.isEmpty() || trimmed.any { it.isWhitespace() }) {
+    if (!isSafeHttpLink(trimmed)) {
         return TransferItemKind.TEXT
     }
     val lower = trimmed.lowercase()
@@ -74,6 +93,14 @@ fun detectTextTransferKind(rawText: String): TransferItemKind {
     }
 }
 
+internal fun protectReservedFileName(name: String): String {
+    val stem = name.substringBefore('.').trimEnd().uppercase()
+    val reserved =
+        stem in setOf("CON", "PRN", "AUX", "NUL") ||
+            stem.matches(Regex("(COM|LPT)[1-9¹²³]"))
+    return if (reserved) "_$name" else name
+}
+
 fun sanitizeRelativePath(raw: String?): String? {
     if (raw.isNullOrBlank()) return null
     val parts =
@@ -83,11 +110,11 @@ fun sanitizeRelativePath(raw: String?): String? {
             .map { segment ->
                 buildString(segment.length) {
                     for (ch in segment.trim()) {
-                        if (ch != '\u0000' && ch.code >= 32 && ch !in setOf(':', '*', '?', '"', '<', '>', '|')) {
+                        if (ch != '\u0000' && ch.code >= 32 && ch.code != 127 && ch !in setOf(':', '*', '?', '"', '<', '>', '|')) {
                             append(ch)
                         }
                     }
-                }.trim('.')
+                }.trim('.', ' ').let(::protectReservedFileName)
             }.filter { it.isNotBlank() && it != "." && it != ".." }
     if (parts.size < 2) return null
     return parts.joinToString("/").take(512)

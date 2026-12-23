@@ -89,7 +89,9 @@ export class IncomingTransferAssembler {
       throw new Error('A transfer chunk did not match the approved offer.');
     }
     if (item.writer) {
+      const generation = this.generation;
       await item.writer.write(new Uint8Array(data));
+      if (generation !== this.generation) throw new Error('Transfer cancelled.');
     } else {
       item.chunks.push(data);
     }

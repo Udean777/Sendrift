@@ -2,6 +2,7 @@ import { zip } from 'fflate';
 import {
   createFileTransferItem,
   generateId,
+  sanitizeReceivedFileName,
   type TransferItem,
 } from './models';
 
@@ -14,7 +15,7 @@ export async function zipTransferItems(
     throw new Error('No files available to compress.');
   }
 
-  const entries: Record<string, Uint8Array> = {};
+  const entries: Record<string, Uint8Array> = Object.create(null);
   const usedNames = new Set<string>();
 
   for (const item of fileItems) {
@@ -41,7 +42,9 @@ export async function zipTransferItems(
 }
 
 function ensureUniqueArchivePath(rawPath: string, usedNames: Set<string>): string {
-  const clean = rawPath.replace(/^\/+/, '') || 'file';
+  const clean = rawPath.replaceAll('\\', '/').split('/')
+    .filter((segment) => segment.trim() && segment.trim() !== '.' && segment.trim() !== '..')
+    .map(sanitizeReceivedFileName).join('/') || 'file';
   if (!usedNames.has(clean)) {
     usedNames.add(clean);
     return clean;

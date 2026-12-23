@@ -1,8 +1,11 @@
 package id.sendrift.com.features.transfer
 
 import id.sendrift.com.features.transfer.data.PeerWireProtocol
+import id.sendrift.com.features.transfer.data.WebRelayProtocol
+import id.sendrift.com.features.transfer.data.WireTransferItem
 import id.sendrift.com.features.transfer.data.WireTransferOffer
 import id.sendrift.com.features.transfer.data.generateVerificationCode
+import id.sendrift.com.features.transfer.data.isValid
 import id.sendrift.com.features.transfer.data.parseDiscoveredPeer
 import id.sendrift.com.features.transfer.data.sanitizeReceivedFileName
 import id.sendrift.com.features.transfer.data.toIncomingSession
@@ -14,9 +17,15 @@ import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.domain.TransferSession
 import id.sendrift.com.features.transfer.domain.createTextTransferItem
 import id.sendrift.com.features.transfer.domain.detectTextTransferKind
+import id.sendrift.com.features.transfer.domain.isSafeHttpLink
+import id.sendrift.com.features.transfer.domain.sanitizeRelativePath
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PeerWireProtocolTest {
@@ -111,5 +120,49 @@ class PeerWireProtocolTest {
             )
         assertEquals(54321, peer.port)
         assertEquals("Galaxy S24", peer.name)
+    }
+
+    @Test
+    fun rejectsMalformedOfferMetadataAndAggregateOverflow() {
+        val item = WireTransferItem("item", "file.txt", "text/plain", 4L)
+        val offer = WireTransferOffer("session", "peer", "Peer", DeviceOS.ANDROID, 53317, "1234", listOf(item))
+        assertTrue(offer.isValid())
+        assertFalse(offer.copy(sessionId = " ").isValid())
+        assertFalse(offer.copy(senderPort = 65536).isValid())
+        assertFalse(offer.copy(verificationCode = "not-code").isValid())
+        assertFalse(offer.copy(items = listOf(item, item)).isValid())
+        assertFalse(offer.copy(items = listOf(item.copy(sizeBytes = -1))).isValid())
+        assertFalse(offer.copy(items = listOf(item.copy(id = "x".repeat(1025)))).isValid())
+        assertFalse(offer.copy(items = listOf(item.copy(sizeBytes = Long.MAX_VALUE), item.copy(id = "other"))).isValid())
+        assertFalse(offer.copy(items = listOf(item.copy(kind = TransferItemKind.LINK, sizeBytes = 256 * 1024L + 1))).isValid())
+        assertFalse(offer.copy(items = listOf(item.copy(mimeType = "text/plain\r\n"))).isValid())
+    }
+
+    @Test
+    fun rejectsUnsafeLinksAndReservedNames() {
+        for (value in listOf("file:///tmp/note", "javascript:alert(1)", "sendrift://join", "https://user@host.test", "https://")) {
+            assertFalse(isSafeHttpLink(value), value)
+        }
+        assertTrue(isSafeHttpLink("https://sendrift.pages.dev/app"))
+        assertEquals("_CON.txt", sanitizeReceivedFileName("../CON.txt"))
+        assertEquals("_NUL/file.txt", sanitizeRelativePath("../NUL/file.txt"))
+    }
+
+    @Test
+    fun fuzzesMalformedBinaryFramingDeterministically() {
+        val random = Random(0x12345678)
+        repeat(512) { index ->
+            val bytes = random.nextBytes(index % 64)
+            WebRelayProtocol.decodeRelayEnvelope(bytes)
+            WebRelayProtocol.decodeWebChunkFrame(bytes)
+            WebRelayProtocol.decodeRelayBinaryChunk(bytes)
+            runCatching { PeerWireProtocol.decodeChunkPayload(bytes) }.getOrNull()?.let { (_, chunk) ->
+                assertTrue(chunk.isNotEmpty())
+            }
+        }
+        assertFails { PeerWireProtocol.decodeChunkPayload(byteArrayOf(0, 0, 0, 1, -1, 1)) }
+        assertFails { PeerWireProtocol.decodeChunkPayload(byteArrayOf(0, 0, 0, 1, 65)) }
+        assertNull(WebRelayProtocol.decodeWebChunkFrame(byteArrayOf(0, 0, 0, 1, -1, 1)))
+        assertNull(WebRelayProtocol.decodeRelayEnvelope(byteArrayOf(1, 1, -1, 1)))
     }
 }

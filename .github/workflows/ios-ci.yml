@@ -1,15 +1,18 @@
-name: KMP CI
+name: iOS CI
 
-# Runs on Pull Requests and manual dispatch.
+# Runs on Pull Requests touching iOS or shared common/iOS code, and manual dispatch.
 on:
   pull_request:
     branches:
       - main
       - master
     paths:
-      - 'shared/**'
-      - 'androidApp/**'
       - 'iosApp/**'
+      - 'shared/**'
+      - '!shared/src/androidMain/**'
+      - '!shared/src/androidDeviceTest/**'
+      - '!shared/src/jvmMain/**'
+      - '!shared/src/jvmTest/**'
       - 'gradle/**'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
@@ -17,7 +20,7 @@ on:
       - 'gradlew'
       - 'gradlew.bat'
       - '.editorconfig'
-      - '.github/workflows/kmp-ci.yml'
+      - '.github/workflows/ios-ci.yml'
   workflow_dispatch:
 
 permissions:
@@ -28,43 +31,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  android-and-common-quality:
-    name: Kotlin Quality, Tests & Android Build
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
-
-      - name: Run ktlintCheck
-        run: ./gradlew ktlintCheck --no-daemon
-
-      - name: Run shared commonTest suite (Android host)
-        run: ./gradlew :shared:testAndroidHostTest --no-daemon
-
-      - name: Run Android Lint (warnings as errors)
-        run: ./gradlew :androidApp:lintDebug --no-daemon
-
-      - name: Build Android Debug & Release APKs
-        run: ./gradlew :androidApp:assembleDebug :androidApp:assembleRelease --no-daemon
-
-      - name: Upload Android Lint report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: android-lint-report
-          path: androidApp/build/reports/lint-results-debug.html
-          if-no-files-found: ignore
-
   ios-build-and-tests:
     name: iOS KMP Tests & SwiftUI Build
     runs-on: macos-15
@@ -96,6 +62,9 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
 
+      - name: Run ktlintCheck
+        run: ./gradlew ktlintCheck --no-daemon
+
       - name: Run shared commonTest suite (iOS Simulator arm64)
         run: ./gradlew :shared:iosSimulatorArm64Test --no-daemon
 
@@ -108,13 +77,3 @@ jobs:
             -configuration Debug \
             CODE_SIGNING_ALLOWED=NO \
             build
-
-  kmp-ci-gate:
-    name: KMP CI Gate
-    needs:
-      - android-and-common-quality
-      - ios-build-and-tests
-    runs-on: ubuntu-latest
-    steps:
-      - name: Confirm all KMP CI checks passed
-        run: echo "All Kotlin, Android, and iOS checks passed with zero errors and warnings."

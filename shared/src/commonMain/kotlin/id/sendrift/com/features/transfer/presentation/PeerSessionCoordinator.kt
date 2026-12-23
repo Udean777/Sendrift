@@ -543,6 +543,7 @@ internal class PeerSessionCoordinator(
             is IncomingServerEvent.ReceiveCompleted -> {
                 val completion =
                     host.stateMutex.withLock {
+                        if (host.currentState is TransferState.Completed) return
                         val session = host.activeSession?.takeIf { it.sessionId == event.sessionId } ?: return
                         approvalTimeoutJob?.cancel()
                         liveIncomingSessions.remove(event.sessionId)

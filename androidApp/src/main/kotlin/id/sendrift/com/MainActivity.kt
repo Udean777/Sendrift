@@ -59,9 +59,23 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleInviteIntent(intent: Intent?) {
-        val raw = intent?.dataString ?: return
-        if (raw.contains("#invite=") || raw.contains("room=") || raw.contains("SD2")) {
-            sendrift.dispatch(SendriftAction.SetRelayRoom(raw))
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val uri = intent.data ?: return
+        val validLocation =
+            (uri.scheme == "https" && uri.host == "sendrift.pages.dev" && uri.path?.trimEnd('/') == "/app") ||
+                (
+                    uri.scheme == "sendrift" &&
+                        uri.host == "join" &&
+                        uri.path
+                            .orEmpty()
+                            .trimEnd('/')
+                            .isEmpty()
+                )
+        if (!validLocation || uri.userInfo != null) return
+        val raw = uri.toString()
+        if (raw.length <= 2048 && (raw.contains("#invite=") || raw.contains("room="))) {
+            val code = if (raw.contains("#invite=")) raw else uri.getQueryParameter("room") ?: return
+            sendrift.dispatch(SendriftAction.SetRelayRoom(code))
         }
     }
 

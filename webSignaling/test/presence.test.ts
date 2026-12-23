@@ -31,7 +31,7 @@ function roomWith(...sockets: ReturnType<typeof socket>[]) {
   const setAlarm = vi.fn();
   const ctx = {
     getWebSockets: () => sockets,
-    storage: { getAlarm: vi.fn().mockResolvedValue(null), setAlarm },
+    storage: { getAlarm: vi.fn().mockResolvedValue(null), setAlarm, kv: new Map() },
   };
   return {
     room: new SignalingRoom(ctx as unknown as DurableObjectState, {} as import('../src/index').Env),
