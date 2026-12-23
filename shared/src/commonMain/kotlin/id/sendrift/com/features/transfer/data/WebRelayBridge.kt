@@ -31,6 +31,7 @@ internal class WebRelayBridge(
     identity: LocalDeviceIdentity,
     storage: PlatformTransferStorage,
     parentScope: CoroutineScope,
+    identityProvider: () -> LocalDeviceIdentity = { identity },
 ) : RelayDiscovery {
     private val json = WebRelayProtocol.json
     private val peersFlow = MutableStateFlow<List<PeerDevice>>(emptyList())
@@ -48,6 +49,7 @@ internal class WebRelayBridge(
                 failDisconnectedSessions(peerId = null)
             },
             onRoomSwitched = { peersFlow.value = emptyList() },
+            identityProvider = identityProvider,
         )
 
     private val incomingManager =
@@ -64,6 +66,7 @@ internal class WebRelayBridge(
             storage = storage,
             transport = wsClient,
             sessionMutex = sessionMutex,
+            identityProvider = identityProvider,
         )
 
     override val connectionStatus: StateFlow<RelayConnectionStatus> = wsClient.connectionStatus
@@ -183,6 +186,10 @@ internal class WebRelayBridge(
 
         override suspend fun stop() {
             wsClient.stopConnection()
+        }
+
+        override fun updateLocalDeviceName(name: String) {
+            wsClient.sendRename(name)
         }
     }
 

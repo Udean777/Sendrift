@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.selection.DisableSelection
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
@@ -96,6 +98,12 @@ fun SendriftApp(
     val resolvedToggleTheme: () -> Unit = onToggleTheme ?: { internalDarkTheme = !internalDarkTheme }
     var deviceName by rememberSaveable(initialDeviceName) { mutableStateOf(initialDeviceName) }
 
+    LaunchedEffect(initialDeviceName) {
+        if (initialDeviceName.isNotBlank()) {
+            onAction(SendriftAction.UpdateDeviceName(initialDeviceName))
+        }
+    }
+
     val snackbarHostState = remember { SnackbarHostState() }
     val messages = remember(store) { Channel<SendriftMessage>(Channel.CONFLATED) }
     val windowInfo = LocalWindowInfo.current
@@ -176,6 +184,7 @@ fun SendriftApp(
             onDismissSettings = { settingsOpen = false },
             onSaveDeviceName = { updated ->
                 deviceName = updated
+                onAction(SendriftAction.UpdateDeviceName(updated))
                 onSaveDeviceName(updated)
                 showMessage(SendriftMessage("Device name saved", SendriftMessageTone.SUCCESS))
             },
@@ -239,130 +248,134 @@ internal fun SendriftAppContent(
             modifier = modifier,
             containerColor = MaterialTheme.colorScheme.background,
         ) { innerPadding ->
-            BoxWithConstraints(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .padding(
-                            bottom = innerPadding.calculateBottomPadding(),
-                        ),
-            ) {
-                val isWide = maxWidth >= 800.dp
+            SelectionContainer {
+                BoxWithConstraints(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .padding(
+                                bottom = innerPadding.calculateBottomPadding(),
+                            ),
+                ) {
+                    val isWide = maxWidth >= 800.dp
 
-                CompositionLocalProvider(LocalTransferPromptVisible provides uiState.transferState.hasApprovalPrompt()) {
-                    StationShell(
+                    CompositionLocalProvider(LocalTransferPromptVisible provides uiState.transferState.hasApprovalPrompt()) {
+                        StationShell(
+                            uiState = uiState,
+                            currentTab = currentTab,
+                            draftResetKey = draftResetKey,
+                            stagedItems = stagedItems,
+                            onStagedItemsChange = onStagedItemsChange,
+                            isWide = isWide,
+                            deviceName = deviceName,
+                            networkLabel = networkLabel,
+                            darkTheme = darkTheme,
+                            isTransferActive = isTransferActive,
+                            recentCompleted = recentCompleted,
+                            onSelectTab = onSelectTab,
+                            onToggleTheme = onToggleTheme,
+                            onOpenSettings = onOpenSettings,
+                            onCheckUpdates = onCheckUpdates,
+                            onAction = onAction,
+                            onShowMessage = onShowMessage,
+                        )
+                    }
+
+                    SettingsSheet(
+                        visible = settingsOpen && !uiState.transferState.hasApprovalPrompt(),
+                        initialTab = settingsTab,
                         uiState = uiState,
-                        currentTab = currentTab,
-                        draftResetKey = draftResetKey,
-                        stagedItems = stagedItems,
-                        onStagedItemsChange = onStagedItemsChange,
-                        isWide = isWide,
                         deviceName = deviceName,
                         networkLabel = networkLabel,
                         darkTheme = darkTheme,
-                        isTransferActive = isTransferActive,
-                        recentCompleted = recentCompleted,
-                        onSelectTab = onSelectTab,
+                        busy = isTransferActive,
+                        onDismiss = onDismissSettings,
+                        onSaveDeviceName = onSaveDeviceName,
                         onToggleTheme = onToggleTheme,
-                        onOpenSettings = onOpenSettings,
-                        onCheckUpdates = onCheckUpdates,
+                        onCheckUpdates = {
+                            onDismissSettings()
+                            onCheckUpdates()
+                        },
                         onAction = onAction,
                         onShowMessage = onShowMessage,
                     )
-                }
 
-                SettingsSheet(
-                    visible = settingsOpen && !uiState.transferState.hasApprovalPrompt(),
-                    initialTab = settingsTab,
-                    uiState = uiState,
-                    deviceName = deviceName,
-                    networkLabel = networkLabel,
-                    darkTheme = darkTheme,
-                    busy = isTransferActive,
-                    onDismiss = onDismissSettings,
-                    onSaveDeviceName = onSaveDeviceName,
-                    onToggleTheme = onToggleTheme,
-                    onCheckUpdates = {
-                        onDismissSettings()
-                        onCheckUpdates()
-                    },
-                    onAction = onAction,
-                    onShowMessage = onShowMessage,
-                )
-
-                if (updateChecker != null) {
-                    UpdateSheet(
-                        visible = updateSheetOpen && !uiState.transferState.hasApprovalPrompt(),
-                        installedVersion = installedVersion,
-                        platform = updatePlatform,
-                        updateChecker = updateChecker,
-                        onDismiss = onDismissUpdateSheet,
-                        onShowMessage = onShowMessage,
-                    )
-                }
-
-                val focusManager = LocalFocusManager.current
-                LaunchedEffect(uiState.transferState.hasApprovalPrompt()) {
-                    if (uiState.transferState.hasApprovalPrompt()) {
-                        focusManager.clearFocus(force = true)
+                    if (updateChecker != null) {
+                        UpdateSheet(
+                            visible = updateSheetOpen && !uiState.transferState.hasApprovalPrompt(),
+                            installedVersion = installedVersion,
+                            platform = updatePlatform,
+                            updateChecker = updateChecker,
+                            onDismiss = onDismissUpdateSheet,
+                            onShowMessage = onShowMessage,
+                        )
                     }
-                }
 
-                when (val transferState = uiState.transferState) {
-                    is TransferState.ConfirmingSend -> {
-                        TransferPrompt(
-                            onDismiss = {
-                                onAction(SendriftAction.CancelSendConfirmation(transferState.session.sessionId))
-                            },
-                        ) {
-                            ConfirmSendSheet(
-                                session = transferState.session,
-                                localDeviceName = deviceName,
-                                onConfirm = {
-                                    onAction(SendriftAction.ConfirmSend(transferState.session.sessionId))
-                                    onResetDraft()
-                                    onSelectTab(SendriftTab.QUEUE)
-                                },
-                                onCancel = {
+                    val focusManager = LocalFocusManager.current
+                    LaunchedEffect(uiState.transferState.hasApprovalPrompt()) {
+                        if (uiState.transferState.hasApprovalPrompt()) {
+                            focusManager.clearFocus(force = true)
+                        }
+                    }
+
+                    when (val transferState = uiState.transferState) {
+                        is TransferState.ConfirmingSend -> {
+                            TransferPrompt(
+                                onDismiss = {
                                     onAction(SendriftAction.CancelSendConfirmation(transferState.session.sessionId))
                                 },
-                            )
+                            ) {
+                                ConfirmSendSheet(
+                                    session = transferState.session,
+                                    localDeviceName = deviceName,
+                                    onConfirm = {
+                                        onAction(SendriftAction.ConfirmSend(transferState.session.sessionId))
+                                        onResetDraft()
+                                        onSelectTab(SendriftTab.QUEUE)
+                                    },
+                                    onCancel = {
+                                        onAction(SendriftAction.CancelSendConfirmation(transferState.session.sessionId))
+                                    },
+                                )
+                            }
                         }
-                    }
 
-                    is TransferState.AwaitingApproval -> {
-                        TransferPrompt(
-                            onDismiss = {
-                                onAction(SendriftAction.DeclineTransfer(transferState.session.sessionId))
-                            },
-                        ) {
-                            IncomingApprovalSheet(
-                                session = transferState.session,
-                                localDeviceName = deviceName,
-                                verificationCode = transferState.verificationCode,
-                                expiresAtMs = transferState.expiresAtMs,
-                                onAccept = {
-                                    onAction(SendriftAction.AcceptTransfer(transferState.session.sessionId))
-                                    onSelectTab(SendriftTab.QUEUE)
-                                },
-                                onDecline = {
+                        is TransferState.AwaitingApproval -> {
+                            TransferPrompt(
+                                onDismiss = {
                                     onAction(SendriftAction.DeclineTransfer(transferState.session.sessionId))
                                 },
-                            )
+                            ) {
+                                IncomingApprovalSheet(
+                                    session = transferState.session,
+                                    localDeviceName = deviceName,
+                                    verificationCode = transferState.verificationCode,
+                                    expiresAtMs = transferState.expiresAtMs,
+                                    onAccept = {
+                                        onAction(SendriftAction.AcceptTransfer(transferState.session.sessionId))
+                                        onSelectTab(SendriftTab.QUEUE)
+                                    },
+                                    onDecline = {
+                                        onAction(SendriftAction.DeclineTransfer(transferState.session.sessionId))
+                                    },
+                                )
+                            }
                         }
+
+                        else -> Unit
                     }
 
-                    else -> Unit
-                }
-
-                Box(
-                    modifier =
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .imePadding()
-                            .padding(horizontal = 16.dp, vertical = 16.dp),
-                ) {
-                    SendriftSnackbarHost(hostState = snackbarHostState)
+                    Box(
+                        modifier =
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .imePadding()
+                                .padding(horizontal = 16.dp, vertical = 16.dp),
+                    ) {
+                        DisableSelection {
+                            SendriftSnackbarHost(hostState = snackbarHostState)
+                        }
+                    }
                 }
             }
         }

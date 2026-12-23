@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -385,72 +386,74 @@ private fun StationNavTabs(
 ) {
     val reducedMotion = rememberReducedMotion()
 
-    Row(
-        modifier = modifier.selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(if (isWide) 8.dp else 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        for (tab in SendriftTab.entries) {
-            val selected = currentTab == tab
-            val bg by animateColorAsState(
-                targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                animationSpec = SendriftMotion.colorSpec(reducedMotion),
-                label = "stationNavBg",
-            )
-            val fg by animateColorAsState(
-                targetValue =
-                    if (selected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
+    DisableSelection {
+        Row(
+            modifier = modifier.selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(if (isWide) 8.dp else 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            for (tab in SendriftTab.entries) {
+                val selected = currentTab == tab
+                val bg by animateColorAsState(
+                    targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                    animationSpec = SendriftMotion.colorSpec(reducedMotion),
+                    label = "stationNavBg",
+                )
+                val fg by animateColorAsState(
+                    targetValue =
+                        if (selected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onBackground
+                        },
+                    animationSpec = SendriftMotion.colorSpec(reducedMotion),
+                    label = "stationNavFg",
+                )
+                val interactionSource = remember { MutableInteractionSource() }
+                val label =
+                    if (tab == SendriftTab.QUEUE && transferBadgeSuffix.isNotEmpty()) {
+                        "${tab.title}$transferBadgeSuffix"
                     } else {
-                        MaterialTheme.colorScheme.onBackground
-                    },
-                animationSpec = SendriftMotion.colorSpec(reducedMotion),
-                label = "stationNavFg",
-            )
-            val interactionSource = remember { MutableInteractionSource() }
-            val label =
-                if (tab == SendriftTab.QUEUE && transferBadgeSuffix.isNotEmpty()) {
-                    "${tab.title}$transferBadgeSuffix"
-                } else {
-                    tab.title
-                }
+                        tab.title
+                    }
 
-            Row(
-                modifier =
-                    Modifier
-                        .then(if (isWide) Modifier else Modifier.weight(1f))
-                        .heightIn(min = 44.dp)
-                        .tactilePress(interactionSource = interactionSource, pressedScale = 0.96f)
-                        .focusRing(interactionSource = interactionSource, shape = CircleShape)
-                        .clip(CircleShape)
-                        .background(bg)
-                        .selectable(
-                            selected = selected,
-                            interactionSource = interactionSource,
-                            indication = androidx.compose.material3.ripple(),
-                            role = Role.Tab,
-                            onClick = { onSelectTab(tab) },
-                        ).padding(horizontal = if (isWide) 16.dp else 6.dp, vertical = 8.dp)
-                        .testTag(tab.tag),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (isWide) 8.dp else 4.dp, Alignment.CenterHorizontally),
-            ) {
-                Icon(
-                    imageVector = stationTabIcon(tab),
-                    contentDescription = null,
-                    tint = fg,
-                    modifier = Modifier.size(18.dp),
-                )
-                Text(
-                    text = label,
-                    style =
-                        MaterialTheme.typography.labelLarge.copy(
-                            fontSize = if (isWide) 15.sp else 13.5.sp,
-                        ),
-                    color = fg,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    modifier =
+                        Modifier
+                            .then(if (isWide) Modifier else Modifier.weight(1f))
+                            .heightIn(min = 44.dp)
+                            .tactilePress(interactionSource = interactionSource, pressedScale = 0.96f)
+                            .focusRing(interactionSource = interactionSource, shape = CircleShape)
+                            .clip(CircleShape)
+                            .background(bg)
+                            .selectable(
+                                selected = selected,
+                                interactionSource = interactionSource,
+                                indication = androidx.compose.material3.ripple(),
+                                role = Role.Tab,
+                                onClick = { onSelectTab(tab) },
+                            ).padding(horizontal = if (isWide) 16.dp else 6.dp, vertical = 8.dp)
+                            .testTag(tab.tag),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(if (isWide) 8.dp else 4.dp, Alignment.CenterHorizontally),
+                ) {
+                    Icon(
+                        imageVector = stationTabIcon(tab),
+                        contentDescription = null,
+                        tint = fg,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = label,
+                        style =
+                            MaterialTheme.typography.labelLarge.copy(
+                                fontSize = if (isWide) 15.sp else 13.5.sp,
+                            ),
+                        color = fg,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

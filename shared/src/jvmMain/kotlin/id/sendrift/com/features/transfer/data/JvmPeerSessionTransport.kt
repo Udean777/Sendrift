@@ -40,6 +40,7 @@ import kotlin.time.Duration.Companion.milliseconds
 internal class JvmPeerSessionTransport(
     identity: LocalDeviceIdentity,
     downloadsDirectory: Path,
+    identityProvider: () -> LocalDeviceIdentity = { identity },
 ) : PeerSessionTransport {
     private val lifecycle = Mutex()
     private val sessions = PeerSessionRegistry<SocketChannelFrameTransport>()
@@ -55,6 +56,7 @@ internal class JvmPeerSessionTransport(
             identity = identity,
             storage = JvmIncomingStorage(downloadsDirectory),
             progressEmitIntervalChunks = 1,
+            identityProvider = identityProvider,
         )
 
     override fun observeIncomingEvents(): Flow<IncomingServerEvent> = events.asSharedFlow()

@@ -85,6 +85,7 @@ fun sendriftSharedModule(
                     identity = discoveryDriverFactory.localIdentity(),
                     storage = discoveryDriverFactory.createTransferStorage(),
                     parentScope = get(),
+                    identityProvider = { discoveryDriverFactory.localIdentity() },
                 )
             }
         }

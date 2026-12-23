@@ -37,6 +37,7 @@ class AndroidPeerSessionTransport(
     context: Context,
     identity: LocalDeviceIdentity,
     private val activePort: AtomicInteger,
+    identityProvider: () -> LocalDeviceIdentity = { identity },
 ) : PeerSessionTransport {
     private val incomingEvents = MutableSharedFlow<IncomingServerEvent>(extraBufferCapacity = 64)
     private val sessions = PeerSessionRegistry<SocketFrameTransport>()
@@ -44,6 +45,7 @@ class AndroidPeerSessionTransport(
         PeerWireSessionRunner(
             identity = identity,
             storage = AndroidIncomingStorage(context.applicationContext),
+            identityProvider = identityProvider,
         )
 
     private val serverMutex = Mutex()

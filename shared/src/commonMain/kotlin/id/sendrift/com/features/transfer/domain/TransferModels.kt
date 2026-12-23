@@ -301,6 +301,10 @@ sealed interface TransferIntent {
 
     data object RefreshDiscovery : TransferIntent
 
+    data class UpdateDeviceName(
+        val name: String,
+    ) : TransferIntent
+
     data object CreateRelayInvite : TransferIntent
 
     data class SetRelayRoom(

@@ -92,6 +92,10 @@ sealed interface SendriftAction {
 
     data object RefreshDiscovery : SendriftAction
 
+    data class UpdateDeviceName(
+        val name: String,
+    ) : SendriftAction
+
     data object CreateRelayInvite : SendriftAction
 
     data class SetRelayRoom(

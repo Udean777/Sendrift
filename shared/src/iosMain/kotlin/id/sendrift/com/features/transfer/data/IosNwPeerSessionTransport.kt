@@ -52,6 +52,7 @@ internal class IosNwPeerSessionTransport(
             identity = node.identity,
             storage = IosIncomingStorage(),
             clockMs = { (NSDate().timeIntervalSince1970 * 1000.0).toLong() },
+            identityProvider = { node.currentIdentity() },
         )
 
     private val sessions = PeerSessionRegistry<NwConnectionTransport>()

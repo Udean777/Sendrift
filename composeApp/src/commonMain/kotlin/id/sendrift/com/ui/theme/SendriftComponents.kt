@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -461,30 +462,32 @@ fun SendriftPillButton(
         color = if (hoverGradient != null) Color.Transparent else animatedBg,
         border = if (targetBorder != null) BorderStroke(1.dp, animatedBorder) else null,
     ) {
-        Row(
-            modifier =
-                Modifier
-                    .then(if (hoverGradient != null) Modifier.background(hoverGradient) else Modifier)
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = animatedFg,
-                    modifier = Modifier.size(16.dp),
+        DisableSelection {
+            Row(
+                modifier =
+                    Modifier
+                        .then(if (hoverGradient != null) Modifier.background(hoverGradient) else Modifier)
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = animatedFg,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = animatedFg,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.width(8.dp))
             }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = animatedFg,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }

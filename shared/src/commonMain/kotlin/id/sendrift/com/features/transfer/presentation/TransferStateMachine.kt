@@ -167,6 +167,7 @@ class TransferStateMachine(
             is TransferIntent.SetRelayRoom -> setRelayRoom(intent.code)
             TransferIntent.CreateRelayInvite -> createRelayInvite()
             TransferIntent.RefreshDiscovery -> discoveryCoordinator.start(forceRestart = true)
+            is TransferIntent.UpdateDeviceName -> discoveryCoordinator.updateLocalDeviceName(intent.name)
             is TransferIntent.SetForeground -> handleForegroundChange(intent.isForeground)
             is TransferIntent.PrepareOutgoingTransfer -> prepareOutgoing(intent.peer, intent.items)
             is TransferIntent.RetryOutgoingTransfer -> retryOutgoing(intent.sessionId, intent.peer)

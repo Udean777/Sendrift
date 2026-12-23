@@ -86,6 +86,15 @@ internal class DiscoveryCoordinator(
             }
     }
 
+    fun updateLocalDeviceName(name: String) {
+        val sanitized = name.trim()
+        if (sanitized.isEmpty()) return
+        discoveryDriver.updateLocalDeviceName(sanitized)
+        if (discoveryJob?.isActive == true && !_isManuallyPaused.value) {
+            start(forceRestart = true, clearManualPause = false)
+        }
+    }
+
     suspend fun awaitStop() {
         stopJob?.join()
     }
