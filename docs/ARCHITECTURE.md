@@ -203,8 +203,9 @@ sendrift-kmp/
 │   ├── install-macos.sh                # One-line macOS .dmg installer
 │   └── verify_before_push.sh           # KMP, Android & iOS local CI gate script
 └── .github/workflows/
-    ├── kmp-ci.yml                      # PR CI: ktlint, shared tests, Android lint/builds, iOS tests/build
-    ├── desktop-ci.yml                  # PR CI: JVM tests & packaging for macOS DMG, Windows EXE, Linux DEB
+    ├── android-ci.yml                  # PR CI: ktlint, shared Android host tests, Android lint & APK builds
+    ├── ios-ci.yml                      # PR CI: ktlint, shared iOS Simulator tests & SwiftUI Simulator build
+    ├── desktop-ci.yml                  # PR CI: ktlint, JVM tests & packaging for macOS DMG, Windows EXE, Linux DEB
     ├── web-ci.yml                      # PR/Push CI: webSignaling & webApp typecheck, tests, build, SEO gate
     ├── web-deploy.yml                  # Auto-deploy webSignaling (Workers) & webApp (Pages) on main
     └── release.yml                     # Manual GitHub Release (Android APK/AAB, Desktop DMG/EXE/DEB, iOS check, SHA256SUMS)
@@ -240,12 +241,15 @@ sendrift-kmp/
 ## CI & Release Pipelines
 
 ### Pull Request & Push CI
-1. **KMP CI ([`.github/workflows/kmp-ci.yml`](../.github/workflows/kmp-ci.yml))**
-   - **Android & Common (`ubuntu-latest`):** `ktlintCheck`, `:shared:testAndroidHostTest`, `:androidApp:lintDebug` (`warningsAsErrors = true`), `:androidApp:assembleDebug`, `:androidApp:assembleRelease`.
-   - **iOS (`macos-15`):** `:shared:iosSimulatorArm64Test` and `xcodebuild` Simulator Debug build.
-2. **Desktop CI ([`.github/workflows/desktop-ci.yml`](../.github/workflows/desktop-ci.yml))**
-   - Matrix across `macos-15` (ARM64 `.dmg`), `windows-2025` (X64 `.exe` via WiX 3), and `ubuntu-24.04` (X64 `.deb` via `fakeroot`), running `:shared:jvmTest :desktopApp:packageDistributionForCurrentOS`.
-3. **Web CI ([`.github/workflows/web-ci.yml`](../.github/workflows/web-ci.yml))**
+Each platform CI workflow triggers only when its own files or shared dependencies change:
+1. **Android CI ([`.github/workflows/android-ci.yml`](../.github/workflows/android-ci.yml))**
+   - Runs on `ubuntu-latest` for `androidApp/**`, shared common/Android code, and Gradle config: `ktlintCheck`, `:shared:testAndroidHostTest`, `:androidApp:lintDebug` (`warningsAsErrors = true`), `:androidApp:assembleDebug`, `:androidApp:assembleRelease`.
+2. **iOS CI ([`.github/workflows/ios-ci.yml`](../.github/workflows/ios-ci.yml))**
+   - Runs on `macos-15` for `iosApp/**`, shared common/iOS code, and Gradle config: `ktlintCheck`, `:shared:iosSimulatorArm64Test`, and `xcodebuild` Simulator Debug build.
+3. **Desktop CI ([`.github/workflows/desktop-ci.yml`](../.github/workflows/desktop-ci.yml))**
+   - Matrix across `macos-15` (ARM64 `.dmg`), `windows-2025` (X64 `.exe` via WiX 3), and `ubuntu-24.04` (X64 `.deb` via `fakeroot`) for `desktopApp/**`, shared common/JVM code, and Gradle config, running `ktlintCheck` (Linux) and `:shared:jvmTest :desktopApp:packageDistributionForCurrentOS`.
+4. **Web CI ([`.github/workflows/web-ci.yml`](../.github/workflows/web-ci.yml))**
+   - Runs for `webApp/**` and `webSignaling/**`.
    - `webSignaling`: `bun run typecheck`, `bun run test`, and `wrangler deploy --dry-run`.
    - `webApp`: `bun run typecheck`, `bun run test`, `bun run build`, and `bun run verify:seo`.
 

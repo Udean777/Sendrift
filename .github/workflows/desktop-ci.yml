@@ -4,14 +4,19 @@ on:
   pull_request:
     branches: [main, master]
     paths:
-      - 'shared/**'
       - 'desktopApp/**'
+      - 'shared/**'
+      - '!shared/src/androidMain/**'
+      - '!shared/src/androidDeviceTest/**'
+      - '!shared/src/iosMain/**'
+      - '!shared/src/iosTest/**'
       - 'gradle/**'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
       - 'gradle.properties'
       - 'gradlew'
       - 'gradlew.bat'
+      - '.editorconfig'
       - '.github/workflows/desktop-ci.yml'
   workflow_dispatch:
 
@@ -81,6 +86,10 @@ jobs:
             throw "WiX 3 executables were not found"
           }
           $wixBin | Out-File -FilePath $env:GITHUB_PATH -Append
+
+      - name: Run ktlintCheck
+        if: runner.os == 'Linux'
+        run: ./gradlew ktlintCheck --no-daemon
 
       - name: Test and package on macOS or Ubuntu
         if: runner.os != 'Windows'
