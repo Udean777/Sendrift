@@ -20,7 +20,7 @@ async function collectHashes(path) {
 
 const signaling = process.env.PUBLIC_SIGNALING_URL;
 const cfAnalyticsToken = process.env.PUBLIC_CF_ANALYTICS_TOKEN?.trim();
-const scriptSources = ["'self'"];
+const scriptSources = ["'self'", "'wasm-unsafe-eval'"];
 const connectSources = ["'self'"];
 if (cfAnalyticsToken) {
   scriptSources.push('https://static.cloudflareinsights.com');

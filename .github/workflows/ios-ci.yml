@@ -8,11 +8,18 @@ on:
       - master
     paths:
       - 'iosApp/**'
+      - 'composeApp/**'
+      - '!composeApp/src/androidMain/**'
+      - '!composeApp/src/jvmMain/**'
+      - '!composeApp/src/jvmTest/**'
+      - '!composeApp/src/wasmJsMain/**'
       - 'shared/**'
       - '!shared/src/androidMain/**'
       - '!shared/src/androidDeviceTest/**'
       - '!shared/src/jvmMain/**'
       - '!shared/src/jvmTest/**'
+      - '!shared/src/wasmJsMain/**'
+      - '!shared/src/wasmJsTest/**'
       - 'gradle/**'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'

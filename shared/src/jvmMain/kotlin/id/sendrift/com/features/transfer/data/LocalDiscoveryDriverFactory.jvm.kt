@@ -4,6 +4,7 @@ import id.sendrift.com.core.di.DesktopDirectories
 import id.sendrift.com.features.transfer.domain.LocalDeviceIdentity
 import id.sendrift.com.features.transfer.domain.LocalDiscoveryDriver
 import id.sendrift.com.features.transfer.domain.PeerSessionTransport
+import kotlinx.coroutines.flow.MutableStateFlow
 import java.net.InetAddress
 import java.nio.channels.FileChannel
 import java.nio.file.Files
@@ -17,23 +18,38 @@ actual class LocalDiscoveryDriverFactory(
     dataDirectory: Path,
     private val downloadsDirectory: Path,
 ) {
-    private val identity =
-        LocalDeviceIdentity(
-            id = loadDeviceId(dataDirectory),
-            name =
-                runCatching { InetAddress.getLocalHost().hostName.substringBefore('.') }
-                    .getOrNull()
-                    ?.takeIf { it.isNotBlank() }
-                    ?.take(60) ?: "Sendrift Desktop",
-            os = DesktopDirectories.os,
+    private val identityState =
+        MutableStateFlow(
+            LocalDeviceIdentity(
+                id = loadDeviceId(dataDirectory),
+                name =
+                    runCatching { InetAddress.getLocalHost().hostName.substringBefore('.') }
+                        .getOrNull()
+                        ?.takeIf { it.isNotBlank() }
+                        ?.take(60) ?: "Sendrift Desktop",
+                os = DesktopDirectories.os,
+            ),
         )
-    private val transport = JvmPeerSessionTransport(identity, downloadsDirectory)
+    private val transport =
+        JvmPeerSessionTransport(
+            identity = identityState.value,
+            downloadsDirectory = downloadsDirectory,
+            identityProvider = { identityState.value },
+        )
 
-    actual fun create(): LocalDiscoveryDriver = JvmLocalDiscoveryDriver(identity, transport)
+    actual fun create(): LocalDiscoveryDriver =
+        JvmLocalDiscoveryDriver(
+            identity = identityState.value,
+            transport = transport,
+            identityProvider = { identityState.value },
+            onUpdateDeviceName = { name ->
+                identityState.value = identityState.value.copy(name = name)
+            },
+        )
 
     actual fun createPeerSessionTransport(): PeerSessionTransport = transport
 
-    internal actual fun localIdentity(): LocalDeviceIdentity = identity
+    internal actual fun localIdentity(): LocalDeviceIdentity = identityState.value
 
     internal actual fun createTransferStorage(): PlatformTransferStorage = JvmIncomingStorage(downloadsDirectory)
 }

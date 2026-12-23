@@ -56,6 +56,11 @@ internal class CompositeDiscoveryDriver(
         }
     }
 
+    override fun updateLocalDeviceName(name: String) {
+        primary.updateLocalDeviceName(name)
+        secondary?.updateLocalDeviceName(name)
+    }
+
     override suspend fun stop() {
         val ignoredPrimaryStopResult = runCatching { primary.stop() }
         val ignoredSecondaryStopResult = runCatching { secondary?.stop() }

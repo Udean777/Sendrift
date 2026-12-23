@@ -31,11 +31,6 @@
 	<string>Allow camera access so Sendrift can scan QR invitations from other devices.</string>
 	<key>SendriftSignalingURL</key>
 	<string>$(SENDRIFT_SIGNALING_URL)</string>
-	<key>UIAppFonts</key>
-	<array>
-		<string>schibsted_grotesk_variable.ttf</string>
-		<string>fragment_mono_regular.ttf</string>
-	</array>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 </dict>

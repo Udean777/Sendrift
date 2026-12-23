@@ -22,6 +22,7 @@ import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import platform.Foundation.NSLock
 import platform.Foundation.NSUUID
@@ -70,28 +71,36 @@ import platform.posix.sockaddr_in
 
 @Suppress("EXPECT_ACTUAL_CLASSIFIERS_ARE_IN_BETA_WARNING")
 actual class LocalDiscoveryDriverFactory {
-    private val identity: LocalDeviceIdentity by lazy {
-        LocalDeviceIdentity(
-            id = loadOrCreateDeviceId(),
-            name =
-                NSUserDefaults.standardUserDefaults
-                    .stringForKey("sendrift.deviceName")
-                    ?.trim()
-                    ?.takeIf { it.isNotEmpty() }
-                    ?: UIDevice.currentDevice.name.ifBlank { "iOS Device" },
-            os = DeviceOS.IOS,
+    private val identityState: MutableStateFlow<LocalDeviceIdentity> by lazy {
+        MutableStateFlow(
+            LocalDeviceIdentity(
+                id = loadOrCreateDeviceId(),
+                name =
+                    NSUserDefaults.standardUserDefaults
+                        .stringForKey("sendrift.deviceName")
+                        ?.trim()
+                        ?.takeIf { it.isNotEmpty() }
+                        ?: UIDevice.currentDevice.name.ifBlank { "iOS Device" },
+                os = DeviceOS.IOS,
+            ),
         )
     }
 
     private val sharedNode: IosLocalNetworkNode by lazy {
-        IosLocalNetworkNode(identity = identity)
+        IosLocalNetworkNode(
+            identity = identityState.value,
+            identityProvider = { identityState.value },
+            onUpdateDeviceName = { name ->
+                identityState.value = identityState.value.copy(name = name)
+            },
+        )
     }
 
     actual fun create(): LocalDiscoveryDriver = IosNwDiscoveryDriver(sharedNode)
 
     actual fun createPeerSessionTransport(): PeerSessionTransport = IosNwPeerSessionTransport(sharedNode)
 
-    internal actual fun localIdentity(): LocalDeviceIdentity = identity
+    internal actual fun localIdentity(): LocalDeviceIdentity = identityState.value
 
     internal actual fun createTransferStorage(): PlatformTransferStorage = IosIncomingStorage()
 
@@ -112,13 +121,24 @@ actual class LocalDiscoveryDriverFactory {
 @OptIn(ExperimentalForeignApi::class)
 internal class IosLocalNetworkNode(
     val identity: LocalDeviceIdentity,
+    private val identityProvider: () -> LocalDeviceIdentity = { identity },
+    private val onUpdateDeviceName: (String) -> Unit = {},
 ) {
     private val endpointsLock = NSLock()
     private val discoveredEndpoints = mutableMapOf<String, nw_endpoint_t>()
     var activeListenerPort: Int = SENDRIFT_DEFAULT_PORT
     var activeListener: nw_listener_t = null
 
-    fun serviceName(): String = "Sendrift-${identity.id.take(8)}"
+    fun currentIdentity(): LocalDeviceIdentity = identityProvider()
+
+    fun updateDeviceName(name: String) {
+        onUpdateDeviceName(name)
+        activeListener?.let { listener ->
+            platform.Network.nw_listener_set_advertise_descriptor(listener, createAdvertiseDescriptor())
+        }
+    }
+
+    fun serviceName(): String = "Sendrift-${currentIdentity().id.take(8)}"
 
     fun putEndpoint(
         peerId: String,
@@ -157,10 +177,11 @@ internal class IosLocalNetworkNode(
                 type = SENDRIFT_SERVICE_TYPE_APPLE,
                 domain = "local.",
             )
+        val activeIdentity = currentIdentity()
         val txt = nw_txt_record_create_dictionary()
-        setTxt(txt, "id", identity.id)
-        setTxt(txt, "name", identity.name)
-        setTxt(txt, "os", identity.os.name)
+        setTxt(txt, "id", activeIdentity.id)
+        setTxt(txt, "name", activeIdentity.name)
+        setTxt(txt, "os", activeIdentity.os.name)
         setTxt(txt, "trusted", "false")
         setTxt(txt, "port", activeListenerPort.toString())
         findLocalWifiIpv4()?.let { ip -> setTxt(txt, "host", ip) }
@@ -328,6 +349,10 @@ class IosNwDiscoveryDriver internal constructor(
                 }
             }
         }
+
+    override fun updateLocalDeviceName(name: String) {
+        node.updateDeviceName(name)
+    }
 
     override suspend fun stop() {
         activeBrowser?.let { nw_browser_cancel(it) }

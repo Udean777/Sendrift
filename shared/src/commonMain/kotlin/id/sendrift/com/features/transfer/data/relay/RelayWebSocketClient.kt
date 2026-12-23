@@ -70,6 +70,7 @@ internal class RelayWebSocketClient(
     private val onBinaryMessage: suspend (ByteArray) -> Unit,
     private val onDisconnected: suspend () -> Unit,
     private val onRoomSwitched: () -> Unit,
+    private val identityProvider: () -> LocalDeviceIdentity = { identity },
 ) : RelayTransportLink {
     private val json = WebRelayProtocol.json
     private val httpClient =
@@ -144,6 +145,27 @@ internal class RelayWebSocketClient(
             status.value = RelayConnectionStatus.CONNECTING
         }
         roomSelection.value = RoomSelection(code)
+    }
+
+    fun sendRename(name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        val connection = activeConnection ?: return
+        if (connection.privateSession != null) return
+        parentScope.launch {
+            try {
+                sendMutex.withLock {
+                    if (activeConnection === connection) {
+                        val payload = json.encodeToString(WsRenameOutgoingDto(name = trimmed))
+                        connection.socket.send(Frame.Text(payload))
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                // Best-effort rename broadcast while connected
+            }
+        }
     }
 
     suspend fun ensureConnected() {
@@ -433,8 +455,9 @@ internal class RelayWebSocketClient(
     private fun buildTargetUrl(code: String?): String =
         URLBuilder(signalingUrl)
             .apply {
-                parameters.append("name", identity.name)
-                parameters.append("os", identity.os.name)
+                val currentIdentity = identityProvider()
+                parameters.append("name", currentIdentity.name)
+                parameters.append("os", currentIdentity.os.name)
                 parameters.append("transport", "relay")
                 parameters.remove("room")
                 if (code != null) parameters.append("room", code)
@@ -449,3 +472,9 @@ internal class RelayWebSocketClient(
         const val MAX_RECONNECT_BACKOFF_MS = 10_000L
     }
 }
+
+@Serializable
+private data class WsRenameOutgoingDto(
+    val type: String = "rename",
+    val name: String,
+)

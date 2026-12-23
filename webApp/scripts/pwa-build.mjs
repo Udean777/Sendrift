@@ -1,7 +1,14 @@
 import { createHash } from 'node:crypto';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 
-const assets = (await readdir('dist/_astro')).sort().map((name) => `/_astro/${name}`);
+const astroAssets = (await readdir('dist/_astro')).sort().map((name) => `/_astro/${name}`);
+let wasmAssets = [];
+try {
+  wasmAssets = (await readdir('dist/app-wasm')).sort().map((name) => `/app-wasm/${name}`);
+} catch {
+  // dist/app-wasm is optional in isolated Astro builds
+}
+const assets = [...astroAssets, ...wasmAssets];
 const [worker, shell, headers] = await Promise.all(
   ['dist/sw.js', 'dist/app/index.html', 'dist/_headers'].map((path) => readFile(path, 'utf8')),
 );

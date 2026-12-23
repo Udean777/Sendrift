@@ -74,6 +74,7 @@ internal class RelayOutgoingSessionSender(
     private val stallAckTimeoutMs: Long = DEFAULT_STALL_ACK_TIMEOUT_MS,
     private val flowWindowBytes: Long = RELAY_FLOW_WINDOW_BYTES,
     private val progressEmitIntervalMs: Long = RelayProgressThrottle.DEFAULT_PROGRESS_EMIT_INTERVAL_MS,
+    private val identityProvider: () -> LocalDeviceIdentity = { identity },
 ) {
     private val json = WebRelayProtocol.json
 
@@ -304,12 +305,13 @@ internal class RelayOutgoingSessionSender(
         approvalTimeoutMs: Long,
         responseDeferred: CompletableDeferred<WebWireResponse>,
     ): WebWireResponse? {
+        val currentIdentity = identityProvider()
         val offer =
             WebWireOffer(
                 sessionId = session.sessionId,
                 verificationCode = verificationCode,
-                senderName = identity.name,
-                senderOs = identity.os.name,
+                senderName = currentIdentity.name,
+                senderOs = currentIdentity.os.name,
                 items = session.items.map { it.toWebWireMeta() },
                 ackFlowControl = true,
             )

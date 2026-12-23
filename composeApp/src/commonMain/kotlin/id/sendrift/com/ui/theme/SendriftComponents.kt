@@ -1,0 +1,537 @@
+package id.sendrift.com.ui.theme
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.DisableSelection
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun SendriftLogoMark(
+    modifier: Modifier = Modifier,
+    size: Dp = 28.dp,
+    monochromeTint: Color? = null,
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val sx = w / 100f
+        val sy = h / 100f
+        val outlineColor = monochromeTint ?: Color(0xFF1A1238)
+        val mintColor = monochromeTint ?: Color(0xFF64F7DE)
+        val lavenderColor = monochromeTint ?: Color(0xFFA68BFF)
+
+        val bgBrush =
+            if (monochromeTint != null) {
+                Brush.verticalGradient(listOf(monochromeTint.copy(alpha = 0.16f), monochromeTint.copy(alpha = 0.28f)))
+            } else {
+                Brush.verticalGradient(
+                    0f to Color(0xFF6044E5),
+                    0.58f to Color(0xFF302085),
+                    1f to Color(0xFF171338),
+                )
+            }
+
+        drawRoundRect(
+            brush = bgBrush,
+            topLeft = Offset.Zero,
+            size = Size(w, h),
+            cornerRadius = CornerRadius(23f * sx, 23f * sy),
+        )
+        drawRoundRect(
+            color = Color(0x47DDD2FF),
+            topLeft = Offset(1.25f * sx, 1.25f * sy),
+            size = Size(97.5f * sx, 97.5f * sy),
+            cornerRadius = CornerRadius(21.75f * sx, 21.75f * sy),
+            style = Stroke(width = 2.4f * sx),
+        )
+
+        // Pulse arcs
+        drawArc(
+            color = mintColor,
+            startAngle = 142f,
+            sweepAngle = 76f,
+            useCenter = false,
+            topLeft = Offset(12f * sx, 13f * sy),
+            size = Size(76f * sx, 76f * sy),
+            style = Stroke(width = 3.0f * sx, cap = StrokeCap.Round),
+        )
+        drawArc(
+            color = mintColor,
+            startAngle = -38f,
+            sweepAngle = 76f,
+            useCenter = false,
+            topLeft = Offset(12f * sx, 13f * sy),
+            size = Size(76f * sx, 76f * sy),
+            style = Stroke(width = 3.0f * sx, cap = StrokeCap.Round),
+        )
+        drawArc(
+            color = lavenderColor,
+            startAngle = 144f,
+            sweepAngle = 72f,
+            useCenter = false,
+            topLeft = Offset(19f * sx, 20f * sy),
+            size = Size(62f * sx, 62f * sy),
+            style = Stroke(width = 2.6f * sx, cap = StrokeCap.Round),
+        )
+        drawArc(
+            color = lavenderColor,
+            startAngle = -36f,
+            sweepAngle = 72f,
+            useCenter = false,
+            topLeft = Offset(19f * sx, 20f * sy),
+            size = Size(62f * sx, 62f * sy),
+            style = Stroke(width = 2.6f * sx, cap = StrokeCap.Round),
+        )
+
+        // Antenna
+        drawLine(
+            color = outlineColor,
+            start = Offset(50f * sx, 22f * sy),
+            end = Offset(50f * sx, 33f * sy),
+            strokeWidth = 3.8f * sx,
+            cap = StrokeCap.Round,
+        )
+        drawCircle(
+            color = mintColor,
+            radius = 4.4f * sx,
+            center = Offset(50f * sx, 19.5f * sy),
+        )
+        drawCircle(
+            color = outlineColor,
+            radius = 4.4f * sx,
+            center = Offset(50f * sx, 19.5f * sy),
+            style = Stroke(width = 2.0f * sx),
+        )
+
+        // Ear pods
+        val earFill = Color(0xFFE6E0FF)
+        drawRoundRect(
+            color = earFill,
+            topLeft = Offset(23f * sx, 48.5f * sy),
+            size = Size(7.2f * sx, 14.5f * sy),
+            cornerRadius = CornerRadius(3.6f * sx, 3.6f * sy),
+        )
+        drawRoundRect(
+            color = outlineColor,
+            topLeft = Offset(23f * sx, 48.5f * sy),
+            size = Size(7.2f * sx, 14.5f * sy),
+            cornerRadius = CornerRadius(3.6f * sx, 3.6f * sy),
+            style = Stroke(width = 2.2f * sx),
+        )
+        drawRoundRect(
+            color = earFill,
+            topLeft = Offset(69.8f * sx, 48.5f * sy),
+            size = Size(7.2f * sx, 14.5f * sy),
+            cornerRadius = CornerRadius(3.6f * sx, 3.6f * sy),
+        )
+        drawRoundRect(
+            color = outlineColor,
+            topLeft = Offset(69.8f * sx, 48.5f * sy),
+            size = Size(7.2f * sx, 14.5f * sy),
+            cornerRadius = CornerRadius(3.6f * sx, 3.6f * sy),
+            style = Stroke(width = 2.2f * sx),
+        )
+
+        // Helmet shell
+        drawOval(
+            brush =
+                Brush.verticalGradient(
+                    0f to Color(0xFFFFFFFF),
+                    0.68f to Color(0xFFE4DEFF),
+                    1f to Color(0xFFC0B5F2),
+                    startY = 32f * sy,
+                    endY = 79f * sy,
+                ),
+            topLeft = Offset(26.5f * sx, 33f * sy),
+            size = Size(47f * sx, 45f * sy),
+        )
+        drawOval(
+            color = outlineColor,
+            topLeft = Offset(26.5f * sx, 33f * sy),
+            size = Size(47f * sx, 45f * sy),
+            style = Stroke(width = 2.6f * sx),
+        )
+
+        // Visor
+        drawRoundRect(
+            brush =
+                Brush.linearGradient(
+                    0f to Color(0xFF359A9B),
+                    0.48f to Color(0xFF1D3354),
+                    1f to Color(0xFF281852),
+                    start = Offset(34f * sx, 40f * sy),
+                    end = Offset(66f * sx, 70f * sy),
+                ),
+            topLeft = Offset(31.5f * sx, 40.5f * sy),
+            size = Size(37f * sx, 29.5f * sy),
+            cornerRadius = CornerRadius(14.5f * sx, 14.5f * sy),
+        )
+        drawRoundRect(
+            color = outlineColor,
+            topLeft = Offset(31.5f * sx, 40.5f * sy),
+            size = Size(37f * sx, 29.5f * sy),
+            cornerRadius = CornerRadius(14.5f * sx, 14.5f * sy),
+            style = Stroke(width = 2.4f * sx),
+        )
+
+        // Visor gloss
+        val glossPath =
+            Path().apply {
+                moveTo(35.8f * sx, 52.8f * sy)
+                cubicTo(36f * sx, 46.2f * sy, 39.8f * sx, 43.7f * sy, 44.2f * sx, 43.3f * sy)
+            }
+        drawPath(
+            path = glossPath,
+            color = Color(0xB8D8FFFA),
+            style = Stroke(width = 2.5f * sx, cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
+
+        // Neon eyes & smile
+        drawOval(
+            color = mintColor,
+            topLeft = Offset(39.3f * sx, 51.3f * sy),
+            size = Size(5.4f * sx, 7.4f * sy),
+        )
+        drawOval(
+            color = mintColor,
+            topLeft = Offset(55.3f * sx, 51.3f * sy),
+            size = Size(5.4f * sx, 7.4f * sy),
+        )
+        val smilePath =
+            Path().apply {
+                moveTo(45.2f * sx, 61.6f * sy)
+                cubicTo(46.8f * sx, 65.4f * sy, 53.2f * sx, 65.4f * sy, 54.8f * sx, 61.6f * sy)
+                cubicTo(51.8f * sx, 62.6f * sy, 48.2f * sx, 62.6f * sy, 45.2f * sx, 61.6f * sy)
+                close()
+            }
+        drawPath(smilePath, color = mintColor)
+    }
+}
+
+@Composable
+fun SectionTitle(
+    title: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = title,
+        modifier = modifier.semantics { heading() },
+        style = MaterialTheme.typography.headlineMedium,
+        color = MaterialTheme.colorScheme.onBackground,
+    )
+}
+
+@Composable
+fun SendriftCard(
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
+    borderColor: Color = SendriftThemeExtras.palette.border,
+    cornerRadius: Dp = 12.dp,
+    contentPadding: Dp = 16.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(cornerRadius),
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
+    ) {
+        Column(modifier = Modifier.padding(contentPadding), content = content)
+    }
+}
+
+@Composable
+fun StatusPill(
+    label: String,
+    containerColor: Color,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = null,
+) {
+    val reducedMotion = rememberReducedMotion()
+    val animatedContainer by animateColorAsState(
+        targetValue = containerColor,
+        animationSpec = SendriftMotion.colorSpec(reducedMotion),
+        label = "statusPillBg",
+    )
+    val animatedContent by animateColorAsState(
+        targetValue = contentColor,
+        animationSpec = SendriftMotion.colorSpec(reducedMotion),
+        label = "statusPillFg",
+    )
+    Row(
+        modifier =
+            modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(animatedContainer)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        leading?.invoke()
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = animatedContent,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+fun SendriftPillButton(
+    label: String,
+    background: Color,
+    foreground: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    borderColor: Color? = null,
+    hoverBackground: Color? = null,
+    enabled: Boolean = true,
+) {
+    val palette = SendriftThemeExtras.palette
+    val reducedMotion = rememberReducedMotion()
+    val interactionSource = remember { MutableInteractionSource() }
+    val hovered by interactionSource.collectIsHoveredAsState()
+    val pressed by interactionSource.collectIsPressedAsState()
+    val alpha = if (enabled) 1f else 0.56f
+
+    val isPrimary = background == MaterialTheme.colorScheme.primary || background == palette.terracotta
+    val isDanger = background == palette.dangerContainer || background == palette.danger
+    val isHoveredActive = enabled && hovered
+    val liftDp by animateDpAsState(
+        targetValue = if (isHoveredActive && !pressed && !isDanger && !reducedMotion) (-1).dp else 0.dp,
+        animationSpec = SendriftMotion.colorSpec(reducedMotion),
+        label = "sendriftPillBtnLift",
+    )
+    val shadowDp by animateDpAsState(
+        targetValue = if (isPrimary && isHoveredActive && !pressed) 10.dp else 0.dp,
+        animationSpec = SendriftMotion.colorSpec(reducedMotion),
+        label = "sendriftPillBtnShadow",
+    )
+
+    val resolvedHoverBg =
+        hoverBackground ?: when {
+            isDanger -> palette.danger
+            isPrimary -> lerp(background, Color.Black, 0.07f)
+            else -> lerp(palette.insetHover, Color.Black, 0.04f)
+        }
+    val targetBg =
+        when {
+            !enabled -> background.copy(alpha = alpha)
+            pressed && isDanger -> lerp(palette.danger, MaterialTheme.colorScheme.onSurface, 0.15f)
+            pressed && !isPrimary -> palette.insetHover
+            hovered -> resolvedHoverBg
+            else -> background
+        }
+    val animatedBg by animateColorAsState(
+        targetValue = targetBg,
+        animationSpec = SendriftMotion.colorSpec(reducedMotion),
+        label = "sendriftPillBtnBg",
+    )
+
+    val targetFg =
+        when {
+            !enabled -> foreground.copy(alpha = alpha)
+            isDanger && (hovered || pressed) -> palette.onDanger
+            else -> foreground
+        }
+    val animatedFg by animateColorAsState(
+        targetValue = targetFg,
+        animationSpec = SendriftMotion.colorSpec(reducedMotion),
+        label = "sendriftPillBtnFg",
+    )
+
+    val baseBorder =
+        borderColor ?: when {
+            isDanger -> palette.danger.copy(alpha = 0.35f)
+            else -> null
+        }
+    val targetBorder =
+        when {
+            !enabled -> baseBorder?.copy(alpha = alpha)
+            isDanger && (hovered || pressed) -> palette.danger
+            isPrimary && hovered -> lerp(background, Color.White, 0.24f)
+            !isPrimary && !isDanger && hovered ->
+                lerp(baseBorder ?: palette.controlBorder, MaterialTheme.colorScheme.onSurface, 0.32f)
+            else -> baseBorder
+        }
+    val animatedBorder by animateColorAsState(
+        targetValue = targetBorder ?: Color.Transparent,
+        animationSpec = SendriftMotion.colorSpec(reducedMotion),
+        label = "sendriftPillBtnBorder",
+    )
+
+    val shape = RoundedCornerShape(28.dp)
+    val hoverGradient =
+        if (isPrimary && isHoveredActive) {
+            Brush.verticalGradient(
+                0f to lerp(lerp(background, Color.White, 0.18f), Color.Black, 0.07f),
+                0.52f to lerp(background, Color.Black, 0.07f),
+                1f to lerp(lerp(background, Color.Black, 0.16f), Color.Black, 0.07f),
+            )
+        } else if (!isPrimary && !isDanger && isHoveredActive && !pressed) {
+            Brush.verticalGradient(
+                0f to lerp(lerp(palette.insetHover, MaterialTheme.colorScheme.onSurface, 0.09f), Color.Black, 0.04f),
+                1f to lerp(palette.insetHover, Color.Black, 0.04f),
+            )
+        } else {
+            null
+        }
+
+    Surface(
+        modifier =
+            modifier
+                .heightIn(min = 44.dp)
+                .graphicsLayer {
+                    translationY = liftDp.toPx()
+                }.then(
+                    if (shadowDp > 0.dp) {
+                        Modifier.shadow(
+                            elevation = shadowDp,
+                            shape = shape,
+                            ambientColor = background.copy(alpha = 0.65f),
+                            spotColor = background.copy(alpha = 0.65f),
+                        )
+                    } else {
+                        Modifier
+                    },
+                ).hoverable(interactionSource = interactionSource, enabled = enabled)
+                .sendriftInteractive(
+                    interactionSource = interactionSource,
+                    shape = shape,
+                    enabled = enabled,
+                    pressedScale = if (isDanger) 0.97f else 0.98f,
+                ).clip(shape)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = onClick,
+                ),
+        shape = shape,
+        color = if (hoverGradient != null) Color.Transparent else animatedBg,
+        border = if (targetBorder != null) BorderStroke(1.dp, animatedBorder) else null,
+    ) {
+        DisableSelection {
+            Row(
+                modifier =
+                    Modifier
+                        .then(if (hoverGradient != null) Modifier.background(hoverGradient) else Modifier)
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = animatedFg,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = animatedFg,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun SendriftCircleIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 44.dp,
+    iconSize: Dp = 18.dp,
+    enabled: Boolean = true,
+    containerColor: Color = SendriftThemeExtras.palette.tonalSurface,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    Surface(
+        modifier =
+            modifier
+                .size(size)
+                .sendriftInteractive(interactionSource, CircleShape, enabled = enabled)
+                .clip(CircleShape)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = onClick,
+                ),
+        shape = CircleShape,
+        color = containerColor,
+        border = BorderStroke(1.dp, SendriftThemeExtras.palette.border),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = if (enabled) contentColor else contentColor.copy(alpha = 0.45f),
+                modifier = Modifier.size(iconSize),
+            )
+        }
+    }
+}

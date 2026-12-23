@@ -5,9 +5,10 @@ These instructions apply to the entire Sendrift repository. Read them before edi
 ## Project map
 
 - `shared/src/commonMain`: platform-independent Kotlin domain, transfer rules, state, protocols, and coordination.
-- `shared/src/{androidMain,iosMain,jvmMain}`: implementations that need Android, Apple, or JVM APIs.
-- `androidApp`, `desktopApp`, `iosApp`: platform UI and application lifecycle code.
-- `webApp`: Astro public site and React-powered browser transfer workspace.
+- `shared/src/{androidMain,iosMain,jvmMain,wasmJsMain}`: implementations that need Android, Apple, JVM, or browser Wasm APIs.
+- `composeApp`: shared Compose Multiplatform UI, theme, resources, adaptive shell, and screens across Android, iOS, Desktop, and Web (`/app`).
+- `androidApp`, `desktopApp`, `iosApp`: thin platform hosts, packaging, and OS-specific lifecycle/notifications (including iOS Live Activities).
+- `webApp`: Astro static public/SEO site and `/app` shell mounting the `:composeApp` Wasm bundle.
 - `webSignaling`: TypeScript Cloudflare Worker and Durable Objects.
 - `docs/ARCHITECTURE.md`: architecture, module map, protocol flows, and CI overview. Read the relevant sections before changing these areas.
 
@@ -29,7 +30,7 @@ Keep changes focused on the requested behavior. Preserve existing architecture a
 
 - Use `.astro` components for static pages and shared site structure. Astro components render HTML without a browser runtime by default; keep public content static unless it needs client interaction.
 - Use React islands only for interactive UI. Choose the least eager `client:*` directive that meets the interaction requirement. The transfer workspace currently uses `client:load` because it is the primary interactive app; do not change that without checking startup behavior and user experience.
-- Keep browser transfer and signaling logic out of presentational components where practical. Follow existing boundaries in `src/lib/transfer`, `src/lib/webrtc`, and `src/lib/storage`; avoid duplicating protocol rules in UI code.
+- Keep browser transfer and signaling logic in Kotlin (`:shared` `wasmJsMain` and `:composeApp` `wasmJsMain`), not duplicated in Astro/TypeScript. Keep `webApp` focused on static SEO pages, PWA/service-worker shell, and the `/app` Wasm mount.
 - Treat network messages, URL parameters, browser storage, and other runtime data as untrusted. TypeScript types do not validate runtime input; parse and validate data at the boundary before using it.
 - Preserve the existing strict TypeScript settings and Astro checks. Avoid `any`, non-null assertions, and broad casts unless the boundary is understood and the reason is clear. Model optional and failure states explicitly.
 - Keep server/build-time values separate from browser-exposed `PUBLIC_*` values. Never put secrets in client code or public environment variables.

@@ -19,6 +19,7 @@ enum class UpdatePlatform {
     LINUX,
     ANDROID,
     IOS,
+    WEB,
 }
 
 sealed interface UpdateResult {
@@ -198,7 +199,7 @@ class UpdateChecker(
                 UpdatePlatform.WINDOWS -> "Sendrift-v$version-Windows-x64.exe"
                 UpdatePlatform.LINUX -> "Sendrift-v$version-Linux-x64.deb"
                 UpdatePlatform.ANDROID -> "Sendrift-latest.apk"
-                UpdatePlatform.IOS -> return null
+                UpdatePlatform.IOS, UpdatePlatform.WEB -> return null
             }
         return assets.firstOrNull { it.name == expectedName }
     }

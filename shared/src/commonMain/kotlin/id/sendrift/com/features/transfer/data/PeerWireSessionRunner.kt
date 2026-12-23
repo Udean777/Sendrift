@@ -95,6 +95,7 @@ internal class PeerWireSessionRunner(
     private val ioTimeoutMs: Long = DEFAULT_IO_TIMEOUT_MS,
     private val progressEmitIntervalChunks: Int = DEFAULT_PROGRESS_EMIT_INTERVAL_CHUNKS,
     private val clockMs: () -> Long = ::currentTimeMillis,
+    private val identityProvider: () -> LocalDeviceIdentity = { identity },
 ) {
     fun runOutgoing(
         session: TransferSession,
@@ -116,11 +117,12 @@ internal class PeerWireSessionRunner(
             try {
                 onRegister(session.sessionId, transport)
                 registered = true
+                val currentIdentity = identityProvider()
                 val offer =
                     session.toWireOffer(
-                        senderId = identity.id,
-                        senderName = identity.name,
-                        senderOs = identity.os,
+                        senderId = currentIdentity.id,
+                        senderName = currentIdentity.name,
+                        senderOs = currentIdentity.os,
                         senderPort = senderPort,
                         verificationCode = verificationCode,
                     )

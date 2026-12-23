@@ -252,6 +252,7 @@ private fun SendriftAction.toTransferIntentOrNull(): TransferIntent? =
         SendriftAction.StartDiscovery -> TransferIntent.StartDiscovery
         SendriftAction.StopDiscovery -> TransferIntent.StopDiscovery
         SendriftAction.RefreshDiscovery -> TransferIntent.RefreshDiscovery
+        is SendriftAction.UpdateDeviceName -> TransferIntent.UpdateDeviceName(name)
         is SendriftAction.SetRelayRoom -> TransferIntent.SetRelayRoom(code)
         SendriftAction.CreateRelayInvite -> TransferIntent.CreateRelayInvite
         is SendriftAction.PrepareSendFiles -> TransferIntent.PrepareOutgoingTransfer(peer, items)

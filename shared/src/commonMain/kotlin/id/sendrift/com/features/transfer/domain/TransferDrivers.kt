@@ -13,6 +13,8 @@ interface LocalDiscoveryDriver {
     fun discoverPeers(): Flow<List<PeerDevice>>
 
     suspend fun stop()
+
+    fun updateLocalDeviceName(name: String) {}
 }
 
 data class ChunkProgress(

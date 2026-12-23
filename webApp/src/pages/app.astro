@@ -1,7 +1,6 @@
 ---
 import '@/styles/workspace.css';
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { SendriftWebApp } from '@/components/app/shell/SendriftWebApp';
 import { DEFAULT_SITE_URL, buildBreadcrumbListJsonLd } from '@/lib/seo';
 
 const siteBase = Astro.site ?? new URL(DEFAULT_SITE_URL);
@@ -22,13 +21,148 @@ const signalingUrl = import.meta.env.PUBLIC_SIGNALING_URL || 'ws://localhost:878
   jsonLd={breadcrumbSchema}
   workspace
 >
+  <h1 class="sr-only">Sendrift Web</h1>
+
   <noscript>
     <div class="mx-auto my-8 max-w-3xl rounded-2xl border border-[var(--sr-border)] bg-[var(--sr-surface)] p-6 text-sm text-[var(--sr-ink)]">
-      Enable JavaScript in a browser that supports WebRTC to use Sendrift Web. You can also <a href="/download" class="font-semibold text-[var(--sr-primary)] underline">get the Sendrift app</a>.
+      Enable JavaScript and WebAssembly in a modern browser to use Sendrift Web. You can also <a href="/download" class="font-semibold text-[var(--sr-primary)] underline">get the Sendrift app</a>.
     </div>
   </noscript>
 
-  <SendriftWebApp client:load signalingUrl={signalingUrl} />
+  <div id="sendrift-app-root" class="relative min-h-[calc(100dvh-4rem)] w-full">
+    <div
+      id="sendrift-app-loading"
+      role="status"
+      aria-live="polite"
+      class="flex min-h-[calc(100dvh-4rem)] items-center justify-center p-6 transition-opacity duration-200"
+    >
+      <div class="w-full max-w-sm rounded-2xl border border-[var(--sr-border)] bg-[var(--sr-surface)] p-7 text-center shadow-sm">
+        <div class="relative mx-auto mb-5 flex h-16 w-16 items-center justify-center">
+          <span
+            aria-hidden="true"
+            class="sr-loading-pulse absolute inset-0 rounded-full bg-[var(--sr-primary-container)]"
+          ></span>
+          <span
+            aria-hidden="true"
+            class="relative flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--sr-border)] bg-[var(--sr-surface-variant)] text-[var(--sr-primary)]"
+          >
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2v4" />
+              <path d="M12 18v4" />
+              <path d="M4.93 4.93l2.83 2.83" />
+              <path d="M16.24 16.24l2.83 2.83" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </span>
+        </div>
+
+        <p class="font-mono text-[11px] font-medium tracking-[0.08em] text-[var(--sr-primary)] uppercase">
+          Initializing WebAssembly
+        </p>
+        <h2 class="mt-1.5 text-lg font-semibold tracking-tight text-[var(--sr-ink)]">
+          Opening Sendrift Web
+        </h2>
+        <p class="mt-1 text-xs leading-relaxed text-[var(--sr-muted)]">
+          Local-first encrypted transfer workspace. No sign-up or cloud storage.
+        </p>
+
+        <div class="mt-5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--sr-primary-container)]">
+          <div class="sr-loading-bar h-full w-1/2 rounded-full bg-[var(--sr-primary)]"></div>
+        </div>
+
+        <div id="sendrift-app-error" class="mt-4 hidden rounded-xl border border-[var(--sr-danger)]/30 bg-[var(--sr-danger-container)] p-3 text-xs text-[var(--sr-on-danger-container)]">
+          Failed to load the WebAssembly runtime.
+          <button
+            id="sendrift-reload-btn"
+            type="button"
+            class="ml-1 font-semibold underline"
+          >
+            Reload
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <style>
+    @keyframes sr-radar-pulse {
+      0% { transform: scale(0.85); opacity: 0.85; }
+      70% { transform: scale(1.28); opacity: 0; }
+      100% { transform: scale(1.28); opacity: 0; }
+    }
+
+    @keyframes sr-indeterminate {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(220%); }
+    }
+
+    .sr-loading-pulse {
+      animation: sr-radar-pulse 1.8s var(--sr-ease-out) infinite;
+    }
+
+    .sr-loading-bar {
+      animation: sr-indeterminate 1.3s ease-in-out infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .sr-loading-pulse,
+      .sr-loading-bar {
+        animation: none;
+      }
+      .sr-loading-bar {
+        width: 100%;
+        opacity: 0.45;
+      }
+    }
+  </style>
+
+  <script is:inline define:vars={{ signalingUrl }}>
+    window.__SENDRIFT_SIGNALING_URL__ = signalingUrl;
+
+    (function () {
+      var root = document.getElementById('sendrift-app-root');
+      var loading = document.getElementById('sendrift-app-loading');
+      var errorBox = document.getElementById('sendrift-app-error');
+      var reloadBtn = document.getElementById('sendrift-reload-btn');
+
+      if (reloadBtn) {
+        reloadBtn.addEventListener('click', function () {
+          window.location.reload();
+        });
+      }
+
+      if (errorBox) {
+        window.addEventListener(
+          'error',
+          function (event) {
+            if (event.target && event.target.id === 'sendrift-wasm-script') {
+              errorBox.classList.remove('hidden');
+            }
+          },
+          true,
+        );
+      }
+
+      if (!root || !loading) return;
+
+      var observer = new MutationObserver(function () {
+        if (root.querySelector('canvas')) {
+          loading.style.opacity = '0';
+          setTimeout(function () {
+            loading.remove();
+          }, 200);
+          observer.disconnect();
+        }
+      });
+      observer.observe(root, { childList: true, subtree: true });
+    })();
+  </script>
+  <script
+    id="sendrift-wasm-script"
+    is:inline
+    defer
+    src="/app-wasm/composeApp.js"
+  ></script>
 </BaseLayout>
 
 <script>

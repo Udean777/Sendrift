@@ -41,10 +41,18 @@ class AndroidNsdDiscoveryDriver(
     private val context: Context,
     private val identity: LocalDeviceIdentity? = null,
     private val listeningPortProvider: () -> Int = { SENDRIFT_DEFAULT_PORT },
+    private val identityProvider: (() -> LocalDeviceIdentity)? = null,
+    private val onUpdateDeviceName: (String) -> Unit = {},
 ) : LocalDiscoveryDriver {
     private var activeStopAction: (() -> Unit)? = null
-    private val localIdentity: LocalDeviceIdentity by lazy {
+    private val initialIdentity: LocalDeviceIdentity by lazy {
         identity ?: loadOrCreateAndroidDeviceIdentity(context)
+    }
+
+    private fun currentIdentity(): LocalDeviceIdentity = identityProvider?.invoke() ?: initialIdentity
+
+    override fun updateLocalDeviceName(name: String) {
+        onUpdateDeviceName(name)
     }
 
     override fun discoverPeers(): Flow<List<PeerDevice>> =
@@ -60,7 +68,7 @@ class AndroidNsdDiscoveryDriver(
             val session =
                 NsdSessionController(
                     nsdManager = nsdManager,
-                    localIdentity = localIdentity,
+                    localIdentity = currentIdentity(),
                     listeningPortProvider = listeningPortProvider,
                     scope = this,
                     onPeersChanged = { snapshot -> trySend(snapshot) },
@@ -128,6 +136,8 @@ private class NsdSessionController(
     private val onRestartRequested: () -> Unit,
     private val onFatalError: (Throwable) -> Unit,
 ) {
+    private fun currentIdentity(): LocalDeviceIdentity = localIdentity
+
     private val peersLock = Any()
     private val peersByServiceName = LinkedHashMap<String, PeerDevice>()
     private val resolveQueue = Channel<NsdServiceInfo>(Channel.UNLIMITED)
@@ -305,7 +315,7 @@ private class NsdSessionController(
             isSelfDiscoveredPeer(
                 serviceName = serviceName,
                 txtAttributes = txt,
-                localDeviceId = localIdentity.id,
+                localDeviceId = currentIdentity().id,
                 registeredServiceName = registeredServiceName.get(),
             )
         ) {
@@ -382,13 +392,14 @@ private class NsdSessionController(
 
     private fun buildAdvertisingServiceInfo(): NsdServiceInfo {
         val portValue = listeningPortProvider().takeIf { it > 0 } ?: SENDRIFT_DEFAULT_PORT
+        val activeIdentity = currentIdentity()
         return NsdServiceInfo().apply {
-            serviceName = "Sendrift-${localIdentity.id.take(8)}"
+            serviceName = "Sendrift-${activeIdentity.id.take(8)}"
             serviceType = SENDRIFT_SERVICE_TYPE_ANDROID
             port = portValue
-            setAttribute("id", localIdentity.id)
-            setAttribute("name", localIdentity.name)
-            setAttribute("os", localIdentity.os.name)
+            setAttribute("id", activeIdentity.id)
+            setAttribute("name", activeIdentity.name)
+            setAttribute("os", activeIdentity.os.name)
             setAttribute("trusted", "false")
             setAttribute("port", portValue.toString())
             findLocalSiteIpv4()?.let { ip -> setAttribute("host", ip) }

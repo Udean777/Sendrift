@@ -26,9 +26,15 @@ import javax.jmdns.ServiceListener
 internal class JvmLocalDiscoveryDriver(
     private val identity: LocalDeviceIdentity,
     private val transport: JvmPeerSessionTransport,
+    private val identityProvider: () -> LocalDeviceIdentity = { identity },
+    private val onUpdateDeviceName: (String) -> Unit = {},
 ) : LocalDiscoveryDriver {
     private val registration = Mutex()
     private val active = AtomicReference<Job?>()
+
+    override fun updateLocalDeviceName(name: String) {
+        onUpdateDeviceName(name)
+    }
 
     override fun discoverPeers(): Flow<List<PeerDevice>> =
         callbackFlow {
@@ -37,14 +43,15 @@ internal class JvmLocalDiscoveryDriver(
                 active.set(job)
                 val instances = mutableListOf<JmDNS>()
                 val peers = mutableMapOf<Pair<Inet4Address, String>, PeerDevice>()
+                val currentIdentity = identityProvider()
                 val attributes =
                     mapOf(
-                        "id" to identity.id,
-                        "name" to identity.name,
-                        "os" to identity.os.name,
+                        "id" to currentIdentity.id,
+                        "name" to currentIdentity.name,
+                        "os" to currentIdentity.os.name,
                         "trusted" to "false",
                     )
-                val serviceName = "Sendrift-${identity.id}"
+                val serviceName = "Sendrift-${currentIdentity.id}"
                 var lastFailure: IOException? = null
                 try {
                     val port = transport.startServer()

@@ -241,7 +241,7 @@ dev:
 check:
 	cd webSignaling && bun run typecheck && bun run test && HOME=/tmp bunx wrangler deploy --env="" --dry-run --outdir dist
 	cd webApp && ASTRO_TELEMETRY_DISABLED=1 bun run typecheck && bun run test && ASTRO_TELEMETRY_DISABLED=1 bun run build && bun run verify:seo
-	./gradlew ktlintCheck :shared:testAndroidHostTest :shared:jvmTest :androidApp:lintDebug :androidApp:assembleDebug :desktopApp:compileKotlinJvm --no-daemon
+	./gradlew ktlintCheck :shared:testAndroidHostTest :shared:jvmTest :composeApp:jvmTest :androidApp:lintDebug :androidApp:assembleDebug :desktopApp:compileKotlinJvm --no-daemon
 
 hooks:
 	git config core.hooksPath .githooks

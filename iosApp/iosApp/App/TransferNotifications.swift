@@ -178,7 +178,10 @@ final class TransferNotifications: NSObject, UIApplicationDelegate, UNUserNotifi
         notifiedOfferID = sessionID
         let content = UNMutableNotificationContent()
         content.title = "Incoming Sendrift transfer"
-        let summary = "\(offer.session.peer.name) · \(TransferDisplayHelpers.itemSummary(offer.session.items))"
+        let itemSummary = offer.session.items.count == 1
+            ? offer.session.items[0].fileName
+            : "\(offer.session.items.count) items"
+        let summary = "\(offer.session.peer.name) · \(itemSummary)"
         content.body = offer.verificationCode.isEmpty ? summary : "\(summary) · Code \(offer.verificationCode)"
         content.categoryIdentifier = Self.offerCategory
         content.userInfo = ["sessionId": sessionID]
@@ -236,8 +239,9 @@ final class TransferNotifications: NSObject, UIApplicationDelegate, UNUserNotifi
             let deadline = pending.expiresAtMs > 0 ? Date(timeIntervalSince1970: Double(pending.expiresAtMs) / 1_000) : nil
             return (pending.session.sessionId, .init(title: "Waiting for approval", progress: nil), deadline)
         case .transferring(let active):
-            let progress = TransferDisplayHelpers.totalBytes(active.session.items) > 0
-                ? Int(100 * TransferDisplayHelpers.progress(active.session.items)) : nil
+            let total = active.session.items.reduce(Int64(0)) { $0 + max(0, $1.sizeBytes) }
+            let done = active.session.items.reduce(Int64(0)) { $0 + min(max(0, $1.bytesTransferred), max(0, $1.sizeBytes)) }
+            let progress = total > 0 ? Int(100 * (Double(done) / Double(total))) : nil
             let title = active.session.isIncoming ? "Receiving with Sendrift" : "Sending with Sendrift"
             return (active.session.sessionId, .init(title: title, progress: progress), nil)
         case .paused(let paused):

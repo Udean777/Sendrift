@@ -4,12 +4,11 @@ import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import id.sendrift.com.core.database.SendriftDatabase
 import id.sendrift.com.core.database.Transfer_history
+import id.sendrift.com.core.time.platformIoDispatcher
 import id.sendrift.com.core.util.parseEnumOrDefault
 import id.sendrift.com.features.transfer.domain.DeviceOS
 import id.sendrift.com.features.transfer.domain.TransferItemKind
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -135,7 +134,7 @@ interface TransferHistoryRepository {
 
 class SqlDelightTransferHistoryRepository(
     database: SendriftDatabase,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val ioDispatcher: CoroutineDispatcher = platformIoDispatcher,
 ) : TransferHistoryRepository {
     private val queries = database.sendriftDatabaseQueries
 

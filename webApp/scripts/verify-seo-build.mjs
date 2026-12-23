@@ -67,10 +67,10 @@ const appH1Count = (appHtml.match(/<h1\b/g) || []).length;
 assert(appH1Count === 1, `app/index.html must have exactly 1 <h1>, found ${appH1Count}`);
 assert(/<link rel="canonical" href="https?:\/\/[^"]+">/.test(appHtml), 'app/index.html missing canonical link');
 assert(appHtml.includes('type="application/ld+json"'), 'app/index.html missing JSON-LD structured data');
-assert(appHtml.includes('astro-island'), 'app/index.html missing <astro-island>');
+assert(appHtml.includes('id="sendrift-app-root"'), 'app/index.html missing #sendrift-app-root mount point');
 assert(
-  /_astro\/SendriftWebApp\.[^"]+\.js/.test(appHtml),
-  'app/index.html missing SendriftWebApp client island bundle',
+  appHtml.includes('/app-wasm/composeApp.js'),
+  'app/index.html missing Compose Wasm bundle (/app-wasm/composeApp.js)',
 );
 
 const sitemap = readDistFile('sitemap-0.xml');

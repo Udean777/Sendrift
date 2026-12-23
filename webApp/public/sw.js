@@ -58,7 +58,7 @@ self.addEventListener('fetch', (event) => {
 
   if (event.request.method !== 'GET') return;
 
-  if (url.pathname.startsWith('/_astro/')) {
+  if (url.pathname.startsWith('/_astro/') || url.pathname.startsWith('/app-wasm/')) {
     event.respondWith((async () => {
       const cache = await caches.open(SHELL_CACHE);
       return (await cache.match(event.request)) ?? fetch(event.request);
