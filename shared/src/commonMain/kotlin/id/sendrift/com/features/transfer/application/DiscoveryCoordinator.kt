@@ -1,4 +1,4 @@
-package id.sendrift.com.features.transfer.presentation
+package id.sendrift.com.features.transfer.application
 
 import id.sendrift.com.features.transfer.domain.DiscoveryPermissionDeniedException
 import id.sendrift.com.features.transfer.domain.DiscoveryStatus

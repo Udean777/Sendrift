@@ -1,27 +1,29 @@
 package id.sendrift.com.features.transfer
 
-import id.sendrift.com.core.network.SendriftSyncApi
-import id.sendrift.com.core.network.SyncOperationDto
-import id.sendrift.com.core.network.SyncPushResponse
-import id.sendrift.com.core.network.TransferHistoryDto
-import id.sendrift.com.core.sync.InMemoryPendingSyncQueue
-import id.sendrift.com.core.sync.OfflineSyncEngine
-import id.sendrift.com.features.transfer.data.TransferHistoryRecord
-import id.sendrift.com.features.transfer.data.TransferHistoryRepository
-import id.sendrift.com.features.transfer.data.TransferRecordStatus
+import id.sendrift.com.features.transfer.application.TransferStateMachine
+import id.sendrift.com.features.transfer.application.sync.OfflineSyncEngine
+import id.sendrift.com.features.transfer.application.sync.PendingSyncOperation
+import id.sendrift.com.features.transfer.application.sync.SendriftSyncApi
+import id.sendrift.com.features.transfer.application.sync.SyncHistoryRecord
+import id.sendrift.com.features.transfer.application.sync.SyncPushResult
+import id.sendrift.com.features.transfer.data.sync.InMemoryPendingSyncQueue
 import id.sendrift.com.features.transfer.domain.ChunkProgress
 import id.sendrift.com.features.transfer.domain.ChunkStreamTransport
 import id.sendrift.com.features.transfer.domain.DeviceOS
 import id.sendrift.com.features.transfer.domain.LocalDiscoveryDriver
 import id.sendrift.com.features.transfer.domain.PeerDevice
+import id.sendrift.com.features.transfer.domain.RelayConnectionStatus
+import id.sendrift.com.features.transfer.domain.TransferHistoryRecord
+import id.sendrift.com.features.transfer.domain.TransferHistoryRepository
 import id.sendrift.com.features.transfer.domain.TransferItem
+import id.sendrift.com.features.transfer.domain.TransferRecordStatus
 import id.sendrift.com.features.transfer.domain.TransferSession
 import id.sendrift.com.features.transfer.domain.TransferState
 import id.sendrift.com.features.transfer.presentation.SendriftAction
 import id.sendrift.com.features.transfer.presentation.SendriftTransferStore
 import id.sendrift.com.features.transfer.presentation.SendriftUiEvent
+import id.sendrift.com.features.transfer.presentation.SendriftUiState
 import id.sendrift.com.features.transfer.presentation.SyncUiState
-import id.sendrift.com.features.transfer.presentation.TransferStateMachine
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +52,17 @@ class SendriftTransferStoreTest {
             port = 53317,
             isTrusted = true,
         )
+
+    @Test
+    fun relayStatusUsesDiscoveredPeerRoutes() {
+        val connected = SendriftUiState(relayConnectionStatus = RelayConnectionStatus.CONNECTED)
+        val relayPeer = peerMac.copy(id = "relay-peer", isRelay = true)
+
+        assertEquals("Relay connected. Waiting for devices…", connected.relayStatusText)
+        assertEquals("Relay connected. Waiting for devices…", connected.copy(discoveredPeers = listOf(peerMac)).relayStatusText)
+        assertEquals("Relay connected", connected.copy(discoveredPeers = listOf(relayPeer)).relayStatusText)
+        assertEquals("Relay connected", connected.copy(discoveredPeers = listOf(peerMac, relayPeer)).relayStatusText)
+    }
 
     private class FakeHistoryRepo : TransferHistoryRepository {
         private val records = MutableStateFlow<Map<String, TransferHistoryRecord>>(emptyMap())
@@ -83,18 +96,18 @@ class SendriftTransferStoreTest {
     private class FakeSyncApi(
         private val failure: Throwable? = null,
     ) : SendriftSyncApi {
-        val pushed = mutableListOf<SyncOperationDto>()
+        val pushed = mutableListOf<PendingSyncOperation>()
 
-        override suspend fun pushOperations(operations: List<SyncOperationDto>): SyncPushResponse {
+        override suspend fun pushOperations(operations: List<PendingSyncOperation>): SyncPushResult {
             failure?.let { throw it }
             pushed.addAll(operations)
-            return SyncPushResponse(
+            return SyncPushResult(
                 acceptedOperationIds = operations.map { it.operationId },
                 serverTimestampMs = 99_000L,
             )
         }
 
-        override suspend fun fetchHistorySince(sinceTimestampMs: Long): List<TransferHistoryDto> {
+        override suspend fun fetchHistorySince(sinceTimestampMs: Long): List<SyncHistoryRecord> {
             failure?.let { throw it }
             return emptyList()
         }

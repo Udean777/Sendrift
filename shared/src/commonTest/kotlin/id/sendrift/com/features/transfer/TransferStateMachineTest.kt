@@ -1,9 +1,7 @@
 package id.sendrift.com.features.transfer
 
+import id.sendrift.com.features.transfer.application.TransferStateMachine
 import id.sendrift.com.features.transfer.data.ChunkedLoopbackTransport
-import id.sendrift.com.features.transfer.data.TransferHistoryRecord
-import id.sendrift.com.features.transfer.data.TransferHistoryRepository
-import id.sendrift.com.features.transfer.data.TransferRecordStatus
 import id.sendrift.com.features.transfer.domain.ChunkProgress
 import id.sendrift.com.features.transfer.domain.ChunkStreamTransport
 import id.sendrift.com.features.transfer.domain.DeviceOS
@@ -18,13 +16,15 @@ import id.sendrift.com.features.transfer.domain.PeerSessionTransport
 import id.sendrift.com.features.transfer.domain.RelayConnectionStatus
 import id.sendrift.com.features.transfer.domain.RelayDiscovery
 import id.sendrift.com.features.transfer.domain.TransferEndKind
+import id.sendrift.com.features.transfer.domain.TransferHistoryRecord
+import id.sendrift.com.features.transfer.domain.TransferHistoryRepository
 import id.sendrift.com.features.transfer.domain.TransferIntent
 import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.TransferItemKind
+import id.sendrift.com.features.transfer.domain.TransferRecordStatus
 import id.sendrift.com.features.transfer.domain.TransferSession
 import id.sendrift.com.features.transfer.domain.TransferState
 import id.sendrift.com.features.transfer.domain.createTextTransferItem
-import id.sendrift.com.features.transfer.presentation.TransferStateMachine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -185,6 +185,13 @@ class TransferStateMachineTest {
                 object : RelayDiscovery {
                     override val connectionStatus = MutableStateFlow(RelayConnectionStatus.CONNECTED)
 
+                    override fun normalizeRoomCode(rawCode: String): String? =
+                        when (rawCode) {
+                            " ab12cd " -> "AB12CD"
+                            "https://example.test/app#invite=opaque" -> "opaque"
+                            else -> null
+                        }
+
                     override fun switchRoom(code: String?) {
                         roomChanges.add(code)
                     }
@@ -206,24 +213,67 @@ class TransferStateMachineTest {
 
             machine.dispatch(TransferIntent.SetRelayRoom(" ab12cd "))
             assertEquals(listOf("AB12CD"), roomChanges.toList())
+            machine.dispatch(TransferIntent.SetRelayRoom("https://example.test/app#invite=opaque"))
+            assertEquals(listOf("AB12CD", "opaque"), roomChanges.toList())
+            assertEquals("opaque", machine.relayRoom.value.code)
             machine.dispatch(TransferIntent.PrepareOutgoingTransfer(samplePeer, listOf(sampleItem)))
             val transfer = assertIs<TransferState.ConfirmingSend>(machine.state.value)
             machine.dispatch(TransferIntent.SetRelayRoom(null))
             runCurrent()
-            assertEquals("AB12CD", machine.relayRoom.value.code)
-            assertEquals(listOf("AB12CD"), roomChanges.toList())
+            assertEquals("opaque", machine.relayRoom.value.code)
+            assertEquals(listOf("AB12CD", "opaque"), roomChanges.toList())
             assertTrue(machine.relayRoom.value.pending != null)
 
             machine.dispatch(TransferIntent.ConfirmOutgoingTransfer(transfer.session.sessionId))
             runCurrent()
 
             assertIs<TransferState.Completed>(machine.state.value)
-            assertEquals(listOf("AB12CD", null), roomChanges.toList())
+            assertEquals(listOf("AB12CD", "opaque", null), roomChanges.toList())
             assertEquals(null, machine.relayRoom.value.code)
             assertEquals(null, machine.relayRoom.value.pending)
             assertEquals(listOf(samplePeer), machine.cachedPeers.value)
             assertEquals(1, discovery.startCount)
             assertEquals(0, discovery.stopCount)
+        }
+
+    @Test
+    fun `rename refreshes active discovery and applies the current name when discovery restarts`() =
+        runTest {
+            val advertisedNames = mutableListOf<String>()
+            val discovery =
+                object : LocalDiscoveryDriver {
+                    private var localName = "Original"
+
+                    override fun discoverPeers(): Flow<List<PeerDevice>> =
+                        flow {
+                            advertisedNames.add(localName)
+                            emit(emptyList())
+                            awaitCancellation()
+                        }
+
+                    override suspend fun stop() = Unit
+
+                    override fun updateLocalDeviceName(name: String) {
+                        localName = name
+                    }
+                }
+            val machine = TransferStateMachine(discovery, FakeTransport(), backgroundScope)
+
+            machine.dispatch(TransferIntent.StartDiscovery)
+            runCurrent()
+            machine.dispatch(TransferIntent.UpdateDeviceName(" Renamed "))
+            runCurrent()
+            assertEquals(listOf("Original", "Renamed"), advertisedNames)
+
+            machine.dispatch(TransferIntent.StopDiscovery)
+            runCurrent()
+            machine.dispatch(TransferIntent.UpdateDeviceName("Next name"))
+            runCurrent()
+            assertEquals(listOf("Original", "Renamed"), advertisedNames)
+
+            machine.dispatch(TransferIntent.StartDiscovery)
+            runCurrent()
+            assertEquals(listOf("Original", "Renamed", "Next name"), advertisedNames)
         }
 
     @Test

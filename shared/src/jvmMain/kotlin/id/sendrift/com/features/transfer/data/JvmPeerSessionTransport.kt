@@ -5,6 +5,7 @@ import id.sendrift.com.features.transfer.domain.IncomingServerEvent
 import id.sendrift.com.features.transfer.domain.LocalDeviceIdentity
 import id.sendrift.com.features.transfer.domain.OutgoingTransferEvent
 import id.sendrift.com.features.transfer.domain.PeerSessionTransport
+import id.sendrift.com.features.transfer.domain.SENDRIFT_DEFAULT_PORT
 import id.sendrift.com.features.transfer.domain.TransferSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart

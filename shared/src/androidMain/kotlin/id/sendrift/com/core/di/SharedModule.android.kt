@@ -4,11 +4,11 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import id.sendrift.com.core.database.DatabaseDriverFactory
-import id.sendrift.com.core.sync.OfflineSyncEngine
+import id.sendrift.com.features.transfer.application.TransferStateMachine
+import id.sendrift.com.features.transfer.application.sync.OfflineSyncEngine
 import id.sendrift.com.features.transfer.data.LocalDiscoveryDriverFactory
-import id.sendrift.com.features.transfer.data.TransferHistoryRepository
+import id.sendrift.com.features.transfer.domain.TransferHistoryRepository
 import id.sendrift.com.features.transfer.presentation.SendriftTransferStore
-import id.sendrift.com.features.transfer.presentation.TransferStateMachine
 import id.sendrift.com.features.update.UpdateChecker
 import org.koin.core.Koin
 

@@ -1,10 +1,6 @@
-package id.sendrift.com.features.transfer.presentation
+package id.sendrift.com.features.transfer.application
 
-import id.sendrift.com.core.sync.OfflineSyncEngine
-import id.sendrift.com.features.transfer.data.TransferHistoryRepository
-import id.sendrift.com.features.transfer.data.TransferRecordStatus
-import id.sendrift.com.features.transfer.data.generateVerificationCode
-import id.sendrift.com.features.transfer.data.relay.PrivateRelayInvitation
+import id.sendrift.com.features.transfer.application.sync.OfflineSyncEngine
 import id.sendrift.com.features.transfer.domain.ChunkStreamTransport
 import id.sendrift.com.features.transfer.domain.DiscoveryStatus
 import id.sendrift.com.features.transfer.domain.LocalDiscoveryDriver
@@ -14,10 +10,13 @@ import id.sendrift.com.features.transfer.domain.RelayConnectionStatus
 import id.sendrift.com.features.transfer.domain.RelayDiscovery
 import id.sendrift.com.features.transfer.domain.TransferEndKind
 import id.sendrift.com.features.transfer.domain.TransferEndNotice
+import id.sendrift.com.features.transfer.domain.TransferHistoryRepository
 import id.sendrift.com.features.transfer.domain.TransferIntent
 import id.sendrift.com.features.transfer.domain.TransferItem
+import id.sendrift.com.features.transfer.domain.TransferRecordStatus
 import id.sendrift.com.features.transfer.domain.TransferSession
 import id.sendrift.com.features.transfer.domain.TransferState
+import id.sendrift.com.features.transfer.domain.generateVerificationCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -187,11 +186,9 @@ class TransferStateMachine(
     }
 
     private fun setRelayRoom(rawCode: String?) {
-        if (relayDiscovery == null) return
-        val trimmed = rawCode?.trim()
-        val invitation = trimmed?.let(PrivateRelayInvitation::parse)
-        val code = invitation?.format() ?: trimmed?.uppercase()
-        if (code != null && invitation == null && !code.matches(Regex("[A-Z0-9]{6}"))) {
+        val discovery = relayDiscovery ?: return
+        val code = rawCode?.let(discovery::normalizeRoomCode)
+        if (rawCode != null && code == null) {
             _messages.trySend("Enter a private invitation link or a 6-character room code.")
             return
         }

@@ -6,6 +6,7 @@ import id.sendrift.com.features.transfer.domain.LocalDeviceIdentity
 import id.sendrift.com.features.transfer.domain.LocalDiscoveryDriver
 import id.sendrift.com.features.transfer.domain.PeerDevice
 import id.sendrift.com.features.transfer.domain.PeerSessionTransport
+import id.sendrift.com.features.transfer.domain.SENDRIFT_DEFAULT_PORT
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.CPointerVar
 import kotlinx.cinterop.ExperimentalForeignApi

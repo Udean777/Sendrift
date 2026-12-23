@@ -17,6 +17,7 @@ import id.sendrift.com.features.transfer.domain.DeviceOS
 import id.sendrift.com.features.transfer.domain.LocalDeviceIdentity
 import id.sendrift.com.features.transfer.domain.LocalDiscoveryDriver
 import id.sendrift.com.features.transfer.domain.PeerDevice
+import id.sendrift.com.features.transfer.domain.SENDRIFT_DEFAULT_PORT
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel

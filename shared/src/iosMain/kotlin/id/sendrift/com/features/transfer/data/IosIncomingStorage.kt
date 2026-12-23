@@ -1,6 +1,7 @@
 package id.sendrift.com.features.transfer.data
 
 import id.sendrift.com.features.transfer.domain.TransferItem
+import id.sendrift.com.features.transfer.domain.sanitizeReceivedFileName
 import id.sendrift.com.features.transfer.domain.sanitizeRelativePath
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi

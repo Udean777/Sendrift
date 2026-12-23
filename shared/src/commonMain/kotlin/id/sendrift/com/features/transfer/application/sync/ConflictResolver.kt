@@ -1,7 +1,6 @@
-package id.sendrift.com.core.sync
+package id.sendrift.com.features.transfer.application.sync
 
-import id.sendrift.com.core.network.TransferHistoryDto
-import id.sendrift.com.features.transfer.data.TransferHistoryRecord
+import id.sendrift.com.features.transfer.domain.TransferHistoryRecord
 
 enum class ConflictResolutionStrategy {
     LAST_WRITE_WINS,
@@ -23,7 +22,7 @@ interface ConflictResolver {
     fun resolve(
         local: TransferHistoryRecord,
         localUpdatedAt: Long,
-        remote: TransferHistoryDto,
+        remote: SyncHistoryRecord,
     ): ConflictOutcome
 }
 
@@ -33,7 +32,7 @@ class DefaultConflictResolver(
     override fun resolve(
         local: TransferHistoryRecord,
         localUpdatedAt: Long,
-        remote: TransferHistoryDto,
+        remote: SyncHistoryRecord,
     ): ConflictOutcome =
         when (strategy) {
             ConflictResolutionStrategy.SERVER_WINS -> ConflictOutcome.KeepServer(remote.toDomain())

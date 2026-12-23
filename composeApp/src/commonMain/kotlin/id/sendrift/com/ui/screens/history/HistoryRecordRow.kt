@@ -23,9 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import id.sendrift.com.features.transfer.data.HistoryEntryGroup
-import id.sendrift.com.features.transfer.data.TransferRecordStatus
 import id.sendrift.com.features.transfer.domain.TransferItemKind
+import id.sendrift.com.features.transfer.domain.TransferRecordStatus
+import id.sendrift.com.features.transfer.presentation.HistoryEntryGroup
 import id.sendrift.com.features.transfer.presentation.displayLabel
 import id.sendrift.com.features.transfer.presentation.formatBytes
 import id.sendrift.com.ui.components.InlineTextContentCard

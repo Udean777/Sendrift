@@ -22,6 +22,9 @@ interface RelayDiscovery {
     val connectionStatus: StateFlow<RelayConnectionStatus>
     val privateRelayEnabled: StateFlow<Boolean>? get() = null
 
+    /** Returns the canonical room selection, or null when the input is invalid. */
+    fun normalizeRoomCode(rawCode: String): String?
+
     fun switchRoom(code: String?)
 
     suspend fun createPrivateInvite(): RelayInvitation? = null

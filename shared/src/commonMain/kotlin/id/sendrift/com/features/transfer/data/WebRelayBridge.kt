@@ -78,6 +78,8 @@ internal class WebRelayBridge(
 
     override suspend fun createPrivateInvite(): RelayInvitation = wsClient.createPrivateInvite()
 
+    override fun normalizeRoomCode(rawCode: String): String? = WebRelayProtocol.normalizeRoomCode(rawCode)
+
     override fun switchRoom(code: String?) {
         wsClient.switchRoom(code)
     }

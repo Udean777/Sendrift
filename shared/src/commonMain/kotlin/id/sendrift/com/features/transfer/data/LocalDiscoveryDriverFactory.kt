@@ -6,10 +6,10 @@ import id.sendrift.com.features.transfer.domain.LocalDeviceIdentity
 import id.sendrift.com.features.transfer.domain.LocalDiscoveryDriver
 import id.sendrift.com.features.transfer.domain.PeerDevice
 import id.sendrift.com.features.transfer.domain.PeerSessionTransport
+import id.sendrift.com.features.transfer.domain.SENDRIFT_DEFAULT_PORT
 
 const val SENDRIFT_SERVICE_TYPE_ANDROID = "_sendrift._tcp."
 const val SENDRIFT_SERVICE_TYPE_APPLE = "_sendrift._tcp"
-const val SENDRIFT_DEFAULT_PORT = 53317
 
 @Suppress("EXPECT_ACTUAL_CLASSIFIERS_ARE_IN_BETA_WARNING")
 expect class LocalDiscoveryDriverFactory {

@@ -1,13 +1,11 @@
 package id.sendrift.com.features.transfer.presentation
 
-import id.sendrift.com.features.transfer.data.HistoryEntryGroup
-import id.sendrift.com.features.transfer.data.TransferHistoryRecord
-import id.sendrift.com.features.transfer.data.TransferRecordStatus
-import id.sendrift.com.features.transfer.data.WebRelayProtocol
 import id.sendrift.com.features.transfer.domain.DiscoveryStatus
 import id.sendrift.com.features.transfer.domain.PeerDevice
 import id.sendrift.com.features.transfer.domain.RelayConnectionStatus
+import id.sendrift.com.features.transfer.domain.TransferHistoryRecord
 import id.sendrift.com.features.transfer.domain.TransferItem
+import id.sendrift.com.features.transfer.domain.TransferRecordStatus
 import id.sendrift.com.features.transfer.domain.TransferSession
 import id.sendrift.com.features.transfer.domain.TransferState
 
@@ -58,7 +56,7 @@ data class SendriftUiState(
                 RelayConnectionStatus.INVITATION_UNAVAILABLE -> "Private invitation expired, was already used, or is unavailable."
                 RelayConnectionStatus.ROOM_CODE_UNAVAILABLE -> "This relay requires a private invitation."
                 RelayConnectionStatus.CONNECTED ->
-                    if (discoveredPeers.any { WebRelayProtocol.isRelayPeerHost(it.host) }) {
+                    if (discoveredPeers.any { it.isRelay }) {
                         "Relay connected"
                     } else {
                         "Relay connected. Waiting for devices…"

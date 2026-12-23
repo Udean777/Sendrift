@@ -36,8 +36,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import id.sendrift.com.features.transfer.data.TransferHistoryRecord
-import id.sendrift.com.features.transfer.data.TransferRecordStatus
+import id.sendrift.com.features.transfer.domain.TransferHistoryRecord
+import id.sendrift.com.features.transfer.domain.TransferRecordStatus
 import id.sendrift.com.features.transfer.domain.TransferState
 import id.sendrift.com.features.transfer.presentation.SendriftAction
 import id.sendrift.com.features.transfer.presentation.formatBytes
@@ -134,11 +134,8 @@ internal fun ActiveTransferContent(
         }
 
     val visibleRecent =
-        remember(recentRecords, transferState) {
-            val completedId = (transferState as? TransferState.Completed)?.session?.sessionId
-            recentRecords
-                .filter { completedId == null || it.sessionId != completedId }
-                .take(5)
+        remember(recentRecords) {
+            recentRecords.take(5)
         }
 
     val activeSection: @Composable () -> Unit = {
@@ -285,7 +282,7 @@ internal fun ActiveTransferContent(
         RecentTransfersPanel(
             records = visibleRecent,
             totalCount = recentRecords.size,
-            fallbackRecent = recent?.takeIf { transferState !is TransferState.Completed },
+            fallbackRecent = recent,
             onNavigateHistory = onNavigateToHistory,
         )
     }

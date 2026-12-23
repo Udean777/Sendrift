@@ -1,11 +1,14 @@
 package id.sendrift.com.features.transfer.data
 
 import id.sendrift.com.features.transfer.domain.DeviceOS
+import id.sendrift.com.features.transfer.domain.MAX_TRANSFER_INLINE_TEXT_BYTES
 import id.sendrift.com.features.transfer.domain.PeerDevice
+import id.sendrift.com.features.transfer.domain.SENDRIFT_DEFAULT_PORT
 import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.domain.TransferSession
-import id.sendrift.com.features.transfer.domain.protectReservedFileName
+import id.sendrift.com.features.transfer.domain.sanitizePeerDisplayName
+import id.sendrift.com.features.transfer.domain.sanitizeReceivedFileName
 import id.sendrift.com.features.transfer.domain.sanitizeRelativePath
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -25,7 +28,7 @@ internal object PeerWireProtocol {
     const val DECISION_BUSY = "BUSY"
 
     const val MAX_FRAME_BYTES = 2 * 1024 * 1024
-    const val MAX_INLINE_TEXT_BYTES = 256 * 1024L
+    const val MAX_INLINE_TEXT_BYTES = MAX_TRANSFER_INLINE_TEXT_BYTES
 
     val json =
         Json {
@@ -182,19 +185,6 @@ internal data class WireSessionAck(
     val bytesReceived: Long,
 )
 
-internal fun generateVerificationCode(sessionId: String): String {
-    val hash = sessionId.hashCode().toUInt().toInt()
-    val positive = kotlin.math.abs(hash % 10_000)
-    return positive.toString().padStart(4, '0')
-}
-
-internal fun sanitizePeerDisplayName(raw: String): String =
-    raw
-        .filter { it.code >= 32 && it.code != 127 }
-        .trim()
-        .take(48)
-        .ifBlank { "Nearby Device" }
-
 internal fun isValidWireId(value: String): Boolean =
     value.isNotBlank() &&
         value.length <= 1024 &&
@@ -243,21 +233,6 @@ internal fun WireTransferOffer.isValid(): Boolean {
         total += item.sizeBytes
         true
     }
-}
-
-internal fun sanitizeReceivedFileName(rawName: String): String {
-    val leaf = rawName.substringAfterLast('/').substringAfterLast('\\').trim()
-    val cleaned =
-        buildString(leaf.length) {
-            for (ch in leaf) {
-                when {
-                    ch == '\u0000' || ch.code < 32 || ch.code == 127 -> append('_')
-                    ch in setOf('/', '\\', ':', '*', '?', '"', '<', '>', '|') -> append('_')
-                    else -> append(ch)
-                }
-            }
-        }.trim('.', ' ')
-    return cleaned.takeIf { it.isNotBlank() && it != ".." && it != "." }?.take(180)?.let(::protectReservedFileName) ?: "sendrift_file"
 }
 
 internal fun WireTransferOffer.toIncomingSession(remoteHost: String): TransferSession =

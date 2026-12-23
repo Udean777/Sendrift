@@ -1,9 +1,9 @@
 package id.sendrift.com.features.transfer
 
-import id.sendrift.com.features.transfer.data.SENDRIFT_DEFAULT_PORT
 import id.sendrift.com.features.transfer.data.isSelfDiscoveredPeer
 import id.sendrift.com.features.transfer.data.parseDiscoveredPeer
 import id.sendrift.com.features.transfer.domain.DeviceOS
+import id.sendrift.com.features.transfer.domain.SENDRIFT_DEFAULT_PORT
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

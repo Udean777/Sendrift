@@ -440,8 +440,7 @@ internal class RelayWebSocketClient(
         URLBuilder(signalingUrl).apply {
             require(
                 protocol == URLProtocol.WSS ||
-                    protocol == URLProtocol.WS &&
-                    (host == "localhost" || host == "127.0.0.1"),
+                    (protocol == URLProtocol.WS && isLocalRelayHost(host)),
             )
             encodedPath = path
             parameters.clear()
@@ -449,6 +448,24 @@ internal class RelayWebSocketClient(
             if (pair != null) parameters.append("pair", pair)
             if (connection != null) parameters.append("connection", connection)
         }
+
+    private fun isLocalRelayHost(rawHost: String): Boolean {
+        val host =
+            rawHost
+                .trim()
+                .lowercase()
+                .removePrefix("[")
+                .removeSuffix("]")
+        if (host == "localhost" || host == "127.0.0.1" || host == "::1" || host.endsWith(".local")) {
+            return true
+        }
+        val octets = host.split('.').mapNotNull { it.toIntOrNull() }
+        if (octets.size != 4 || octets.any { it !in 0..255 }) return false
+        val (a, b) = octets[0] to octets[1]
+        return a == 10 ||
+            (a == 192 && b == 168) ||
+            (a == 172 && b in 16..31)
+    }
 
     private fun isActiveConnection(room: RoomSelection): Boolean = parentScope.isActive && roomSelection.value === room
 

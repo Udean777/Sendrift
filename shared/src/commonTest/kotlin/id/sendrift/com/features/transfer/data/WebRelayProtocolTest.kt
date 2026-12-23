@@ -80,8 +80,27 @@ class WebRelayProtocolTest {
         assertEquals("Web", DeviceOS.WEB.displayLabel())
         val webPeer = WsPeerSummaryDto(peerId = "abc", name = "Chrome Browser", os = "WEB").toPeerDevice()
         assertEquals(DeviceOS.WEB, webPeer.os)
-        assertTrue(WebRelayProtocol.isRelayPeerHost(webPeer.host))
+        assertTrue(webPeer.isRelay)
         assertEquals("abc", WebRelayProtocol.extractRelayPeerId(webPeer.host))
+        assertEquals(
+            WebRelayProtocol.json.encodeToString(PeerDevice.serializer(), webPeer.copy(isRelay = false)),
+            WebRelayProtocol.json.encodeToString(PeerDevice.serializer(), webPeer),
+        )
+    }
+
+    @Test
+    fun roomSelectionNormalizesCodesAndExistingInvitationLinks() {
+        val token = "A".repeat(43)
+        val invite = "SD2.00000000-0000-0000-0000-000000000001.$token.$token"
+
+        assertEquals("AB12CD", WebRelayProtocol.normalizeRoomCode(" ab12cd "))
+        assertEquals(invite, WebRelayProtocol.normalizeRoomCode(invite))
+        assertEquals(invite, WebRelayProtocol.normalizeRoomCode(" https://custom.example/app#invite=$invite "))
+        assertEquals(invite, WebRelayProtocol.normalizeRoomCode("#invite=$invite"))
+        assertEquals(invite, WebRelayProtocol.normalizeRoomCode("sendrift://join#invite=$invite"))
+        assertNull(WebRelayProtocol.normalizeRoomCode(" "))
+        assertNull(WebRelayProtocol.normalizeRoomCode("invalid"))
+        assertNull(WebRelayProtocol.normalizeRoomCode("https://custom.example/other#invite=$invite"))
     }
 
     @Test

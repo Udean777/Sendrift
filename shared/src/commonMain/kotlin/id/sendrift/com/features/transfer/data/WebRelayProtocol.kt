@@ -1,11 +1,14 @@
 package id.sendrift.com.features.transfer.data
 
 import id.sendrift.com.core.util.parseEnumOrDefault
+import id.sendrift.com.features.transfer.data.relay.PrivateRelayInvitation
 import id.sendrift.com.features.transfer.domain.DeviceOS
 import id.sendrift.com.features.transfer.domain.PeerDevice
 import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.domain.TransferSession
+import id.sendrift.com.features.transfer.domain.sanitizePeerDisplayName
+import id.sendrift.com.features.transfer.domain.sanitizeReceivedFileName
 import id.sendrift.com.features.transfer.domain.sanitizeRelativePath
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -24,6 +27,14 @@ internal object WebRelayProtocol {
             ignoreUnknownKeys = true
             encodeDefaults = true
         }
+
+    private val roomCodePattern = Regex("[A-Z0-9]{6}")
+
+    fun normalizeRoomCode(rawCode: String): String? {
+        val trimmed = rawCode.trim()
+        return PrivateRelayInvitation.parse(trimmed)?.format()
+            ?: trimmed.uppercase().takeIf(roomCodePattern::matches)
+    }
 
     fun isRelayPeerHost(host: String): Boolean = host.startsWith(WS_PEER_HOST_PREFIX)
 
@@ -212,6 +223,7 @@ internal fun WsPeerSummaryDto.toPeerDevice(): PeerDevice =
         host = "$WS_PEER_HOST_PREFIX$peerId",
         port = 0,
         isTrusted = false,
+        isRelay = true,
     )
 
 internal fun TransferItem.toWebWireMeta(): WebWireItemMeta =
@@ -235,6 +247,7 @@ internal fun WebWireOffer.toIncomingTransferSession(fromPeerId: String): Transfe
                 host = "$WS_PEER_HOST_PREFIX$fromPeerId",
                 port = 0,
                 isTrusted = false,
+                isRelay = true,
             ),
         items =
             items.map { item ->
