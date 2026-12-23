@@ -10,7 +10,7 @@ Change those values in code. Update this guide when a design rule or platform be
 
 | Platform | Theme and typography | Layout and motion |
 | --- | --- | --- |
-| Web | [Global styles](webApp/src/styles/global.css) | [Workspace styles](webApp/src/styles/workspace.css), [app shell](webApp/src/components/app/shell/SendriftWebApp.tsx), [motion](webApp/src/styles/motion.css) |
+| Web | [Global styles](webApp/src/styles/global.css) | [Workspace styles](webApp/src/styles/workspace.css), [app page](webApp/src/pages/app.astro), [Compose Wasm UI](composeApp/src/commonMain/kotlin/id/sendrift/com/ui/SendriftApp.kt), [motion](webApp/src/styles/motion.css) |
 | Android | [Compose theme](androidApp/src/main/kotlin/id/sendrift/com/ui/SendriftTheme.kt) | [App shell](androidApp/src/main/kotlin/id/sendrift/com/ui/SendriftApp.kt), [snackbar](androidApp/src/main/kotlin/id/sendrift/com/ui/SendriftSnackbar.kt) |
 | Desktop | [Compose theme](desktopApp/src/jvmMain/kotlin/id/sendrift/com/desktop/ui/DesktopTheme.kt) | [App shell](desktopApp/src/jvmMain/kotlin/id/sendrift/com/desktop/ui/DesktopApp.kt), [motion](desktopApp/src/jvmMain/kotlin/id/sendrift/com/desktop/ui/DesktopMotion.kt) |
 | iOS and iPadOS | [SwiftUI theme](iosApp/iosApp/Theme/SendriftTheme.swift) | [Adaptive shell](iosApp/iosApp/App/ContentView.swift), [motion](iosApp/iosApp/Theme/SendriftMotion.swift) |

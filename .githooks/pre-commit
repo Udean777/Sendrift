@@ -36,8 +36,8 @@ elif command -v ggshield >/dev/null 2>&1; then
   ggshield secret scan pre-commit
 fi
 
-# 3. KMP / Android / Desktop Kotlin lint
-if printf '%s\n' "$STAGED_FILES" | grep -qE '^(shared|androidApp|desktopApp|gradle)/|\.(kt|kts)$|^(build\.gradle\.kts|settings\.gradle\.kts|gradle\.properties|\.editorconfig)$'; then
+# 3. KMP / Compose Multiplatform / Android / Desktop Kotlin lint
+if printf '%s\n' "$STAGED_FILES" | grep -qE '^(shared|composeApp|androidApp|desktopApp|gradle)/|\.(kt|kts)$|^(build\.gradle\.kts|settings\.gradle\.kts|gradle\.properties|\.editorconfig)$'; then
   echo "🟣 Running Kotlin lint (./gradlew ktlintCheck)..."
   ./gradlew ktlintCheck
 fi
