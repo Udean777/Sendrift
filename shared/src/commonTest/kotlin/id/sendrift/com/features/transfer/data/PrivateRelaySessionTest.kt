@@ -7,6 +7,8 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 class PrivateRelaySessionTest {
     @Test
@@ -26,4 +28,18 @@ class PrivateRelaySessionTest {
             assertContentEquals(message, guest.open(hostId, packet))
             assertFailsWith<IllegalArgumentException> { guest.open(hostId, packet) }
         }
+
+    @Test
+    fun rejectsUnexpectedInvitationLocations() {
+        val pairId = "00000000-0000-0000-0000-000000000001"
+        val key = "A".repeat(43)
+        val invite = "SD2.$pairId.$key.$key"
+        assertNotNull(PrivateRelayInvitation.parse(invite))
+        assertNotNull(PrivateRelayInvitation.parse("https://custom.example/app#invite=$invite"))
+        assertNotNull(PrivateRelayInvitation.parse("#invite=$invite"))
+        assertNull(PrivateRelayInvitation.parse("javascript:foo#invite=$invite"))
+        assertNull(PrivateRelayInvitation.parse("file:///app#invite=$invite"))
+        assertNull(PrivateRelayInvitation.parse("https://custom.example/other#invite=$invite"))
+        assertNull(PrivateRelayInvitation.parse("https://user@custom.example/app#invite=$invite"))
+    }
 }

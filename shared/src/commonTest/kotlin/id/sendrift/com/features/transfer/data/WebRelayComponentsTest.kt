@@ -13,6 +13,7 @@ import id.sendrift.com.features.transfer.domain.PeerOfferOutcome
 import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.domain.TransferSession
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -136,10 +138,25 @@ class WebRelayComponentsTest {
 
             transport.awaitControlType("OFFER")
             sender.handleResponse(
+                "other-peer",
+                WebWireResponse(sessionId = session.sessionId, decision = "ACCEPTED"),
+            )
+            sender.handleResponse(
+                "peer-web",
+                WebWireResponse(sessionId = "other-session", decision = "ACCEPTED"),
+            )
+            runCurrent()
+            assertTrue(transport.binaryFrames.isEmpty())
+            assertEquals(listOf("OFFER"), transport.controlMessages.map { it.second["type"]?.jsonPrimitive?.content })
+            sender.handleResponse(
                 "peer-web",
                 WebWireResponse(sessionId = session.sessionId, decision = "ACCEPTED", ackFlowControl = false),
             )
             transport.awaitControlCount("FILE_END", 2)
+            sender.handleSessionAck("other-peer", WebWireSessionAck(sessionId = session.sessionId))
+            sender.handleSessionAck("peer-web", WebWireSessionAck(sessionId = "other-session"))
+            runCurrent()
+            assertFalse(eventsDeferred.isCompleted)
             sender.handleSessionAck("peer-web", WebWireSessionAck(sessionId = session.sessionId))
 
             val events = eventsDeferred.await()
@@ -303,6 +320,7 @@ class WebRelayComponentsTest {
             val receivedEvents = mutableListOf<IncomingServerEvent>()
             val collector = launch { manager.observeIncomingEvents().collect { receivedEvents.add(it) } }
             runCurrent()
+            runCurrent()
 
             val offer1 =
                 WebWireOffer(
@@ -344,6 +362,314 @@ class WebRelayComponentsTest {
             runCurrent()
             assertTrue(receivedEvents.any { it is IncomingServerEvent.RemoteCancelled && it.sessionId == "in-1" })
             assertTrue(receivedEvents.any { it is IncomingServerEvent.ReceiveFailed && it.sessionId == "in-2" })
+            collector.cancel()
+        }
+
+    @Test
+    fun incomingRelayWritesOnlyAfterApprovalAndAcknowledgesOneCompletion() =
+        runTest {
+            val target = FakeIncomingItemTarget()
+            val transport = FakeRelayTransportLink()
+            val storage = FakePlatformTransferStorage(incomingTargets = ArrayDeque(listOf(target)))
+            val manager = RelayIncomingSessionManager(storage, transport, this)
+            val offer =
+                WebWireOffer(
+                    sessionId = "approval-boundary",
+                    verificationCode = "1234",
+                    senderName = "Peer",
+                    senderOs = "WEB",
+                    items = listOf(WebWireItemMeta("file", "report.bin", "application/octet-stream", 1L)),
+                )
+            val start = WebWireFileEvent(type = "FILE_START", sessionId = offer.sessionId, itemId = "file")
+            val end = start.copy(type = "FILE_END")
+
+            manager.handleOffer("peer", offer) { false }
+            manager.handleFileStart("peer", start)
+            manager.handleBinaryChunk("peer", "file", byteArrayOf(1))
+            manager.handleFileEnd("peer", end)
+            runCurrent()
+            assertTrue(target.written.isEmpty())
+            assertFalse(target.committed)
+            assertTrue(transport.controlMessages.isEmpty())
+
+            manager.respondToOffer(sessionId = offer.sessionId, accept = true, busy = false, reason = null)
+            manager.handleFileStart("peer", start)
+            manager.handleBinaryChunk("peer", "file", byteArrayOf(2))
+            manager.handleFileEnd("peer", end)
+            manager.handleFileEnd("peer", end)
+
+            assertEquals(2.toByte(), target.written.single().single())
+            assertTrue(target.committed)
+            assertEquals(1, transport.controlMessages.count { it.second["type"]?.jsonPrimitive?.content == "SESSION_ACK" })
+        }
+
+    @Test
+    fun cancellationWaitsForAnInFlightWriteBeforeAbortingTheTarget() =
+        runTest {
+            val enteredWrite = CompletableDeferred<Unit>()
+            val order = mutableListOf<String>()
+            val target =
+                object : IncomingItemTarget {
+                    override suspend fun writeChunk(bytes: ByteArray) {
+                        enteredWrite.complete(Unit)
+                        try {
+                            CompletableDeferred<Unit>().await()
+                        } finally {
+                            order.add("write stopped")
+                        }
+                    }
+
+                    override suspend fun commit(): IncomingTargetResult = error("Cancelled target must remain uncommitted")
+
+                    override suspend fun abort() {
+                        order.add("aborted")
+                    }
+                }
+            val storage =
+                object : PlatformTransferStorage by FakePlatformTransferStorage() {
+                    override suspend fun openIncomingTarget(item: TransferItem): IncomingItemTarget = target
+                }
+            val manager = RelayIncomingSessionManager(storage, FakeRelayTransportLink(), this)
+            val offer =
+                WebWireOffer(
+                    sessionId = "write-cancel",
+                    verificationCode = "1234",
+                    senderName = "Peer",
+                    senderOs = "WEB",
+                    items = listOf(WebWireItemMeta("file", "report.bin", "application/octet-stream", 2L)),
+                )
+            manager.handleOffer("peer", offer) { false }
+            manager.respondToOffer(sessionId = offer.sessionId, accept = true, busy = false, reason = null)
+            manager.handleFileStart("peer", WebWireFileEvent(type = "FILE_START", sessionId = offer.sessionId, itemId = "file"))
+            manager.handleBinaryChunk("peer", "file", byteArrayOf(1))
+            enteredWrite.await()
+
+            assertTrue(manager.handleRemoteCancel("peer", offer.sessionId, "Cancelled"))
+            assertEquals(listOf("write stopped", "aborted"), order)
+        }
+
+    @Test
+    fun outgoingSenderBoundsReadsAndFailsWhenSourceFileGrowsOrShrinks() =
+        runTest {
+            for (actualSize in listOf(8_192, 2_048)) {
+                val transport = FakeRelayTransportLink()
+                val storage = FakePlatformTransferStorage(outgoingBytes = mapOf("file-1" to ByteArray(actualSize) { 5 }))
+                val sender =
+                    RelayOutgoingSessionSender(
+                        identity = testIdentity(),
+                        storage = storage,
+                        transport = transport,
+                    )
+                val session =
+                    TransferSession(
+                        sessionId = "sess-size-$actualSize",
+                        peer = testRelayPeer("peer-web"),
+                        items =
+                            listOf(
+                                TransferItem(
+                                    id = "file-1",
+                                    fileName = "mutated.bin",
+                                    mimeType = "application/octet-stream",
+                                    sizeBytes = 4_096L,
+                                    localUri = "file:///mutated.bin",
+                                ),
+                            ),
+                        isIncoming = false,
+                    )
+
+                val eventsDeferred =
+                    async {
+                        sender
+                            .sendOfferAndStream(
+                                session = session,
+                                verificationCode = "123456",
+                                approvalTimeoutMs = 5_000L,
+                                chunkSizeBytes = 4_096,
+                            ).toList()
+                    }
+
+                transport.awaitControlType("OFFER")
+                sender.handleResponse(
+                    "peer-web",
+                    WebWireResponse(sessionId = session.sessionId, decision = "ACCEPTED", ackFlowControl = false),
+                )
+
+                val events = eventsDeferred.await()
+                val terminated = events.last() as OutgoingTransferEvent.Terminated
+                val failed = terminated.outcome as PeerOfferOutcome.Failed
+                assertTrue(failed.message.contains("changed during transfer"))
+                assertEquals(0, transport.controlMessages.count { it.second["type"]?.jsonPrimitive?.content == "FILE_END" })
+                assertEquals(1, transport.controlMessages.count { it.second["type"]?.jsonPrimitive?.content == "CANCEL" })
+                assertTrue(transport.binaryFrames.size <= 1)
+            }
+        }
+
+    @Test
+    fun incomingManagerTimesOutAndAbortsWhenApprovedTransferStallsIdle() =
+        runTest {
+            val transport = FakeRelayTransportLink()
+            val target = FakeIncomingItemTarget()
+            val storage = FakePlatformTransferStorage(incomingTargets = ArrayDeque(listOf(target)))
+            val mutex = Mutex()
+            val manager =
+                RelayIncomingSessionManager(
+                    storage = storage,
+                    transport = transport,
+                    parentScope = this,
+                    sessionMutex = mutex,
+                    idleTimeoutMs = 100L,
+                )
+
+            val receivedEvents = mutableListOf<IncomingServerEvent>()
+            val collector = launch { manager.observeIncomingEvents().collect { receivedEvents.add(it) } }
+            runCurrent()
+            val offer =
+                WebWireOffer(
+                    sessionId = "sess-idle-timeout",
+                    verificationCode = "1234",
+                    senderName = "Web Peer",
+                    senderOs = "WEB",
+                    items = listOf(WebWireItemMeta("file-1", "stalled.bin", "application/octet-stream", 100L)),
+                )
+
+            manager.handleOffer("peer-web", offer) { false }
+            manager.respondToOffer(sessionId = offer.sessionId, accept = true, busy = false, reason = null)
+            manager.handleFileStart("peer-web", WebWireFileEvent(type = "FILE_START", sessionId = offer.sessionId, itemId = "file-1"))
+            manager.handleBinaryChunk("peer-web", "file-1", byteArrayOf(1, 2, 3))
+            runCurrent()
+
+            advanceTimeBy(250L)
+            runCurrent()
+
+            assertTrue(target.aborted)
+            assertFalse(target.committed)
+            assertFalse(mutex.withLock { manager.hasActiveSessionLocked() })
+            val failed = receivedEvents.filterIsInstance<IncomingServerEvent.ReceiveFailed>().single()
+            assertTrue(failed.message.contains("timed out", ignoreCase = true))
+            assertTrue(transport.controlMessages.any { it.second["type"]?.jsonPrimitive?.content == "CANCEL" })
+            collector.cancel()
+        }
+
+    @Test
+    fun incomingOfferIgnoresExtraMassAssignmentFieldsAndForcesIncomingUntrustedDefaults() =
+        runTest {
+            val transport = FakeRelayTransportLink()
+            val storage = FakePlatformTransferStorage()
+            val manager = RelayIncomingSessionManager(storage, transport, this)
+            val receivedEvents = mutableListOf<IncomingServerEvent>()
+            val collector = launch { manager.observeIncomingEvents().collect { receivedEvents.add(it) } }
+            runCurrent()
+
+            val rawOffer =
+                WebRelayProtocol.json.parseToJsonElement(
+                    """
+                    {
+                      "type": "OFFER",
+                      "sessionId": "mass-assign-sess",
+                      "verificationCode": "1234",
+                      "senderName": "Attacker",
+                      "senderOs": "WEB",
+                      "isIncoming": false,
+                      "isTrusted": true,
+                      "fromPeerId": "spoofed-peer",
+                      "items": [
+                        {
+                          "id": "item-1",
+                          "fileName": "note.txt",
+                          "mimeType": "text/plain",
+                          "sizeBytes": 4,
+                          "kind": "TEXT",
+                          "bytesTransferred": 4,
+                          "textContent": "spoofed-inline-text"
+                        }
+                      ]
+                    }
+                    """.trimIndent(),
+                )
+            val offer = WebRelayProtocol.json.decodeFromJsonElement(WebWireOffer.serializer(), rawOffer)
+            manager.handleOffer("real-peer-id", offer) { false }
+            runCurrent()
+
+            val event = receivedEvents.filterIsInstance<IncomingServerEvent.OfferReceived>().single()
+            assertTrue(event.session.isIncoming)
+            assertFalse(event.session.peer.isTrusted)
+            assertEquals("ws:real-peer-id", event.session.peer.id)
+            val receivedItem = event.session.items.single()
+            assertEquals(0L, receivedItem.bytesTransferred)
+            assertNull(receivedItem.textContent)
+            collector.cancel()
+        }
+
+    @Test
+    fun staleBinaryChunkFromSamePeerWithReusedItemIdDoesNotCorruptNextSession() =
+        runTest {
+            val transport = FakeRelayTransportLink()
+            val target1 = FakeIncomingItemTarget()
+            val target2 = FakeIncomingItemTarget()
+            val storage = FakePlatformTransferStorage(incomingTargets = ArrayDeque(listOf(target1, target2)))
+            val manager = RelayIncomingSessionManager(storage, transport, this)
+            val receivedEvents = mutableListOf<IncomingServerEvent>()
+            val collector = launch { manager.observeIncomingEvents().collect { receivedEvents.add(it) } }
+            runCurrent()
+
+            val offer1 =
+                WebWireOffer(
+                    sessionId = "sess-1",
+                    verificationCode = "1234",
+                    senderName = "Web Peer",
+                    senderOs = "WEB",
+                    items = listOf(WebWireItemMeta("shared-item", "first.bin", "application/octet-stream", 4L)),
+                )
+            manager.handleOffer("peer-web", offer1) { false }
+            manager.respondToOffer(sessionId = offer1.sessionId, accept = true, busy = false, reason = null)
+            manager.handleFileStart("peer-web", WebWireFileEvent(type = "FILE_START", sessionId = offer1.sessionId, itemId = "shared-item"))
+            assertTrue(manager.handleRemoteCancel("peer-web", offer1.sessionId, "Cancelled"))
+
+            // Stale chunks before approval (Idle and AwaitingApproval) do not corrupt session 2
+            manager.handleBinaryChunk("peer-web", "shared-item", "STAL".encodeToByteArray())
+
+            val offer2 =
+                WebWireOffer(
+                    sessionId = "sess-2",
+                    verificationCode = "5678",
+                    senderName = "Web Peer",
+                    senderOs = "WEB",
+                    items = listOf(WebWireItemMeta("shared-item", "second.bin", "application/octet-stream", 4L)),
+                )
+            manager.handleOffer("peer-web", offer2) { false }
+            manager.handleBinaryChunk("peer-web", "shared-item", "NOPE".encodeToByteArray())
+            manager.respondToOffer(sessionId = offer2.sessionId, accept = true, busy = false, reason = null)
+            manager.handleFileStart("peer-web", WebWireFileEvent(type = "FILE_START", sessionId = offer2.sessionId, itemId = "shared-item"))
+            manager.handleBinaryChunk("peer-web", "shared-item", "GOOD".encodeToByteArray())
+            manager.handleFileEnd("peer-web", WebWireFileEvent(type = "FILE_END", sessionId = offer2.sessionId, itemId = "shared-item"))
+            runCurrent()
+
+            assertTrue(target1.aborted)
+            assertTrue(target2.committed)
+            val savedBytes =
+                target2.written
+                    .flatMap { it.toList() }
+                    .toByteArray()
+                    .decodeToString()
+            assertEquals("GOOD", savedBytes)
+
+            // A stale chunk arriving after approval but before FILE_START fails closed
+            val offer3 =
+                WebWireOffer(
+                    sessionId = "sess-3",
+                    verificationCode = "9012",
+                    senderName = "Web Peer",
+                    senderOs = "WEB",
+                    items = listOf(WebWireItemMeta("shared-item", "third.bin", "application/octet-stream", 4L)),
+                )
+            manager.handleOffer("peer-web", offer3) { false }
+            manager.respondToOffer(sessionId = offer3.sessionId, accept = true, busy = false, reason = null)
+            manager.handleBinaryChunk("peer-web", "shared-item", "PRE!".encodeToByteArray())
+            runCurrent()
+
+            val failed = receivedEvents.filterIsInstance<IncomingServerEvent.ReceiveFailed>().single()
+            assertEquals("sess-3", failed.sessionId)
+            assertTrue(failed.message.contains("Invalid transfer chunk"))
             collector.cancel()
         }
 

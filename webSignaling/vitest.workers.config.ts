@@ -15,5 +15,5 @@ export default defineConfig({
       },
     }),
   ],
-  test: { include: ['test/*.runtime.test.ts'] },
+  test: { include: ['test/*.runtime.test.ts'], exclude: ['test/objectAuthorization.runtime.test.ts'] },
 });

@@ -34,21 +34,23 @@ internal class JvmReceivedFile(
         val extension = filename.substring(dot)
         val safeStem =
             if (stem.substringBefore('.').trimEnd().uppercase() in RESERVED_NAMES) "_$stem" else stem
-        var index = 0
-        while (true) {
-            val suffix = if (index == 0) "" else " ($index)"
-            val candidate = resolveInsideDirectory("$safeStem$suffix$extension")
-            try {
-                Files.createFile(candidate)
-            } catch (_: FileAlreadyExistsException) {
-                index++
-                continue
-            }
-            try {
-                return Files.move(temporary, candidate, StandardCopyOption.REPLACE_EXISTING)
-            } catch (failure: Exception) {
-                Files.deleteIfExists(candidate)
-                throw failure
+        synchronized(commitLock) {
+            var index = 0
+            while (true) {
+                val suffix = if (index == 0) "" else " ($index)"
+                val candidate = resolveInsideDirectory("$safeStem$suffix$extension")
+                try {
+                    Files.createFile(candidate)
+                } catch (_: FileAlreadyExistsException) {
+                    index++
+                    continue
+                }
+                try {
+                    return Files.move(temporary, candidate, StandardCopyOption.REPLACE_EXISTING)
+                } catch (failure: Exception) {
+                    Files.deleteIfExists(candidate)
+                    throw failure
+                }
             }
         }
     }
@@ -70,6 +72,8 @@ internal class JvmReceivedFile(
     }
 
     private companion object {
+        val commitLock = Any()
+
         val RESERVED_NAMES =
             setOf("CON", "PRN", "AUX", "NUL") +
                 "123456789¹²³".flatMap { listOf("COM$it", "LPT$it") }

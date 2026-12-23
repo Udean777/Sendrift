@@ -29,14 +29,18 @@ internal fun parseDiscoveredPeer(
     txtAttributes: Map<String, String>,
     fallbackOs: DeviceOS = DeviceOS.ANDROID,
 ): PeerDevice {
-    val id = txtAttributes["id"]?.takeIf { it.isNotBlank() } ?: serviceName
+    val id = txtAttributes["id"]?.takeIf(::isValidWireId) ?: serviceName.filter { it.code >= 32 && it.code != 127 }.take(256)
     val os = parseEnumOrDefault(txtAttributes["os"], fallbackOs)
-    val trusted = txtAttributes["trusted"]?.trim()?.lowercase() in setOf("true", "1", "yes")
-    val displayName = txtAttributes["name"]?.takeIf { it.isNotBlank() } ?: serviceName
-    val txtPort = txtAttributes["port"]?.trim()?.toIntOrNull()?.takeIf { it > 0 }
+    val displayName =
+        (txtAttributes["name"] ?: serviceName)
+            .filter { it.code >= 32 && it.code != 127 }
+            .trim()
+            .take(48)
+            .ifBlank { "Nearby Device" }
+    val txtPort = txtAttributes["port"]?.trim()?.toIntOrNull()?.takeIf { it in 1..65535 }
     val resolvedPort =
         when {
-            port > 0 -> port
+            port in 1..65535 -> port
             txtPort != null -> txtPort
             else -> SENDRIFT_DEFAULT_PORT
         }
@@ -47,7 +51,7 @@ internal fun parseDiscoveredPeer(
         os = os,
         host = host,
         port = resolvedPort,
-        isTrusted = trusted,
+        isTrusted = false,
     )
 }
 

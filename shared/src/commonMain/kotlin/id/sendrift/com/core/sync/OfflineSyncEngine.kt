@@ -4,6 +4,8 @@ import id.sendrift.com.core.network.SendriftSyncApi
 import id.sendrift.com.features.transfer.data.TransferHistoryRecord
 import id.sendrift.com.features.transfer.data.TransferHistoryRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 sealed interface SyncResult {
     data class Success(
@@ -26,10 +28,12 @@ class OfflineSyncEngine(
     private val conflictResolver: ConflictResolver = DefaultConflictResolver(),
     private val clockMs: () -> Long = { 0L },
 ) {
+    private val mutationMutex = Mutex()
+
     suspend fun saveOptimistically(
         record: TransferHistoryRecord,
         operationId: String = "op-upsert-${record.id}-${record.createdAt}",
-    ) {
+    ) = mutationMutex.withLock {
         repository.save(record)
         val updatedAt = clockMs().takeIf { it > 0L } ?: record.createdAt
         syncQueue.enqueueUpsert(
@@ -42,7 +46,7 @@ class OfflineSyncEngine(
     suspend fun deleteOptimistically(
         recordId: String,
         operationId: String = "op-delete-$recordId-${clockMs()}",
-    ) {
+    ) = mutationMutex.withLock {
         repository.deleteById(recordId)
         syncQueue.enqueueDelete(
             operationId = operationId,
@@ -51,7 +55,9 @@ class OfflineSyncEngine(
         )
     }
 
-    suspend fun sync(sinceTimestampMs: Long = 0L): SyncResult {
+    suspend fun sync(sinceTimestampMs: Long = 0L): SyncResult = mutationMutex.withLock { syncHistory(sinceTimestampMs) }
+
+    private suspend fun syncHistory(sinceTimestampMs: Long): SyncResult {
         val pending = syncQueue.listPending()
         var pushedCount = 0
         var resolvedConflicts = 0

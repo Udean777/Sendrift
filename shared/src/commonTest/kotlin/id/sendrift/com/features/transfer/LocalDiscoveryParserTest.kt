@@ -32,7 +32,7 @@ class LocalDiscoveryParserTest {
         assertEquals(DeviceOS.MACOS, peer.os)
         assertEquals("192.168.1.44", peer.host)
         assertEquals(54000, peer.port)
-        assertTrue(peer.isTrusted)
+        assertFalse(peer.isTrusted)
     }
 
     @Test
@@ -79,5 +79,20 @@ class LocalDiscoveryParserTest {
                 registeredServiceName = "Sendrift-local",
             ),
         )
+    }
+
+    @Test
+    fun rejectsMalformedDiscoveryMetadata() {
+        val peer =
+            parseDiscoveredPeer(
+                serviceName = "Safe Service",
+                host = "192.168.1.1",
+                port = 70000,
+                txtAttributes = mapOf("id" to "bad\u0000id", "name" to "x".repeat(100) + "\u0000", "port" to "65536", "trusted" to "true"),
+            )
+        assertEquals("Safe Service", peer.id)
+        assertEquals(48, peer.name.length)
+        assertEquals(SENDRIFT_DEFAULT_PORT, peer.port)
+        assertFalse(peer.isTrusted)
     }
 }

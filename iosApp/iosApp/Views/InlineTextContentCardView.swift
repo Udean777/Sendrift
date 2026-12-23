@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Shared
 
 struct InlineTextContentCardView: View {
     let text: String
@@ -35,7 +36,7 @@ struct InlineTextContentCardView: View {
                 }
                 .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.97))
 
-                if isLink, let url = URL(string: text) {
+                if isLink, TransferModelsKt.isSafeHttpLink(rawText: text), let url = URL(string: text) {
                     Button {
                         openURL(url)
                     } label: {

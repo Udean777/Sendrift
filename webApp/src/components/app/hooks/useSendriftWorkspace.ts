@@ -83,7 +83,7 @@ export function useSendriftWorkspace({
     const resolvedOs = detectBrowserOs();
     let resolvedName = `Web (${resolvedOs})`;
     try {
-      resolvedName = localStorage.getItem(DEVICE_NAME_STORAGE_KEY) || resolvedName;
+      resolvedName = localStorage.getItem(DEVICE_NAME_STORAGE_KEY)?.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 48) || resolvedName;
     } catch {
       // Private browsing or storage quota errors must not block the session.
     }
@@ -179,7 +179,7 @@ export function useSendriftWorkspace({
   }, []);
 
   const saveDeviceName = useCallback(() => {
-    const cleaned = editingName.trim() || `Web (${deviceOs})`;
+    const cleaned = editingName.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 48) || `Web (${deviceOs})`;
     setDeviceName(cleaned);
     setEditingName(cleaned);
     try {

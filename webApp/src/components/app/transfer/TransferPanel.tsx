@@ -6,6 +6,7 @@ import {
   type TransferState,
   computeItemProgress,
   formatBytes,
+  isSafeHttpLink,
 } from '../../../lib/transfer/models';
 import { deviceIcon, Icon, transportLabel } from '../common/WorkspaceUI';
 
@@ -93,7 +94,7 @@ const TransferRow = memo(function TransferRow({ item, completed, copied, copyTex
             <button type="button" className="sr-button" onClick={() => void copyText(item.id, text)}>
               {copied ? 'Copied' : 'Copy text'}
             </button>
-            {item.kind === 'LINK' && /^https?:\/\//i.test(text) &&
+            {item.kind === 'LINK' && isSafeHttpLink(text) &&
               <a className="sr-button sr-primary" href={text} target="_blank" rel="noopener noreferrer">Open link</a>}
           </div>
         </div>

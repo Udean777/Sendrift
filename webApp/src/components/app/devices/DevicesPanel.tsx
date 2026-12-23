@@ -57,11 +57,12 @@ export const DevicesPanel = memo(function DevicesPanel({
 
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (url.searchParams.get('shared') !== '1' || !('caches' in window)) return;
+    const batch = url.searchParams.get('shared');
+    if (!batch || !('caches' in window)) return;
     url.searchParams.delete('shared');
     window.history.replaceState(window.history.state, '', url);
     setReading(true);
-    void readSharedFiles()
+    void readSharedFiles(batch)
       .then(addFiles)
       .catch(() => {
         setError('Could not open shared files. Choose them again.');

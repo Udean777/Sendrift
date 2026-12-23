@@ -2,6 +2,7 @@ import { MAX_HISTORY_BLOB_BYTES, type HistoryStore } from '../storage/historyDb'
 import {
   CHUNK_SIZE_BYTES,
   DEFAULT_APPROVAL_TIMEOUT_MS,
+  DEFAULT_TRANSFER_IDLE_TIMEOUT_MS,
   MAX_RELAY_TRANSFER_BYTES,
   RELAY_CHUNK_SIZE_BYTES,
   type TransferHistoryItemSnapshot,
@@ -16,6 +17,7 @@ import {
   generateVerificationCode,
   isTransferBusy,
   sanitizeRelativePath,
+  sanitizeReceivedFileName,
   summarizeSessionItems,
 } from '../transfer/models';
 import {
@@ -38,6 +40,7 @@ export interface PeerTransferEngineOptions {
   onStateChange: (state: TransferState) => void;
   onToast: (message: string) => void;
   onHistoryUpdated: () => void;
+  idleTimeoutMs?: number;
 }
 
 const MAX_QUEUED_BINARY_BYTES = 8 * 1024 ** 2;
@@ -63,6 +66,8 @@ export class PeerTransferEngine {
   private activeSessionId: string | null = null;
   private activeTransportMode: 'webrtc' | 'relay' = 'webrtc';
   private approvalTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
+  private receiveIdleTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
+  private readonly idleTimeoutMs: number;
   private isCancelled = false;
   private waitingForResponseResolve:
     | ((decision: 'ACCEPTED' | 'DECLINED' | 'BUSY', reason?: string, ackFlowControl?: boolean, streamWindowV2?: boolean) => void)
@@ -73,6 +78,7 @@ export class PeerTransferEngine {
   private readonly outgoing = new OutgoingTransferStreamer();
 
   constructor(private readonly options: PeerTransferEngineOptions) {
+    this.idleTimeoutMs = options.idleTimeoutMs ?? DEFAULT_TRANSFER_IDLE_TIMEOUT_MS;
     this.webRtc = new WebRtcSessionTransport({
       sendSignal: options.sendSignal,
       onControlMessage: (msg) => {
@@ -245,7 +251,11 @@ export class PeerTransferEngine {
 
   async acceptIncoming(): Promise<void> {
     if (this.state.kind !== 'AwaitingApproval') return;
-    const { session } = this.state;
+    const { session, expiresAtMs } = this.state;
+    if (Date.now() >= expiresAtMs) {
+      this.expireApproval(session);
+      return;
+    }
     if (this.acceptingSessionId === session.sessionId) return;
     this.acceptingSessionId = session.sessionId;
     const generation = this.receiveGeneration;
@@ -256,6 +266,10 @@ export class PeerTransferEngine {
       return;
     }
     if (generation !== this.receiveGeneration) return;
+    if (Date.now() >= expiresAtMs) {
+      this.expireApproval(session);
+      return;
+    }
     this.acceptingSessionId = null;
     this.clearApprovalTimer();
 
@@ -283,6 +297,7 @@ export class PeerTransferEngine {
       session,
       throughputBytesPerSecond: 0,
     });
+    this.resetReceiveIdleTimer(session);
   }
 
   async declineIncoming(): Promise<void> {
@@ -447,10 +462,10 @@ export class PeerTransferEngine {
         }
         const session: TransferSession = {
           sessionId: msg.sessionId,
-          peer: { ...peer, name: msg.senderName || peer.name, os: msg.senderOs || peer.os },
+          peer: { ...peer, name: msg.senderName.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 48) || peer.name, os: msg.senderOs.replace(/[\u0000-\u001f\u007f]/g, '').trim() || peer.os },
           items: msg.items.map(({ id, fileName, mimeType, sizeBytes, kind, relativePath }) => ({
             id,
-            fileName,
+            fileName: sanitizeReceivedFileName(fileName),
             mimeType,
             sizeBytes,
             kind,
@@ -492,6 +507,7 @@ export class PeerTransferEngine {
       }
       case 'FILE_START':
         if (this.state.kind === 'Transferring' && this.state.session.isIncoming) {
+          this.resetReceiveIdleTimer(this.state.session);
           await this.incoming.startItem(msg.itemId);
         }
         break;
@@ -499,9 +515,11 @@ export class PeerTransferEngine {
         if (this.state.kind !== 'Transferring' || !this.state.session.isIncoming || this.state.session.sessionId !== msg.sessionId) {
           return;
         }
+        const incomingSession = this.state.session;
+        this.resetReceiveIdleTimer(incomingSession);
         const generation = this.receiveGeneration;
         const startedAtMs = this.incoming.getStartedAtMs();
-        const outcome = await this.incoming.finalizeItem(msg.itemId, this.state.session);
+        const outcome = await this.incoming.finalizeItem(msg.itemId, incomingSession);
         if (generation !== this.receiveGeneration) return;
         if (outcome.allDone) {
           const acknowledged = this.sendSessionControl(outcome.session.peer.peerId, {
@@ -517,6 +535,7 @@ export class PeerTransferEngine {
             `Received ${outcome.session.items.length} item(s) from ${outcome.session.peer.name}.`,
           );
         } else {
+          this.resetReceiveIdleTimer(outcome.session);
           this.setState({ ...this.state, session: outcome.session });
         }
         break;
@@ -544,6 +563,7 @@ export class PeerTransferEngine {
     this.queueIncoming(async () => {
       if (this.state.kind !== 'Transferring' || !this.state.session.isIncoming) return;
       const { session } = this.state;
+      this.resetReceiveIdleTimer(session);
       const generation = this.receiveGeneration;
       const outcome = await this.incoming.handleBinaryChunk(buffer, session, this.incomingFlowControl || this.activeTransportMode === 'relay');
       if (generation !== this.receiveGeneration) return;
@@ -688,26 +708,31 @@ export class PeerTransferEngine {
 
   private startApprovalTimer(session: TransferSession, expiresAtMs: number): void {
     this.clearApprovalTimer();
-    this.approvalTimer = globalThis.setTimeout(() => {
-      if (this.activeSessionId !== session.sessionId) return;
-      if (session.isIncoming) {
-        this.sendSessionControl(session.peer.peerId, {
-          type: 'RESPONSE',
-          sessionId: session.sessionId,
-          decision: 'DECLINED',
-          reason: 'Timed out waiting for approval',
-        });
-      }
-      this.cleanupConnection();
-      this.setState({
-        kind: 'Error',
-        message: session.isIncoming
-          ? 'This request expired. Ask the sender to send it again.'
-          : 'The recipient didn’t respond within 45 seconds. Send a new request when they’re ready.',
-        retryable: true,
+    this.approvalTimer = globalThis.setTimeout(
+      () => this.expireApproval(session),
+      Math.max(0, expiresAtMs - Date.now()),
+    );
+  }
+
+  private expireApproval(session: TransferSession): void {
+    if (this.activeSessionId !== session.sessionId) return;
+    if (session.isIncoming) {
+      this.sendSessionControl(session.peer.peerId, {
+        type: 'RESPONSE',
+        sessionId: session.sessionId,
+        decision: 'DECLINED',
+        reason: 'Timed out waiting for approval',
       });
-      void this.recordHistory(session, session.isIncoming ? 'DECLINED' : 'FAILED', 0);
-    }, Math.max(0, expiresAtMs - Date.now()));
+    }
+    this.cleanupConnection();
+    this.setState({
+      kind: 'Error',
+      message: session.isIncoming
+        ? 'This request expired. Ask the sender to send it again.'
+        : 'The recipient didn’t respond within 45 seconds. Send a new request when they’re ready.',
+      retryable: true,
+    });
+    void this.recordHistory(session, session.isIncoming ? 'DECLINED' : 'FAILED', 0);
   }
 
   private clearApprovalTimer(): void {
@@ -717,12 +742,37 @@ export class PeerTransferEngine {
     }
   }
 
+  private resetReceiveIdleTimer(session: TransferSession): void {
+    this.clearReceiveIdleTimer();
+    if (this.idleTimeoutMs <= 0) return;
+    const generation = this.receiveGeneration;
+    this.receiveIdleTimer = globalThis.setTimeout(() => {
+      if (
+        generation !== this.receiveGeneration ||
+        this.activeSessionId !== session.sessionId ||
+        this.state.kind !== 'Transferring' ||
+        !this.state.session.isIncoming
+      ) {
+        return;
+      }
+      this.failIncoming(session, new Error('File transfer timed out'));
+    }, this.idleTimeoutMs);
+  }
+
+  private clearReceiveIdleTimer(): void {
+    if (this.receiveIdleTimer !== null) {
+      globalThis.clearTimeout(this.receiveIdleTimer);
+      this.receiveIdleTimer = null;
+    }
+  }
+
   private cleanupConnection(preserveDownloads = false): void {
     this.receiveGeneration += 1;
     this.incomingFlowControl = false;
     this.queuedBinaryBytes = 0;
     this.acceptingSessionId = null;
     this.clearApprovalTimer();
+    this.clearReceiveIdleTimer();
     this.resolvePendingWaiters('DECLINED');
     this.activePeer = null;
     this.activeSessionId = null;
@@ -756,7 +806,7 @@ export class PeerTransferEngine {
       })),
     );
     const record: TransferHistoryRecord = {
-      id: `${session.sessionId}-${Date.now()}`,
+      id: generateId(),
       sessionId: session.sessionId,
       peerName: session.peer.name,
       peerOs: session.peer.os,

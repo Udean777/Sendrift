@@ -55,3 +55,14 @@ it('disables private relay support on non-secure LAN HTTP origins', () => {
   expect(isPrivateRelaySupported('ws://192.168.1.50:8787/ws')).toBe(false);
   expect(isPrivateRelaySupported('wss://signal.sendrift.id/ws')).toBe(false);
 });
+
+it('rejects private frames from a participant without the invitation key or with a different connection identity', async () => {
+  const host = new PrivateRelayCipher({ pairId, key, token: '', host: true }, hostId);
+  const guest = new PrivateRelayCipher({ pairId, key, token: '', host: false }, guestId);
+  const wrongKey = new PrivateRelayCipher({ pairId, key: 'B' + key.slice(1), token: '', host: false }, guestId);
+  const payload = new Uint8Array([4]);
+  const packet = await host.seal(guestId, payload);
+  await expect(wrongKey.open(hostId, packet)).rejects.toThrow();
+  await expect(guest.open('h' + '03'.repeat(16), packet)).rejects.toThrow();
+  expect(await guest.open(hostId, packet)).toEqual(payload);
+});

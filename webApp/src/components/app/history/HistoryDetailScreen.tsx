@@ -4,6 +4,7 @@ import {
   type TransferHistoryItemSnapshot,
   type TransferHistoryRecord,
   formatBytes,
+  isSafeHttpLink,
 } from '../../../lib/transfer/models';
 import { Icon, itemAppearance } from '../common/WorkspaceUI';
 
@@ -76,7 +77,7 @@ export function HistoryDetailScreen({
   const renderPreview = (item: TransferHistoryItemSnapshot) => {
     const activeUrl = blobUrl;
     const isImage = isImageItem(item);
-    const isSafeLink = item.kind === 'LINK' && textPreview && /^https?:\/\//i.test(textPreview);
+    const isSafeLink = item.kind === 'LINK' && textPreview && isSafeHttpLink(textPreview);
 
     return (
       <div className="sr-card sr-detail-card">

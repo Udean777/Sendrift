@@ -56,6 +56,11 @@ it('filters its own peer and duplicate IDs while preserving peers with identical
     const first = { ...peer, peerId: 'first' };
     const second = { ...peer, peerId: 'second' };
     const self = { ...peer, peerId: 'self' };
+    socket.receive({ type: 'peers', peers: null });
+    socket.receive({ type: 'peer-joined', peer: null });
+    socket.receive({ type: 'signal', fromPeerId: 'first', payload: { kind: 'ice', candidate: 123 } });
+    expect(onPeersChange).not.toHaveBeenCalled();
+    expect(options.onSignal).not.toHaveBeenCalled();
     socket.receive({ type: 'peers', peers: [self, first, first, second] });
     expect(onPeersChange).toHaveBeenLastCalledWith([first, second]);
     socket.receive({ type: 'peer-joined', peer: self });

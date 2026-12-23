@@ -110,7 +110,7 @@ sequenceDiagram
     end
 ```
 
-WebSocket relay streams use chunks up to 64 KiB. The Worker applies cumulative room quotas of 64 MiB and 2,048 frames alongside per-window quotas. Automatic discovery and legacy code rooms use separate TLS connections to the Worker.
+WebSocket relay streams use chunks up to 64 KiB. The Worker applies cumulative room quotas of 64 MiB and 2,048 frames alongside per-window quotas. Private and legacy relay rooms persist cumulative usage before forwarding, so the room budget survives Durable Object eviction. A private pair keeps its budget until it expires. A legacy room clears its budget when its expiry alarm finds no live peers. Automatic discovery and legacy code rooms use separate TLS connections to the Worker.
 
 ### Private relay
 

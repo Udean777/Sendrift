@@ -4,7 +4,9 @@ import id.sendrift.com.core.network.DefaultSendriftJson
 import id.sendrift.com.core.network.InMemoryTokenProvider
 import id.sendrift.com.core.network.KtorSendriftSyncApi
 import id.sendrift.com.core.network.RetryPolicy
+import id.sendrift.com.core.network.SendriftSyncApi
 import id.sendrift.com.core.network.SyncConflictDto
+import id.sendrift.com.core.network.SyncOperationDto
 import id.sendrift.com.core.network.SyncOperationType
 import id.sendrift.com.core.network.SyncPushRequest
 import id.sendrift.com.core.network.SyncPushResponse
@@ -15,12 +17,16 @@ import id.sendrift.com.features.transfer.data.TransferHistoryRecord
 import id.sendrift.com.features.transfer.data.TransferHistoryRepository
 import id.sendrift.com.features.transfer.data.TransferRecordStatus
 import id.sendrift.com.features.transfer.domain.DeviceOS
+import id.sendrift.com.features.transfer.domain.TransferItemKind
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -83,6 +89,39 @@ class OfflineSyncEngineTest {
         durationMs = 450L,
         createdAt = createdAt,
     )
+
+    @Test
+    fun deletionDuringPullCannotBeOverwrittenByTheInFlightResponse() =
+        runTest {
+            val repository = FakeTransferHistoryRepository()
+            val queue = InMemoryPendingSyncQueue()
+            val record = sampleRecord()
+            repository.save(record)
+            val pullStarted = CompletableDeferred<Unit>()
+            val releasePull = CompletableDeferred<Unit>()
+            val api =
+                object : SendriftSyncApi {
+                    override suspend fun pushOperations(operations: List<SyncOperationDto>): SyncPushResponse =
+                        error("No operations should be pending when the pull starts")
+
+                    override suspend fun fetchHistorySince(sinceTimestampMs: Long): List<TransferHistoryDto> {
+                        pullStarted.complete(Unit)
+                        releasePull.await()
+                        return listOf(record.toDto())
+                    }
+                }
+            val engine = OfflineSyncEngine(repository, queue, api)
+
+            val sync = async { engine.sync() }
+            pullStarted.await()
+            val deletion = async(start = CoroutineStart.UNDISPATCHED) { engine.deleteOptimistically(record.id) }
+            releasePull.complete(Unit)
+
+            assertIs<SyncResult.Success>(sync.await())
+            deletion.await()
+            assertTrue(repository.snapshot().isEmpty())
+            assertEquals(record.id, queue.listPending().single().recordId)
+        }
 
     @Test
     fun `optimistic save persists locally then pushes and pulls on sync`() =
@@ -494,6 +533,83 @@ class OfflineSyncEngineTest {
             syncEngine.sync()
             assertEquals("op-repeat-retry-3", queue.listPending().single().operationId)
 
+            httpClient.close()
+        }
+
+    @Test
+    fun remoteSyncRecordsAreSanitizedAndErrorBodiesAreNotPersisted() =
+        runTest {
+            val repo = FakeTransferHistoryRepository()
+            val queue = InMemoryPendingSyncQueue()
+            val unsafeRemote =
+                TransferHistoryDto(
+                    id = "rec-unsafe",
+                    sessionId = "tx-unsafe",
+                    peerId = "peer-1",
+                    peerName = "Evil\u0000Peer\r\n",
+                    peerOs = "WEB",
+                    fileName = "../../CON.txt",
+                    mimeType = "text/plain\r\nX-Injected: 1",
+                    sizeBytes = -50L,
+                    status = "COMPLETED",
+                    isIncoming = true,
+                    durationMs = -10L,
+                    createdAt = -5L,
+                    itemKind = "LINK",
+                    textContent = "javascript:alert(1)",
+                )
+            val engine =
+                MockEngine { request ->
+                    when (request.url.encodedPath) {
+                        "/v1/transfers/history" -> {
+                            respond(
+                                content = DefaultSendriftJson.encodeToString(listOf(unsafeRemote)),
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                            )
+                        }
+
+                        "/v1/transfers/sync" -> {
+                            respond("secret-internal-stacktrace-token", HttpStatusCode.InternalServerError)
+                        }
+
+                        else -> respond("not found", HttpStatusCode.NotFound)
+                    }
+                }
+            val httpClient =
+                createSendriftHttpClient(
+                    engine = engine,
+                    tokenProvider = InMemoryTokenProvider("token-1"),
+                    retryPolicy = RetryPolicy(maxRetries = 0),
+                    delayFn = {},
+                )
+            val syncEngine =
+                OfflineSyncEngine(
+                    repository = repo,
+                    syncQueue = queue,
+                    syncApi = KtorSendriftSyncApi(httpClient, "https://sync.sendrift.local"),
+                )
+
+            assertIs<SyncResult.Success>(syncEngine.sync())
+            val saved = requireNotNull(repo.snapshot()["rec-unsafe"])
+            assertEquals("EvilPeer", saved.peerName)
+            assertEquals("_CON.txt", saved.fileName)
+            assertEquals("text/plainX-Injected: 1", saved.mimeType)
+            assertEquals(0L, saved.sizeBytes)
+            assertEquals(0L, saved.durationMs)
+            assertEquals(0L, saved.createdAt)
+            assertEquals(TransferItemKind.TEXT, saved.itemKind)
+
+            syncEngine.saveOptimistically(sampleRecord(id = "rec-err"), operationId = "op-err")
+            assertIs<SyncResult.Failed>(syncEngine.sync())
+            val lastError =
+                queue
+                    .listPending()
+                    .single()
+                    .lastError
+                    .orEmpty()
+            assertTrue(lastError.contains("500"))
+            assertTrue(!lastError.contains("secret-internal-stacktrace-token"))
             httpClient.close()
         }
 }

@@ -60,79 +60,143 @@ export type WireControlMessage =
     };
 
 const textEncoder = new TextEncoder();
-const textDecoder = new TextDecoder();
+const textDecoder = new TextDecoder('utf-8', { fatal: true });
+const MAX_CONTROL_BYTES = 256 * 1024;
+const MAX_RELAY_BYTES = 256 * 1024;
+
+function validId(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0 &&
+    !/[\u0000-\u001f\u007f]/.test(value) && textEncoder.encode(value).length <= 1024;
+}
+
+function optionalString(value: unknown, max: number): boolean {
+  return value == null || (typeof value === 'string' && value.length <= max);
+}
+
+function optionalBoolean(value: unknown): boolean {
+  return value === undefined || typeof value === 'boolean';
+}
 
 export function parseWireControlMessage(raw: string): WireControlMessage | null {
-  if (typeof raw !== 'string' || raw.length > 256 * 1024) return null;
+  if (typeof raw !== 'string' || raw.length > MAX_CONTROL_BYTES || textEncoder.encode(raw).length > MAX_CONTROL_BYTES) return null;
   try {
     const parsed = JSON.parse(raw) as Partial<WireControlMessage>;
     if (!parsed || typeof parsed !== 'object' || typeof parsed.type !== 'string') {
       return null;
     }
-    if (typeof parsed.sessionId !== 'string' || !parsed.sessionId) {
+    if (!validId(parsed.sessionId)) {
       return null;
     }
 
     switch (parsed.type) {
-      case 'OFFER':
+      case 'OFFER': {
         if (
-          typeof parsed.verificationCode !== 'string' ||
-          typeof parsed.senderName !== 'string' ||
-          typeof parsed.senderOs !== 'string' ||
+          typeof parsed.verificationCode !== 'string' || !/^\d{4,6}$/.test(parsed.verificationCode) ||
+          typeof parsed.senderName !== 'string' || parsed.senderName.length > 256 ||
+          typeof parsed.senderOs !== 'string' || parsed.senderOs.length > 24 ||
+          !optionalBoolean(parsed.ackFlowControl) || !optionalBoolean(parsed.streamWindowV2) ||
           !isValidOfferItems(parsed.items)
         ) {
           return null;
         }
-        return parsed as WireControlMessage;
+        return {
+          type: 'OFFER',
+          sessionId: parsed.sessionId,
+          verificationCode: parsed.verificationCode,
+          senderName: parsed.senderName,
+          senderOs: parsed.senderOs,
+          items: parsed.items.map((item) => ({
+            id: item.id,
+            fileName: item.fileName,
+            mimeType: item.mimeType,
+            sizeBytes: item.sizeBytes,
+            kind: item.kind,
+            ...(typeof item.relativePath === 'string' ? { relativePath: item.relativePath } : {}),
+            ...(typeof item.textContent === 'string' ? { textContent: item.textContent } : {}),
+          })),
+          ...(parsed.ackFlowControl !== undefined ? { ackFlowControl: parsed.ackFlowControl } : {}),
+          ...(parsed.streamWindowV2 !== undefined ? { streamWindowV2: parsed.streamWindowV2 } : {}),
+        };
+      }
 
       case 'RESPONSE':
         if (
-          parsed.decision !== 'ACCEPTED' &&
+          (parsed.decision !== 'ACCEPTED' &&
           parsed.decision !== 'DECLINED' &&
-          parsed.decision !== 'BUSY'
+          parsed.decision !== 'BUSY') || !optionalString(parsed.reason, 1024) ||
+          !optionalBoolean(parsed.ackFlowControl) || !optionalBoolean(parsed.streamWindowV2)
         ) {
           return null;
         }
-        return parsed as WireControlMessage;
+        return {
+          type: 'RESPONSE',
+          sessionId: parsed.sessionId,
+          decision: parsed.decision,
+          ...(typeof parsed.reason === 'string' ? { reason: parsed.reason } : {}),
+          ...(parsed.ackFlowControl !== undefined ? { ackFlowControl: parsed.ackFlowControl } : {}),
+          ...(parsed.streamWindowV2 !== undefined ? { streamWindowV2: parsed.streamWindowV2 } : {}),
+        };
 
       case 'FILE_START':
-        if (typeof parsed.itemId !== 'string' || !parsed.itemId) {
+        if (!validId(parsed.itemId)) {
           return null;
         }
         if (
           parsed.resumeOffset !== undefined &&
-          (typeof parsed.resumeOffset !== 'number' ||
-            !Number.isSafeInteger(parsed.resumeOffset) ||
-            parsed.resumeOffset < 0)
+          parsed.resumeOffset !== 0
         ) {
           return null;
         }
-        return parsed as WireControlMessage;
+        return {
+          type: 'FILE_START',
+          sessionId: parsed.sessionId,
+          itemId: parsed.itemId,
+          ...(parsed.resumeOffset !== undefined ? { resumeOffset: parsed.resumeOffset } : {}),
+        };
 
       case 'FILE_END':
-        if (typeof parsed.itemId !== 'string' || !parsed.itemId) {
+        if (!validId(parsed.itemId)) {
           return null;
         }
-        if (parsed.sha256 !== undefined && (typeof parsed.sha256 !== 'string' || parsed.sha256.length > 128)) {
+        if (parsed.sha256 != null && (typeof parsed.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(parsed.sha256))) {
           return null;
         }
-        return parsed as WireControlMessage;
+        return {
+          type: 'FILE_END',
+          sessionId: parsed.sessionId,
+          itemId: parsed.itemId,
+          ...(typeof parsed.sha256 === 'string' ? { sha256: parsed.sha256 } : {}),
+        };
 
       case 'PROGRESS_ACK':
         if (
-          typeof parsed.itemId !== 'string' ||
-          !parsed.itemId ||
+          !validId(parsed.itemId) ||
           typeof parsed.bytesReceived !== 'number' ||
           !Number.isSafeInteger(parsed.bytesReceived) ||
           parsed.bytesReceived < 0
         ) {
           return null;
         }
-        return parsed as WireControlMessage;
+        return {
+          type: 'PROGRESS_ACK',
+          sessionId: parsed.sessionId,
+          itemId: parsed.itemId,
+          bytesReceived: parsed.bytesReceived,
+        };
 
       case 'SESSION_ACK':
+        return {
+          type: 'SESSION_ACK',
+          sessionId: parsed.sessionId,
+        };
       case 'CANCEL':
-        return parsed as WireControlMessage;
+        return optionalString(parsed.reason, 1024)
+          ? {
+              type: 'CANCEL',
+              sessionId: parsed.sessionId,
+              ...(typeof parsed.reason === 'string' ? { reason: parsed.reason } : {}),
+            }
+          : null;
 
       default:
         return null;
@@ -145,18 +209,22 @@ export function parseWireControlMessage(raw: string): WireControlMessage | null 
 function isValidOfferItems(value: unknown): value is WireTransferItemMeta[] {
   if (!Array.isArray(value) || !value.length || value.length > 1024) return false;
   const ids = new Set<string>();
+  let total = 0;
   return value.every((item: unknown) => {
     if (!item || typeof item !== 'object') return false;
-    const { id, fileName, mimeType, sizeBytes, kind } = item as Record<string, unknown>;
+    const { id, fileName, mimeType, sizeBytes, kind, relativePath, textContent } = item as Record<string, unknown>;
     if (
-      typeof id !== 'string' || !id.trim() || textEncoder.encode(id).length > 1024 || ids.has(id) ||
-      typeof fileName !== 'string' || !fileName.trim() || typeof mimeType !== 'string' ||
+      !validId(id) || ids.has(id) ||
+      typeof fileName !== 'string' || !fileName.trim() || fileName.length > 1024 ||
+      typeof mimeType !== 'string' || mimeType.length > 256 || /[\u0000-\u001f\u007f]/.test(mimeType) ||
+      !optionalString(relativePath, 4096) || !optionalString(textContent, MAX_INLINE_TEXT_BYTES) ||
       typeof sizeBytes !== 'number' || !Number.isSafeInteger(sizeBytes) || sizeBytes < 0 ||
       (kind !== 'FILE' && kind !== 'MEDIA' && kind !== 'TEXT' && kind !== 'LINK') ||
       ((kind === 'TEXT' || kind === 'LINK') && sizeBytes > MAX_INLINE_TEXT_BYTES)
     ) return false;
+    total += sizeBytes;
     ids.add(id);
-    return true;
+    return Number.isSafeInteger(total);
   });
 }
 
@@ -178,7 +246,7 @@ export function encodeBinaryChunkFrame(itemId: string, chunk: Uint8Array): Uint8
 }
 
 export function decodeBinaryChunkFrame(buffer: ArrayBuffer): { itemId: string; data: Uint8Array } {
-  if (buffer.byteLength < 5) {
+  if (buffer.byteLength < 5 || buffer.byteLength > 4 + 1024 + 65_536) {
     throw new Error('Malformed binary chunk frame');
   }
   const view = new DataView(buffer);
@@ -188,6 +256,7 @@ export function decodeBinaryChunkFrame(buffer: ArrayBuffer): { itemId: string; d
   }
   const bytes = new Uint8Array(buffer);
   const itemId = textDecoder.decode(bytes.subarray(4, 4 + idLength));
+  if (!validId(itemId) || 4 + idLength === buffer.byteLength) throw new Error('Malformed binary chunk frame');
   const data = bytes.slice(4 + idLength);
   return { itemId, data };
 }
@@ -212,12 +281,17 @@ export function encodeRelayBinaryEnvelope(peerId: string, payload: Uint8Array): 
 export function decodeRelayBinaryEnvelope(
   buffer: ArrayBuffer,
 ): { peerId: string; payload: ArrayBuffer } | null {
-  if (buffer.byteLength < 3) return null;
+  if (buffer.byteLength < 3 || buffer.byteLength > MAX_RELAY_BYTES) return null;
   const bytes = new Uint8Array(buffer);
   if (bytes[0] !== 0x01) return null;
   const idLen = bytes[1];
   if (idLen <= 0 || 2 + idLen > bytes.byteLength) return null;
-  const peerId = textDecoder.decode(bytes.subarray(2, 2 + idLen));
-  const payload = buffer.slice(2 + idLen);
-  return { peerId, payload };
+  try {
+    const peerId = textDecoder.decode(bytes.subarray(2, 2 + idLen));
+    if (!validId(peerId)) return null;
+    const payload = buffer.slice(2 + idLen);
+    return { peerId, payload };
+  } catch {
+    return null;
+  }
 }

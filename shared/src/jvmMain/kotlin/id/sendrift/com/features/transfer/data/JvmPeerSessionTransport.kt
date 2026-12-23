@@ -92,7 +92,7 @@ internal class JvmPeerSessionTransport(
                                     onRegisterSession = { id, deferred ->
                                         sessions.register(id, frameTransport, deferred)
                                     },
-                                    onUnregisterSession = { id -> sessions.unregister(id) },
+                                    onUnregisterSession = { id -> sessions.unregister(id, frameTransport) },
                                     emitEvent = { events.emit(it) },
                                 )
                             }

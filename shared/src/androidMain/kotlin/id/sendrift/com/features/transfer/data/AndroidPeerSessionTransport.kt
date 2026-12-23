@@ -97,7 +97,7 @@ class AndroidPeerSessionTransport(
                                     onRegisterSession = { id, decisionDeferred ->
                                         sessions.register(id, frameTransport, decisionDeferred)
                                     },
-                                    onUnregisterSession = { id -> sessions.unregister(id) },
+                                    onUnregisterSession = { id -> sessions.unregister(id, frameTransport) },
                                     emitEvent = { incomingEvents.emit(it) },
                                 )
                             }
@@ -151,7 +151,7 @@ class AndroidPeerSessionTransport(
                     }
                 },
                 onRegister = { id, frameTransport ->
-                    sessions.register(id, frameTransport as SocketFrameTransport, overwrite = true)
+                    check(sessions.register(id, frameTransport as SocketFrameTransport)) { "Session already exists" }
                 },
                 onUnregister = { id, frameTransport ->
                     sessions.unregister(id, frameTransport as SocketFrameTransport)

@@ -458,12 +458,13 @@ class TransferStateMachineTest {
             assertTrue(peerTransport.responses.any { it.first == "rx-live-1" && it.second && !it.third })
             assertIs<TransferState.Transferring>(machine.state.value)
 
-            peerTransport.incomingEvents.emit(
+            val completion =
                 IncomingServerEvent.ReceiveCompleted(
                     sessionId = "rx-live-1",
                     savedItems = listOf(sampleItem.copy(bytesTransferred = 1_000L, localUri = "file:///tmp/photo.jpg")),
-                ),
-            )
+                )
+            peerTransport.incomingEvents.emit(completion)
+            peerTransport.incomingEvents.emit(completion)
             scope.runCurrent()
             assertIs<TransferState.Completed>(machine.state.value)
             assertEquals(

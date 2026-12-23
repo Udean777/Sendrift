@@ -9,7 +9,7 @@
     "deploy": "wrangler deploy",
     "types": "wrangler types",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --exclude '**/*.runtime.test.ts' && vitest run --config vitest.workers.config.ts"
+    "test": "vitest run --exclude '**/*.runtime.test.ts' && vitest run --config vitest.workers.config.ts && vitest run --config vitest.legacy.workers.config.ts"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.11.3",

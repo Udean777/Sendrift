@@ -9,6 +9,8 @@ import dev.whyoleg.cryptography.algorithms.SHA256
 import dev.whyoleg.cryptography.operations.IvAuthenticatedCipher
 import dev.whyoleg.cryptography.random.CryptographyRandom
 import id.sendrift.com.features.transfer.data.WsPeerSummaryDto
+import io.ktor.http.Url
+import io.ktor.http.encodedPath
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.io.encoding.Base64
@@ -26,7 +28,26 @@ internal class PrivateRelayInvitation(
             Regex("(SD2H?)\\.([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\\.([A-Za-z0-9_-]{43})\\.([A-Za-z0-9_-]{43})")
 
         fun parse(input: String): PrivateRelayInvitation? {
-            val candidate = input.trim().substringAfter("#invite=", input.trim())
+            if (input.length > 2048) return null
+            val trimmed = input.trim()
+            val candidate =
+                if (trimmed.startsWith("#invite=")) {
+                    trimmed.removePrefix("#invite=")
+                } else if ("#invite=" in trimmed) {
+                    val url = runCatching { Url(trimmed) }.getOrNull() ?: return null
+                    val scheme = url.protocol.name
+                    val validLocation =
+                        (
+                            (scheme == "http" || scheme == "https") &&
+                                url.host.isNotBlank() &&
+                                url.encodedPath.trimEnd('/') == "/app"
+                        ) ||
+                            (scheme == "sendrift" && url.host == "join" && url.encodedPath.trimEnd('/').isEmpty())
+                    if (!validLocation || url.user != null || url.password != null || !url.fragment.startsWith("invite=")) return null
+                    url.fragment.removePrefix("invite=")
+                } else {
+                    trimmed
+                }
             val match = format.matchEntire(candidate) ?: return null
             val (prefix, pair, token, key) = match.destructured
             return PrivateRelayInvitation(pair, token, key, prefix == "SD2H")
