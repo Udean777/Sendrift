@@ -24,6 +24,29 @@ on:
       - 'gradlew.bat'
       - '.editorconfig'
       - '.github/workflows/desktop-ci.yml'
+  push:
+    branches: [main, master]
+    paths:
+      - 'desktopApp/**'
+      - 'composeApp/**'
+      - '!composeApp/src/androidMain/**'
+      - '!composeApp/src/iosMain/**'
+      - '!composeApp/src/wasmJsMain/**'
+      - 'shared/**'
+      - '!shared/src/androidMain/**'
+      - '!shared/src/androidDeviceTest/**'
+      - '!shared/src/iosMain/**'
+      - '!shared/src/iosTest/**'
+      - '!shared/src/wasmJsMain/**'
+      - '!shared/src/wasmJsTest/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - '.editorconfig'
+      - '.github/workflows/desktop-ci.yml'
   workflow_dispatch:
 
 permissions:
@@ -36,6 +59,9 @@ concurrency:
 jobs:
   package:
     name: Package ${{ matrix.platform }}
+    # Skip macOS desktop packaging on PRs to avoid competing with iOS CI for limited macOS runners;
+    # macOS DMG packaging still runs on push to main/master and manual dispatch.
+    if: github.event_name != 'pull_request' || matrix.platform != 'macOS-arm64'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 35
     strategy:
@@ -43,7 +69,7 @@ jobs:
       matrix:
         include:
           - platform: macOS-arm64
-            runner: macos-15
+            runner: macos-14
             architecture: ARM64
             extension: dmg
           - platform: Windows-x64
@@ -99,11 +125,11 @@ jobs:
 
       - name: Test and package on macOS or Ubuntu
         if: runner.os != 'Windows'
-        run: ./gradlew :shared:jvmTest :desktopApp:packageDistributionForCurrentOS --no-daemon
+        run: ./gradlew :shared:jvmTest :composeApp:jvmTest :desktopApp:jvmTest :desktopApp:packageDistributionForCurrentOS --no-daemon
 
       - name: Test and package on Windows
         if: runner.os == 'Windows'
-        run: .\gradlew.bat :shared:jvmTest :desktopApp:packageDistributionForCurrentOS --no-daemon
+        run: .\gradlew.bat :shared:jvmTest :composeApp:jvmTest :desktopApp:jvmTest :desktopApp:packageDistributionForCurrentOS --no-daemon
 
       - name: Upload internal installer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
