@@ -35,7 +35,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import id.sendrift.com.features.transfer.data.TransferHistoryRecord
+import id.sendrift.com.features.transfer.domain.TransferHistoryRecord
 import id.sendrift.com.features.transfer.domain.TransferSession
 import id.sendrift.com.features.transfer.domain.TransferState
 import id.sendrift.com.features.transfer.presentation.formatBytes

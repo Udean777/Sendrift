@@ -1,18 +1,18 @@
-package id.sendrift.com.features.transfer.presentation
+package id.sendrift.com.features.transfer.application
 
-import id.sendrift.com.features.transfer.data.SENDRIFT_DEFAULT_PORT
-import id.sendrift.com.features.transfer.data.TransferRecordStatus
-import id.sendrift.com.features.transfer.data.generateVerificationCode
 import id.sendrift.com.features.transfer.domain.ChunkProgress
 import id.sendrift.com.features.transfer.domain.IncomingServerEvent
 import id.sendrift.com.features.transfer.domain.OutgoingTransferEvent
 import id.sendrift.com.features.transfer.domain.PeerOfferOutcome
 import id.sendrift.com.features.transfer.domain.PeerSessionTransport
+import id.sendrift.com.features.transfer.domain.SENDRIFT_DEFAULT_PORT
 import id.sendrift.com.features.transfer.domain.TransferEndKind
 import id.sendrift.com.features.transfer.domain.TransferEndNotice
 import id.sendrift.com.features.transfer.domain.TransferItem
+import id.sendrift.com.features.transfer.domain.TransferRecordStatus
 import id.sendrift.com.features.transfer.domain.TransferSession
 import id.sendrift.com.features.transfer.domain.TransferState
+import id.sendrift.com.features.transfer.domain.generateVerificationCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart

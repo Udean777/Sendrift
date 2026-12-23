@@ -53,11 +53,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.sendrift.com.features.transfer.data.HistoryEntryGroup
-import id.sendrift.com.features.transfer.data.TransferHistoryRecord
-import id.sendrift.com.features.transfer.data.TransferRecordStatus
-import id.sendrift.com.features.transfer.data.groupHistoryRecords
+import id.sendrift.com.features.transfer.domain.TransferHistoryRecord
+import id.sendrift.com.features.transfer.domain.TransferRecordStatus
+import id.sendrift.com.features.transfer.presentation.HistoryEntryGroup
 import id.sendrift.com.features.transfer.presentation.SendriftAction
+import id.sendrift.com.features.transfer.presentation.groupHistoryRecords
 import id.sendrift.com.ui.components.PillActionButton
 import id.sendrift.com.ui.components.copyTextWithFeedback
 import id.sendrift.com.ui.platform.LocalPlatformBridges

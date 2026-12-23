@@ -530,7 +530,7 @@ internal fun SettingsSheet(
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
-                                    text = "Check for a newer Android release",
+                                    text = "Check for a newer Sendrift release",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

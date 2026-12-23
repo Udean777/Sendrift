@@ -89,6 +89,7 @@ import id.sendrift.com.ui.theme.focusRing
 import id.sendrift.com.ui.theme.rememberReducedMotion
 import id.sendrift.com.ui.theme.tactilePress
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 private const val MAX_INLINE_TEXT_BYTES = 256 * 1024
 
@@ -130,47 +131,32 @@ internal fun NearbyDevicesScreen(
         }
     }
 
-    val launchFilePicker: () -> Unit = {
+    val launchPicker: (suspend () -> List<TransferItem>) -> Unit = { pick ->
         if (!reading) {
             reading = true
             errorMessage = ""
             scope.launch {
-                val resolved = bridges.filePicker.pickFiles()
-                reading = false
-                if (resolved.isNotEmpty()) {
-                    onStagedItemsChange(stagedItems + resolved)
+                try {
+                    val resolved = pick()
+                    if (resolved.isNotEmpty()) {
+                        onStagedItemsChange(stagedItems + resolved)
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (t: Throwable) {
+                    errorMessage = t.message?.takeIf { it.isNotBlank() } ?: "Couldn’t read the selected files."
+                } finally {
+                    reading = false
                 }
             }
         }
     }
 
-    val launchFolderPicker: () -> Unit = {
-        if (!reading) {
-            reading = true
-            errorMessage = ""
-            scope.launch {
-                val resolved = bridges.filePicker.pickFolder()
-                reading = false
-                if (resolved.isNotEmpty()) {
-                    onStagedItemsChange(stagedItems + resolved)
-                }
-            }
-        }
-    }
+    val launchFilePicker: () -> Unit = { launchPicker { bridges.filePicker.pickFiles() } }
 
-    val launchMediaPicker: () -> Unit = {
-        if (!reading) {
-            reading = true
-            errorMessage = ""
-            scope.launch {
-                val resolved = bridges.filePicker.pickMedia()
-                reading = false
-                if (resolved.isNotEmpty()) {
-                    onStagedItemsChange(stagedItems + resolved)
-                }
-            }
-        }
-    }
+    val launchFolderPicker: () -> Unit = { launchPicker { bridges.filePicker.pickFolder() } }
+
+    val launchMediaPicker: () -> Unit = { launchPicker { bridges.filePicker.pickMedia() } }
 
     val online =
         !state.isAutoDiscoveryPaused &&
@@ -754,7 +740,7 @@ private fun DispatchRecipientsAside(
                     val isReady = !isReceive && !busy && ready
                     val interactionSource = remember { MutableInteractionSource() }
                     val transportLabel =
-                        if (peer.host.startsWith("ws-peer:")) "Relay" else "LAN"
+                        if (peer.isRelay) "Relay" else "LAN"
                     val cardShape = RoundedCornerShape(14.dp)
 
                     val containerColor =

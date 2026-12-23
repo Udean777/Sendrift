@@ -1,14 +1,20 @@
 package id.sendrift.com
 
+import id.sendrift.com.core.di.sendriftWebModule
+import id.sendrift.com.features.transfer.application.sync.OfflineSyncEngine
+import id.sendrift.com.features.transfer.application.sync.PendingSyncQueue
 import id.sendrift.com.features.transfer.data.IndexedDbTransferHistoryRepository
 import id.sendrift.com.features.transfer.data.StreamingSha256
-import id.sendrift.com.features.transfer.data.TransferHistoryRecord
-import id.sendrift.com.features.transfer.data.TransferRecordStatus
 import id.sendrift.com.features.transfer.domain.DeviceOS
+import id.sendrift.com.features.transfer.domain.TransferHistoryRecord
+import id.sendrift.com.features.transfer.domain.TransferRecordStatus
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import org.koin.dsl.koinApplication
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 class WasmSharedTest {
     @Test
@@ -27,6 +33,28 @@ class WasmSharedTest {
             "d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592",
             chunkedHasher.digestHex(),
         )
+    }
+
+    @Test
+    fun webSyncWiringDependsOnConfiguredEndpoint() {
+        val disabled = koinApplication { modules(sendriftWebModule(syncBaseUrl = " ", useSimulatedDiscovery = true)) }
+        try {
+            assertNull(disabled.koin.getOrNull<OfflineSyncEngine>())
+            assertNull(disabled.koin.getOrNull<PendingSyncQueue>())
+        } finally {
+            disabled.close()
+        }
+
+        val enabled =
+            koinApplication {
+                modules(sendriftWebModule(syncBaseUrl = "https://sync.example", useSimulatedDiscovery = true))
+            }
+        try {
+            assertNotNull(enabled.koin.get<OfflineSyncEngine>())
+            assertNotNull(enabled.koin.get<PendingSyncQueue>())
+        } finally {
+            enabled.close()
+        }
     }
 
     @Test

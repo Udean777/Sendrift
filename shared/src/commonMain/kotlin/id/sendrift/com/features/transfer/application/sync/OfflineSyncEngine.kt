@@ -1,8 +1,7 @@
-package id.sendrift.com.core.sync
+package id.sendrift.com.features.transfer.application.sync
 
-import id.sendrift.com.core.network.SendriftSyncApi
-import id.sendrift.com.features.transfer.data.TransferHistoryRecord
-import id.sendrift.com.features.transfer.data.TransferHistoryRepository
+import id.sendrift.com.features.transfer.domain.TransferHistoryRecord
+import id.sendrift.com.features.transfer.domain.TransferHistoryRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -65,7 +64,7 @@ class OfflineSyncEngine(
 
         try {
             if (pending.isNotEmpty()) {
-                val pushResponse = syncApi.pushOperations(pending.map { it.toDto() })
+                val pushResponse = syncApi.pushOperations(pending)
                 serverTimestampMs = pushResponse.serverTimestampMs
 
                 for (acceptedId in pushResponse.acceptedOperationIds) {

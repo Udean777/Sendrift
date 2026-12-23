@@ -1,7 +1,7 @@
-package id.sendrift.com.features.transfer.presentation
+package id.sendrift.com.features.transfer.application
 
-import id.sendrift.com.features.transfer.data.TransferRecordStatus
 import id.sendrift.com.features.transfer.domain.ChunkStreamTransport
+import id.sendrift.com.features.transfer.domain.TransferRecordStatus
 import id.sendrift.com.features.transfer.domain.TransferSession
 import id.sendrift.com.features.transfer.domain.TransferState
 import kotlinx.coroutines.CoroutineScope

@@ -12,51 +12,63 @@ The native app for iOS and iPadOS is not yet stable. We recommend using [Sendrif
 
 ```mermaid
 flowchart LR
-    subgraph NativeUI["Native & Desktop UIs"]
-        AndroidUI["androidApp<br/>Jetpack Compose + Foreground Service"]
-        IosUI["iosApp<br/>SwiftUI + SKIE + Live Activities"]
-        DesktopUI["desktopApp<br/>Compose Multiplatform JVM + Tray"]
-    end
+    Android["androidApp<br/>Activity, foreground service, notifications"]
+    Ios["iosApp<br/>SwiftUI host and Live Activities"]
+    Desktop["desktopApp<br/>Window, tray and desktop packaging"]
+    Astro["webApp<br/>Astro public site and /app shell"]
+    UI["composeApp<br/>Shared Compose UI and Wasm entry point"]
 
     subgraph Shared["shared / commonMain"]
-        Store["SendriftTransferStore<br/>StateFlow & Events"]
-        SM["TransferStateMachine<br/>MVI State & Intents"]
-        Coord["Discovery & PeerSession<br/>Coordinators"]
-        Repo["SqlDelightTransferHistoryRepository"]
-        Comp["CompositeDiscoveryDriver &<br/>CompositePeerSessionTransport"]
-        Wire["PeerWireProtocol · WebRelayBridge"]
-        Sync["OfflineSyncEngine (optional)<br/>Queue + ConflictResolver"]
+        Store["presentation<br/>SendriftTransferStore and UI state"]
+        Application["application<br/>TransferStateMachine and coordinators"]
+        Domain["domain<br/>Transfer models, driver and history contracts"]
+        Sync["application/sync<br/>Optional offline sync and conflict resolution"]
+        Adapters["data<br/>Composite drivers, LAN wire and WebRelayBridge"]
+        History["data/history and data/sync<br/>SQLDelight adapters and Ktor sync"]
+        DI["core/di<br/>Koin composition root"]
     end
 
-    subgraph Platform["Platform Drivers (expect/actual)"]
-        AndroidDrv["androidMain<br/>NsdManager · Socket · OkHttp · AndroidSqliteDriver"]
-        IosDrv["iosMain<br/>NWBrowser/NWListener · NWConnection · Darwin · NativeSqliteDriver"]
-        JvmDrv["jvmMain<br/>JmDNS · Socket · OkHttp · JdbcSqliteDriver"]
+    subgraph Platform["Platform source sets"]
+        Native["androidMain / iosMain / jvmMain<br/>Discovery, sockets and SQLite drivers"]
+        Web["wasmJsMain<br/>Browser file APIs and IndexedDB"]
     end
 
-    subgraph Web["Web & Signaling"]
-        WebUI["webApp (/app)<br/>Astro 5 + React 19 + IndexedDB"]
-        WebRTC["PeerTransferEngine<br/>WebRTC DataChannels + Relay"]
-        Signal["webSignaling<br/>Cloudflare Worker + SignalingRoom / PrivateRelayRoom"]
-    end
-
-    AndroidUI --> Store
-    IosUI --> Store
-    DesktopUI --> Store
-    Store --> SM
-    Store --> Coord
+    Signal["webSignaling<br/>Cloudflare Worker and Durable Objects"]
+    Android --> UI
+    Ios --> UI
+    Desktop --> UI
+    Astro -->|Loads Wasm bundle| UI
+    UI --> Store
+    Store --> Application
+    Application --> Domain
+    Store --> Domain
     Store -. optional .-> Sync
-    SM --> Repo
-    Sync -.-> Repo
-    Coord --> Comp
-    Comp --> Wire
-    Comp --> AndroidDrv
-    Comp --> IosDrv
-    Comp --> JvmDrv
-    Wire <--> Signal
-    WebUI --> WebRTC
-    WebRTC <--> Signal
+    Application -. optional .-> Sync
+    Sync --> Domain
+    Adapters --> Domain
+    History --> Domain
+    History --> Sync
+    DI -. injects .-> Application
+    DI -. binds .-> Adapters
+    DI -. binds .-> History
+    DI -. binds .-> Native
+    DI -. binds .-> Web
+    Native --> Domain
+    Web --> Domain
+    Adapters <-->|WebSocket signaling and relay| Signal
 ```
+
+Shared UI dispatches actions to presentation. Presentation maps those actions to
+application intents and projects transfer state for screens. Application owns
+session lifecycle, discovery coordination, history recording, and optional sync.
+It consumes domain contracts for discovery, transfer, and history. The data
+adapters handle wire formats, HTTP DTOs, and database rows. Koin assembles the
+appropriate adapters in each platform source set. Runtime relay classification
+stays outside serialized peer data.
+
+The sync engine uses the same contract across targets. Native and desktop store
+pending operations in SQLDelight. A Web module configured with a sync endpoint
+uses a session-scoped in-memory queue. Web transfer history uses IndexedDB.
 
 ### Two-Way Confirmation & Transfer Sequence (LAN TCP)
 
@@ -139,19 +151,23 @@ When `syncBaseUrl` is configured in `sendriftSharedModule`, `OfflineSyncEngine` 
 ```mermaid
 sequenceDiagram
     autonumber
+    participant Session as TransferHistoryRecorder
     participant UI as History UI
     participant Store as SendriftTransferStore
-    participant DB as SQLDelight (history + pending_sync_ops)
     participant Engine as OfflineSyncEngine
+    participant DB as SQLDelight (history + pending_sync_ops)
     participant API as Ktor SendriftSyncApi
 
-    UI->>Store: Transfer completes / DeleteHistoryRecord
-    Store->>DB: Persist locally & enqueue SyncOperation
+    Session->>Engine: Save completed transfer optimistically
+    UI->>Store: Delete history record
+    Store->>Engine: Delete optimistically
+    Engine->>DB: Apply local change and enqueue operation
     UI->>Store: SyncNow
     Store->>Engine: sync()
     Engine->>API: POST /v1/transfers/sync (pending operations)
     API-->>Engine: Accepted IDs + Conflicts + Server Timestamp
-    Engine->>DB: Apply ConflictResolver & remove acked ops
+    Note over Engine: Resolve conflicts and decide which records to keep
+    Engine->>DB: Apply resolution and remove acknowledged operations
     Engine->>API: GET /v1/transfers/history?since=...
     API-->>Engine: Remote delta records
     Engine->>DB: Upsert delta records
@@ -172,27 +188,32 @@ sendrift-kmp/
 │       │   │   ├── core/
 │       │   │   │   ├── database/       # DatabaseDriverFactory expect/actual
 │       │   │   │   ├── di/             # Koin shared modules & iOS/Desktop containers
-│       │   │   │   ├── network/        # Ktor HttpClient, token refresh, retry, Sync API
-│       │   │   │   ├── sync/           # OfflineSyncEngine, PendingSyncQueue, ConflictResolver
+│       │   │   │   ├── network/        # Ktor HttpClient, token refresh, retry, JSON configuration
 │       │   │   │   ├── time/           # Multiplatform Clock
 │       │   │   │   └── util/           # Shared enum parsing helpers
 │       │   │   └── features/transfer/
-│       │   │       ├── domain/         # Entities, DiscoveryStatus, RelayDiscovery, State, Drivers
-│       │   │       ├── data/           # PeerWireProtocol, WebRelayBridge, CompositeDrivers, SQLDelight repo
-│       │   │       └── presentation/   # TransferStateMachine, Store, Coordinators, Formatters, Recorder
+│       │   │       ├── domain/         # Transfer models, validation and driver/history contracts
+│       │   │       ├── application/    # State machine, discovery and session orchestration, recorder
+│       │   │       │   └── sync/        # OfflineSyncEngine, PendingSyncQueue, ConflictResolver, sync port
+│       │   │       ├── data/           # LAN wire, relay and composite drivers
+│       │   │       │   ├── history/    # SQLDelight history adapter
+│       │   │       │   └── sync/       # HTTP DTOs, Ktor sync, SQLite and in-memory queue adapters
+│       │   │       └── presentation/   # Store, UI contract, history grouping and formatters
 │       │   └── sqldelight/             # SendriftDatabase.sq schema & migrations
 │       ├── androidMain/                # NsdManager discovery, Socket P2P, OkHttp, AndroidSqliteDriver
 │       ├── iosMain/                    # NWBrowser/NWListener discovery, NWConnection P2P, Darwin, NativeSqliteDriver
-│       ├── jvmMain/                    # JmDNS discovery, Socket P2P, OkHttp, JdbcSqliteDriver, DesktopSendrift
+│       ├── jvmMain/                    # JmDNS discovery, Socket P2P, OkHttp, JdbcSqliteDriver
+│       ├── wasmJsMain/                 # Browser transport/storage adapters, IndexedDB history, Koin wiring
 │       ├── commonTest/                 # State machine, store, wire protocol, relay, sync & formatter tests
 │       └── jvmTest/                    # JVM database, DI & transport tests
-├── androidApp/                         # Jetpack Compose UI, ForegroundService, Notifications, Sharesheet
+├── composeApp/                         # Shared Compose screens, theme, resources and Wasm entry point
+├── androidApp/                         # Android host, foreground service, notifications and sharesheet
 ├── desktopApp/                         # Compose Multiplatform JVM app, macOS Tray/Dock, native installers
 ├── iosApp/
-│   ├── iosApp/                         # SwiftUI UI, Motion, Overlays, TransferNotifications, Xcode project
+│   ├── iosApp/                         # SwiftUI host, transfer notifications and Xcode project
 │   ├── TransferActivity/               # iOS Live Activity & Dynamic Island Widget Extension
 │   └── TransferActivityShared/         # Shared ActivityAttributes for Live Activities
-├── webApp/                             # Astro 5 site + React 19 /app workspace (WebRTC, IndexedDB, Vitest)
+├── webApp/                             # Astro static site and /app shell loading the Compose Wasm bundle
 ├── webSignaling/                       # Cloudflare Worker + Durable Objects (SignalingRoom, PrivateRelayRoom, DiscoveryMetrics)
 ├── Casks/sendrift-app.rb               # Homebrew Cask formula for macOS Apple Silicon DMG
 ├── docs/                               # ARCHITECTURE.md, INSTALL.md, SETUP.md, WEB_DEPLOYMENT.md
@@ -218,7 +239,7 @@ sendrift-kmp/
 - Android routes transient messages through one Material 3 snackbar host shared by the compact and wide layouts. Nearby, Transfers, and History render persistent states from the existing presentation store. A cancellation dialog for a running or paused transfer is tied to the session ID, which the shared state machine also checks when it handles the action.
 - Desktop renders startup failure and shutdown in the window shell, outside the transfer workspace. On macOS, launching the packaged bundle provides the Sendrift identity for system prompts. Window reopen integration can keep the process alive when the window is hidden.
 - iOS and desktop use lazy peer layouts. iOS keys peer items by device ID and applies the platform Reduce Motion preference to the peer, filter, and progress transitions.
-- Astro renders the public pages, homepage demo markup, and static `404.html`. The homepage demo adds a scoped script. The React workspace wraps its UI in an error boundary that offers a page reload if rendering fails.
+- Astro renders the public pages, homepage demo markup, and static `404.html`. The homepage demo adds a scoped script. The `/app` shell loads `/app-wasm/composeApp.js` and removes the loading overlay when Compose mounts its canvas.
 
 ## Tech Stack
 
@@ -248,7 +269,7 @@ Each platform CI workflow triggers only when its own files or shared dependencie
 2. **iOS CI ([`.github/workflows/ios-ci.yml`](../.github/workflows/ios-ci.yml))**
    - Runs on `macos-15` for `iosApp/**`, shared common/iOS code (`shared/**`, `composeApp/**`), and Gradle config: `ktlintCheck`, `:shared:iosSimulatorArm64Test`, and `xcodebuild` Simulator Debug build (`:composeApp:embedAndSignAppleFrameworkForXcode`).
 3. **Desktop CI ([`.github/workflows/desktop-ci.yml`](../.github/workflows/desktop-ci.yml))**
-   - Matrix across `macos-15` (ARM64 `.dmg`), `windows-2025` (X64 `.exe` via WiX 3), and `ubuntu-24.04` (X64 `.deb` via `fakeroot`) for `desktopApp/**`, shared common/JVM code (`shared/**`, `composeApp/**`), and Gradle config, running `ktlintCheck` (Linux) and `:shared:jvmTest :desktopApp:packageDistributionForCurrentOS`.
+   - The packaging matrix defines `macos-14` (ARM64 `.dmg`), `windows-2025` (X64 `.exe` via WiX 3), and `ubuntu-24.04` (X64 `.deb` via `fakeroot`). It runs the JVM test suites for `:shared`, `:composeApp`, and `:desktopApp` before packaging, with `ktlintCheck` on Linux.
 4. **Web CI ([`.github/workflows/web-ci.yml`](../.github/workflows/web-ci.yml))**
    - Runs for `webApp/**`, `webSignaling/**`, and shared common/Wasm code (`shared/**`, `composeApp/**`).
    - `webSignaling`: `bun run typecheck`, `bun run test`, and `wrangler deploy --dry-run`.

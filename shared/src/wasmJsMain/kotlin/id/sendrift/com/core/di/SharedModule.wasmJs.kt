@@ -1,30 +1,32 @@
 package id.sendrift.com.core.di
 
 import id.sendrift.com.core.network.InMemoryTokenProvider
-import id.sendrift.com.core.network.KtorSendriftSyncApi
-import id.sendrift.com.core.network.SendriftSyncApi
 import id.sendrift.com.core.network.TokenProvider
 import id.sendrift.com.core.network.createPlatformHttpClientEngine
 import id.sendrift.com.core.network.createSendriftHttpClient
-import id.sendrift.com.core.sync.ConflictResolver
-import id.sendrift.com.core.sync.DefaultConflictResolver
-import id.sendrift.com.core.sync.OfflineSyncEngine
 import id.sendrift.com.core.time.currentTimeMillis
+import id.sendrift.com.features.transfer.application.TransferStateMachine
+import id.sendrift.com.features.transfer.application.sync.ConflictResolver
+import id.sendrift.com.features.transfer.application.sync.DefaultConflictResolver
+import id.sendrift.com.features.transfer.application.sync.OfflineSyncEngine
+import id.sendrift.com.features.transfer.application.sync.PendingSyncQueue
+import id.sendrift.com.features.transfer.application.sync.SendriftSyncApi
 import id.sendrift.com.features.transfer.data.ChunkedLoopbackTransport
 import id.sendrift.com.features.transfer.data.CompositeDiscoveryDriver
 import id.sendrift.com.features.transfer.data.CompositePeerSessionTransport
 import id.sendrift.com.features.transfer.data.IndexedDbTransferHistoryRepository
 import id.sendrift.com.features.transfer.data.LocalDiscoveryDriverFactory
 import id.sendrift.com.features.transfer.data.SimulatedLocalDiscoveryDriver
-import id.sendrift.com.features.transfer.data.TransferHistoryRepository
 import id.sendrift.com.features.transfer.data.WebRelayBridge
+import id.sendrift.com.features.transfer.data.sync.InMemoryPendingSyncQueue
+import id.sendrift.com.features.transfer.data.sync.KtorSendriftSyncApi
 import id.sendrift.com.features.transfer.domain.ChunkStreamTransport
 import id.sendrift.com.features.transfer.domain.DeviceOS
 import id.sendrift.com.features.transfer.domain.LocalDeviceIdentity
 import id.sendrift.com.features.transfer.domain.LocalDiscoveryDriver
 import id.sendrift.com.features.transfer.domain.PeerSessionTransport
+import id.sendrift.com.features.transfer.domain.TransferHistoryRepository
 import id.sendrift.com.features.transfer.presentation.SendriftTransferStore
-import id.sendrift.com.features.transfer.presentation.TransferStateMachine
 import id.sendrift.com.features.update.UpdateChecker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +49,7 @@ fun sendriftWebModule(
 
         val normalizedSyncBaseUrl = syncBaseUrl?.trim()?.takeIf { it.isNotEmpty() }
         if (normalizedSyncBaseUrl != null) {
+            single<PendingSyncQueue> { InMemoryPendingSyncQueue() }
             single<TokenProvider> { InMemoryTokenProvider() }
             single {
                 createSendriftHttpClient(

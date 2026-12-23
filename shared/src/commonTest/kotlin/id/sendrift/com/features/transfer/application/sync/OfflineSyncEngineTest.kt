@@ -1,23 +1,21 @@
-package id.sendrift.com.core.sync
+package id.sendrift.com.features.transfer.application.sync
 
 import id.sendrift.com.core.network.DefaultSendriftJson
 import id.sendrift.com.core.network.InMemoryTokenProvider
-import id.sendrift.com.core.network.KtorSendriftSyncApi
 import id.sendrift.com.core.network.RetryPolicy
-import id.sendrift.com.core.network.SendriftSyncApi
-import id.sendrift.com.core.network.SyncConflictDto
-import id.sendrift.com.core.network.SyncOperationDto
-import id.sendrift.com.core.network.SyncOperationType
-import id.sendrift.com.core.network.SyncPushRequest
-import id.sendrift.com.core.network.SyncPushResponse
-import id.sendrift.com.core.network.TransferHistoryDto
 import id.sendrift.com.core.network.createSendriftHttpClient
-import id.sendrift.com.core.network.toDto
-import id.sendrift.com.features.transfer.data.TransferHistoryRecord
-import id.sendrift.com.features.transfer.data.TransferHistoryRepository
-import id.sendrift.com.features.transfer.data.TransferRecordStatus
+import id.sendrift.com.features.transfer.data.sync.InMemoryPendingSyncQueue
+import id.sendrift.com.features.transfer.data.sync.KtorSendriftSyncApi
+import id.sendrift.com.features.transfer.data.sync.SyncConflictDto
+import id.sendrift.com.features.transfer.data.sync.SyncPushRequest
+import id.sendrift.com.features.transfer.data.sync.SyncPushResponse
+import id.sendrift.com.features.transfer.data.sync.TransferHistoryDto
+import id.sendrift.com.features.transfer.data.sync.toDto
 import id.sendrift.com.features.transfer.domain.DeviceOS
+import id.sendrift.com.features.transfer.domain.TransferHistoryRecord
+import id.sendrift.com.features.transfer.domain.TransferHistoryRepository
 import id.sendrift.com.features.transfer.domain.TransferItemKind
+import id.sendrift.com.features.transfer.domain.TransferRecordStatus
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
@@ -101,13 +99,13 @@ class OfflineSyncEngineTest {
             val releasePull = CompletableDeferred<Unit>()
             val api =
                 object : SendriftSyncApi {
-                    override suspend fun pushOperations(operations: List<SyncOperationDto>): SyncPushResponse =
+                    override suspend fun pushOperations(operations: List<PendingSyncOperation>): SyncPushResult =
                         error("No operations should be pending when the pull starts")
 
-                    override suspend fun fetchHistorySince(sinceTimestampMs: Long): List<TransferHistoryDto> {
+                    override suspend fun fetchHistorySince(sinceTimestampMs: Long): List<SyncHistoryRecord> {
                         pullStarted.complete(Unit)
                         releasePull.await()
-                        return listOf(record.toDto())
+                        return listOf(record.toSyncHistoryRecord())
                     }
                 }
             val engine = OfflineSyncEngine(repository, queue, api)

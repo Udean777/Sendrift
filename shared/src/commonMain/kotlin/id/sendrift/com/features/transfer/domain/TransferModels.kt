@@ -2,6 +2,7 @@ package id.sendrift.com.features.transfer.domain
 
 import io.ktor.http.Url
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 @Serializable
 enum class DeviceOS {
@@ -21,6 +22,7 @@ data class PeerDevice(
     val host: String,
     val port: Int,
     val isTrusted: Boolean = false,
+    @Transient val isRelay: Boolean = false,
 )
 
 @Serializable

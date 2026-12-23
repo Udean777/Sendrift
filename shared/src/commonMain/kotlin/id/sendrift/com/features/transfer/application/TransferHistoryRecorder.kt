@@ -1,10 +1,10 @@
-package id.sendrift.com.features.transfer.presentation
+package id.sendrift.com.features.transfer.application
 
-import id.sendrift.com.core.sync.OfflineSyncEngine
-import id.sendrift.com.features.transfer.data.TransferHistoryRecord
-import id.sendrift.com.features.transfer.data.TransferHistoryRepository
-import id.sendrift.com.features.transfer.data.TransferRecordStatus
+import id.sendrift.com.features.transfer.application.sync.OfflineSyncEngine
 import id.sendrift.com.features.transfer.domain.PeerOfferOutcome
+import id.sendrift.com.features.transfer.domain.TransferHistoryRecord
+import id.sendrift.com.features.transfer.domain.TransferHistoryRepository
+import id.sendrift.com.features.transfer.domain.TransferRecordStatus
 import id.sendrift.com.features.transfer.domain.TransferSession
 import id.sendrift.com.features.transfer.domain.extractRootFolderName
 

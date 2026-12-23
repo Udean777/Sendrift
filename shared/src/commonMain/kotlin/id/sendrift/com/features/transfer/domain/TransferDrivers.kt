@@ -3,6 +3,7 @@ package id.sendrift.com.features.transfer.domain
 import kotlinx.coroutines.flow.Flow
 
 const val DEFAULT_APPROVAL_TIMEOUT_MS = 45_000L
+const val SENDRIFT_DEFAULT_PORT = 53317
 
 class DiscoveryPermissionDeniedException(
     message: String,

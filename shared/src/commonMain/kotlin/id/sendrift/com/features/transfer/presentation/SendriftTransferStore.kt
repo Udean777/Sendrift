@@ -1,15 +1,15 @@
 package id.sendrift.com.features.transfer.presentation
 
-import id.sendrift.com.core.sync.OfflineSyncEngine
-import id.sendrift.com.core.sync.PendingSyncQueue
-import id.sendrift.com.core.sync.SyncResult
-import id.sendrift.com.features.transfer.data.TransferHistoryRecord
-import id.sendrift.com.features.transfer.data.TransferHistoryRepository
-import id.sendrift.com.features.transfer.data.TransferRecordStatus
-import id.sendrift.com.features.transfer.data.groupHistoryRecords
+import id.sendrift.com.features.transfer.application.TransferStateMachine
+import id.sendrift.com.features.transfer.application.sync.OfflineSyncEngine
+import id.sendrift.com.features.transfer.application.sync.PendingSyncQueue
+import id.sendrift.com.features.transfer.application.sync.SyncResult
 import id.sendrift.com.features.transfer.domain.DiscoveryStatus
 import id.sendrift.com.features.transfer.domain.PeerDevice
+import id.sendrift.com.features.transfer.domain.TransferHistoryRecord
+import id.sendrift.com.features.transfer.domain.TransferHistoryRepository
 import id.sendrift.com.features.transfer.domain.TransferIntent
+import id.sendrift.com.features.transfer.domain.TransferRecordStatus
 import id.sendrift.com.features.transfer.domain.TransferState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi

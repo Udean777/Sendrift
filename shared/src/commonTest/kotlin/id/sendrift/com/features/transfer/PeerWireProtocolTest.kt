@@ -4,10 +4,8 @@ import id.sendrift.com.features.transfer.data.PeerWireProtocol
 import id.sendrift.com.features.transfer.data.WebRelayProtocol
 import id.sendrift.com.features.transfer.data.WireTransferItem
 import id.sendrift.com.features.transfer.data.WireTransferOffer
-import id.sendrift.com.features.transfer.data.generateVerificationCode
 import id.sendrift.com.features.transfer.data.isValid
 import id.sendrift.com.features.transfer.data.parseDiscoveredPeer
-import id.sendrift.com.features.transfer.data.sanitizeReceivedFileName
 import id.sendrift.com.features.transfer.data.toIncomingSession
 import id.sendrift.com.features.transfer.data.toWireOffer
 import id.sendrift.com.features.transfer.domain.DeviceOS
@@ -17,7 +15,9 @@ import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.domain.TransferSession
 import id.sendrift.com.features.transfer.domain.createTextTransferItem
 import id.sendrift.com.features.transfer.domain.detectTextTransferKind
+import id.sendrift.com.features.transfer.domain.generateVerificationCode
 import id.sendrift.com.features.transfer.domain.isSafeHttpLink
+import id.sendrift.com.features.transfer.domain.sanitizeReceivedFileName
 import id.sendrift.com.features.transfer.domain.sanitizeRelativePath
 import kotlin.random.Random
 import kotlin.test.Test
