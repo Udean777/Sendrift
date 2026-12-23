@@ -5,11 +5,17 @@ on:
     branches: [main, master]
     paths:
       - 'desktopApp/**'
+      - 'composeApp/**'
+      - '!composeApp/src/androidMain/**'
+      - '!composeApp/src/iosMain/**'
+      - '!composeApp/src/wasmJsMain/**'
       - 'shared/**'
       - '!shared/src/androidMain/**'
       - '!shared/src/androidDeviceTest/**'
       - '!shared/src/iosMain/**'
       - '!shared/src/iosTest/**'
+      - '!shared/src/wasmJsMain/**'
+      - '!shared/src/wasmJsTest/**'
       - 'gradle/**'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'

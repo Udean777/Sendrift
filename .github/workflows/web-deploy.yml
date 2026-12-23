@@ -6,6 +6,18 @@ on:
     paths:
       - 'webApp/**'
       - 'webSignaling/**'
+      - 'composeApp/**'
+      - '!composeApp/src/androidMain/**'
+      - '!composeApp/src/iosMain/**'
+      - '!composeApp/src/jvmMain/**'
+      - '!composeApp/src/jvmTest/**'
+      - 'shared/**'
+      - '!shared/src/androidMain/**'
+      - '!shared/src/androidDeviceTest/**'
+      - '!shared/src/iosMain/**'
+      - '!shared/src/iosTest/**'
+      - '!shared/src/jvmMain/**'
+      - '!shared/src/jvmTest/**'
       - '.github/workflows/web-deploy.yml'
   workflow_dispatch:
 
@@ -118,7 +130,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     needs: deploy-signaling
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     environment: production-pages
     defaults:
       run:
@@ -131,6 +143,15 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -140,6 +161,10 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: "1.4.5"
+
+      - name: Build Compose Wasm distribution
+        working-directory: .
+        run: ./gradlew :composeApp:wasmJsBrowserDistribution --no-daemon
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -159,6 +184,7 @@ jobs:
           echo "Building webApp with PUBLIC_SITE_URL=$PUBLIC_SITE_URL"
           echo "Building webApp with PUBLIC_SIGNALING_URL=$PUBLIC_SIGNALING_URL"
           bun audit --audit-level=high
+          bun run sync:wasm
           bun run typecheck
           bun run test
           bun run build

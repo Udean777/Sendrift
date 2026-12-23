@@ -5,9 +5,10 @@ These instructions apply to the entire Sendrift repository. Read them before edi
 ## Project map
 
 - `shared/src/commonMain`: platform-independent Kotlin domain, transfer rules, state, protocols, and coordination.
-- `shared/src/{androidMain,iosMain,jvmMain}`: implementations that need Android, Apple, or JVM APIs.
-- `androidApp`, `desktopApp`, `iosApp`: platform UI and application lifecycle code.
-- `webApp`: Astro public site and React-powered browser transfer workspace.
+- `shared/src/{androidMain,iosMain,jvmMain,wasmJsMain}`: implementations that need Android, Apple, JVM, or browser Wasm APIs.
+- `composeApp`: shared Compose Multiplatform UI, theme, resources, adaptive shell, and screens across Android, iOS, Desktop, and Web (`/app`).
+- `androidApp`, `desktopApp`, `iosApp`: thin platform hosts, packaging, and OS-specific lifecycle/notifications (including iOS Live Activities).
+- `webApp`: Astro static public/SEO site and `/app` shell mounting the `:composeApp` Wasm bundle.
 - `webSignaling`: TypeScript Cloudflare Worker and Durable Objects.
 - `docs/ARCHITECTURE.md`: architecture, module map, protocol flows, and CI overview. Read the relevant sections before changing these areas.
 

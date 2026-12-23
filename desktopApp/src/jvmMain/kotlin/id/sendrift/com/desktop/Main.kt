@@ -20,12 +20,15 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import id.sendrift.com.core.di.DesktopSendrift
 import id.sendrift.com.desktop.ui.DesktopLifecycleScreen
-import id.sendrift.com.desktop.ui.DesktopTheme
-import id.sendrift.com.desktop.ui.DesktopWindow
 import id.sendrift.com.features.transfer.domain.TransferState
 import id.sendrift.com.features.transfer.presentation.SendriftAction
+import id.sendrift.com.ui.SendriftApp
+import id.sendrift.com.ui.theme.SendriftTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.awt.Desktop
 import java.awt.Dimension
 import java.awt.FileDialog
@@ -40,8 +43,11 @@ import java.awt.dnd.DropTargetDropEvent
 import java.io.File
 import java.io.FilenameFilter
 import java.net.InetAddress
+import java.util.prefs.Preferences
 import javax.imageio.ImageIO
 import javax.swing.JFileChooser
+
+private const val PREF_DEVICE_NAME = "device_name"
 
 private val MEDIA_EXTENSIONS =
     setOf("jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp", "mp4", "mov", "mkv", "avi", "webm")
@@ -193,95 +199,116 @@ fun main() {
             LaunchedEffect(windowVisible) {
                 if (windowVisible) window.toFront()
             }
-            DesktopTheme(darkTheme = darkTheme) {
+            SendriftTheme(darkTheme = darkTheme) {
                 Surface(Modifier.fillMaxSize()) {
                     if (closing || desktop == null) {
                         DesktopLifecycleScreen(closing = closing, onClose = ::exitApplication)
                     } else {
-                        DesktopWindow(
-                            store = desktop.store,
-                            updateChecker = desktop.updateChecker,
-                            localDeviceName = localDeviceName,
-                            darkTheme = darkTheme,
-                            updateDialogOpen = updateDialogOpen,
-                            onOpenUpdateDialog = { updateDialogOpen = true },
-                            onDismissUpdateDialog = { updateDialogOpen = false },
-                            onToggleTheme = { darkTheme = !darkTheme },
-                            droppedFilesFlow = droppedFilesFlow,
-                            chooseFiles = { photosOnly ->
-                                val title = if (photosOnly) "Choose photos or videos" else "Choose files to send"
-                                FileDialog(window, title, FileDialog.LOAD).let { picker ->
-                                    try {
-                                        picker.isMultipleMode = true
-                                        if (photosOnly) {
-                                            picker.filenameFilter =
-                                                FilenameFilter { _, name ->
-                                                    val ext = name.substringAfterLast('.', "").lowercase()
-                                                    ext in MEDIA_EXTENSIONS
+                        val prefs = remember { Preferences.userNodeForPackage(BuildVersion::class.java) }
+                        val initialDeviceName =
+                            remember(localDeviceName) {
+                                prefs.get(PREF_DEVICE_NAME, "").takeIf { it.isNotBlank() } ?: localDeviceName
+                            }
+                        val updatePlatform = remember { detectDesktopUpdatePlatform() }
+                        val bridges =
+                            remember(window) {
+                                createDesktopPlatformBridges(
+                                    appVersion = BuildVersion.current,
+                                    chooseFiles = { photosOnly ->
+                                        val title = if (photosOnly) "Choose photos or videos" else "Choose files to send"
+                                        FileDialog(window, title, FileDialog.LOAD).let { picker ->
+                                            try {
+                                                picker.isMultipleMode = true
+                                                if (photosOnly) {
+                                                    picker.filenameFilter =
+                                                        FilenameFilter { _, name ->
+                                                            val ext = name.substringAfterLast('.', "").lowercase()
+                                                            ext in MEDIA_EXTENSIONS
+                                                        }
                                                 }
+                                                picker.isVisible = true
+                                                picker.files.toList()
+                                            } finally {
+                                                picker.dispose()
+                                            }
                                         }
-                                        picker.isVisible = true
-                                        picker.files.toList()
-                                    } finally {
-                                        picker.dispose()
-                                    }
-                                }
-                            },
-                            chooseFolder = {
-                                val isMac =
-                                    System
-                                        .getProperty("os.name")
-                                        .orEmpty()
-                                        .lowercase()
-                                        .contains("mac")
-                                val root: File? =
-                                    if (isMac) {
-                                        val prev = System.getProperty("apple.awt.fileDialogForDirectories")
-                                        System.setProperty("apple.awt.fileDialogForDirectories", "true")
-                                        try {
-                                            FileDialog(window, "Choose folder to send", FileDialog.LOAD).let { picker ->
+                                    },
+                                    chooseFolder = {
+                                        val root: File? =
+                                            if (isMac) {
+                                                val prev = System.getProperty("apple.awt.fileDialogForDirectories")
+                                                System.setProperty("apple.awt.fileDialogForDirectories", "true")
                                                 try {
-                                                    picker.isVisible = true
-                                                    picker.files.firstOrNull()
+                                                    FileDialog(window, "Choose folder to send", FileDialog.LOAD).let { picker ->
+                                                        try {
+                                                            picker.isVisible = true
+                                                            picker.files.firstOrNull()
+                                                        } finally {
+                                                            picker.dispose()
+                                                        }
+                                                    }
                                                 } finally {
-                                                    picker.dispose()
+                                                    if (prev == null) {
+                                                        System.clearProperty("apple.awt.fileDialogForDirectories")
+                                                    } else {
+                                                        System.setProperty("apple.awt.fileDialogForDirectories", prev)
+                                                    }
+                                                }
+                                            } else {
+                                                val chooser =
+                                                    JFileChooser().apply {
+                                                        dialogTitle = "Choose folder to send"
+                                                        fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
+                                                        isAcceptAllFileFilterUsed = false
+                                                    }
+                                                if (chooser.showOpenDialog(window) == JFileChooser.APPROVE_OPTION) {
+                                                    chooser.selectedFile
+                                                } else {
+                                                    null
                                                 }
                                             }
-                                        } finally {
-                                            if (prev == null) {
-                                                System.clearProperty("apple.awt.fileDialogForDirectories")
-                                            } else {
-                                                System.setProperty("apple.awt.fileDialogForDirectories", prev)
-                                            }
-                                        }
-                                    } else {
-                                        val chooser =
-                                            JFileChooser().apply {
-                                                dialogTitle = "Choose folder to send"
-                                                fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
-                                                isAcceptAllFileFilterUsed = false
-                                            }
-                                        if (chooser.showOpenDialog(window) == JFileChooser.APPROVE_OPTION) {
-                                            chooser.selectedFile
+                                        if (root != null && root.isDirectory) {
+                                            root
+                                                .walkTopDown()
+                                                .filter { it.isFile }
+                                                .map { file ->
+                                                    val rel =
+                                                        "${root.name}/${file.relativeTo(
+                                                            root,
+                                                        ).path.replace(File.separatorChar, '/')}"
+                                                    file to rel
+                                                }.toList()
                                         } else {
-                                            null
+                                            emptyList()
+                                        }
+                                    },
+                                )
+                            }
+                        val droppedItemsFlow =
+                            remember(droppedFilesFlow) {
+                                droppedFilesFlow.map { files ->
+                                    withContext(Dispatchers.IO) {
+                                        files.mapNotNull { (file, rel) ->
+                                            runCatching { file.toTransferItem(rel) }.getOrNull()
                                         }
                                     }
-                                if (root != null && root.isDirectory) {
-                                    root
-                                        .walkTopDown()
-                                        .filter { it.isFile }
-                                        .map { file ->
-                                            val rel =
-                                                "${root.name}/${file.relativeTo(
-                                                    root,
-                                                ).path.replace(File.separatorChar, '/')}"
-                                            file to rel
-                                        }.toList()
-                                } else {
-                                    emptyList()
                                 }
+                            }
+
+                        SendriftApp(
+                            store = desktop.store,
+                            bridges = bridges,
+                            updatePlatform = updatePlatform,
+                            initialDeviceName = initialDeviceName,
+                            onSaveDeviceName = { updated ->
+                                prefs.put(PREF_DEVICE_NAME, updated)
                             },
+                            updateChecker = desktop.updateChecker,
+                            darkTheme = darkTheme,
+                            onToggleTheme = { darkTheme = !darkTheme },
+                            updateSheetOpen = updateDialogOpen,
+                            onUpdateSheetOpenChange = { updateDialogOpen = it },
+                            externalStagedItemsFlow = droppedItemsFlow,
                         )
                     }
                 }

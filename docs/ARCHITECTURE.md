@@ -224,17 +224,18 @@ sendrift-kmp/
 
 | Layer | Technology |
 |---|---|
-| Shared Core | Kotlin Multiplatform (`2.4.21`), Coroutines & `StateFlow` |
-| Android UI & Background | Jetpack Compose, Material 3, Phosphor Icons, Foreground Service & Notifications |
-| Desktop UI & Packaging | Compose Multiplatform (`1.12.2`), Material 3, Phosphor Icons, `jpackage` (DMG / EXE / DEB) |
-| iOS UI & Bridge | SwiftUI, Observation, ActivityKit (Live Activities), Touchlab **SKIE** (`0.10.16`) |
-| Web App | Astro 5, React 19 (`/app` island), Tailwind CSS v4, Phosphor Icons, WebRTC DataChannels, IndexedDB |
-| Web Signaling | Cloudflare Workers & Durable Objects (`SignalingRoom` WebSocket Hibernation, `DiscoveryMetrics`), TypeScript, Bun (`1.4.5`) |
-| Dependency Injection | Koin (`koin-core` `4.0.0`) |
-| Local Persistence | SQLDelight 2 (`2.0.2`, `SendriftDatabase`) on native/desktop; IndexedDB on Web |
-| Networking & Serialization | Ktor Client (`3.1.3`, `OkHttp` / `Darwin` / WebSockets), `kotlinx.serialization` |
-| LAN Discovery & P2P | Android `NsdManager` + `Socket` / iOS `Network.framework` (`NWBrowser`, `NWListener`, `NWConnection`) / Desktop `JmDNS` (`3.6.3`) + `Socket` |
-| Code Quality & CI | `ktlint` (`14.2.0`), Kotlin `allWarningsAsErrors`, Android Lint (`warningsAsErrors`), Vitest, GitHub Actions |
+| Shared Core | Kotlin Multiplatform (`2.5.0`), Coroutines & `StateFlow` |
+| Shared UI | Compose Multiplatform (`1.13.0`), Material 3, Phosphor Icons, Compose Resources (`android`, `jvm`, `ios`, `wasmJs`) |
+| Android Host & Background | Thin Activity host, Foreground Service & Notifications |
+| Desktop Host & Packaging | Thin Window/Tray host, `jpackage` (DMG / EXE / DEB) |
+| iOS Host & Bridge | Thin SwiftUI `UIViewControllerRepresentable` wrapper, ActivityKit (Live Activities), Touchlab **SKIE** (`0.10.17`) |
+| Web Site & `/app` Shell | Astro 7.5 (static SEO pages), Tailwind CSS v4, `/app` mounts `:composeApp` Wasm bundle |
+| Web Signaling | Cloudflare Workers & Durable Objects (`SignalingRoom` WebSocket Hibernation, `PrivateRelayRoom`, `DiscoveryMetrics`), TypeScript, Bun (`1.4.5`) |
+| Dependency Injection | Koin (`koin-core` `4.2.2`) |
+| Local Persistence | SQLDelight 2 (`2.4.1`, `SendriftDatabase`) on native/desktop; IndexedDB on Web |
+| Networking & Serialization | Ktor Client (`3.6.2`, `OkHttp` / `Darwin` / `Js` / WebSockets), `kotlinx.serialization` |
+| LAN Discovery & P2P | Android `NsdManager` + `Socket` / iOS `Network.framework` (`NWBrowser`, `NWListener`, `NWConnection`) / Desktop `JmDNS` (`3.6.5`) + `Socket` |
+| Code Quality & CI | `ktlint` (`15.0.1`), Kotlin `allWarningsAsErrors`, Android Lint (`warningsAsErrors`), Vitest, GitHub Actions |
 
 ---
 
@@ -243,15 +244,15 @@ sendrift-kmp/
 ### Pull Request & Push CI
 Each platform CI workflow triggers only when its own files or shared dependencies change:
 1. **Android CI ([`.github/workflows/android-ci.yml`](../.github/workflows/android-ci.yml))**
-   - Runs on `ubuntu-latest` for `androidApp/**`, shared common/Android code, and Gradle config: `ktlintCheck`, `:shared:testAndroidHostTest`, `:androidApp:lintDebug` (`warningsAsErrors = true`), `:androidApp:assembleDebug`, `:androidApp:assembleRelease`.
+   - Runs on `ubuntu-latest` for `androidApp/**`, shared common/Android code (`shared/**`, `composeApp/**`), and Gradle config: `ktlintCheck`, `:shared:testAndroidHostTest`, `:androidApp:lintDebug` (`warningsAsErrors = true`), `:androidApp:assembleDebug`, `:androidApp:assembleRelease`.
 2. **iOS CI ([`.github/workflows/ios-ci.yml`](../.github/workflows/ios-ci.yml))**
-   - Runs on `macos-15` for `iosApp/**`, shared common/iOS code, and Gradle config: `ktlintCheck`, `:shared:iosSimulatorArm64Test`, and `xcodebuild` Simulator Debug build.
+   - Runs on `macos-15` for `iosApp/**`, shared common/iOS code (`shared/**`, `composeApp/**`), and Gradle config: `ktlintCheck`, `:shared:iosSimulatorArm64Test`, and `xcodebuild` Simulator Debug build (`:composeApp:embedAndSignAppleFrameworkForXcode`).
 3. **Desktop CI ([`.github/workflows/desktop-ci.yml`](../.github/workflows/desktop-ci.yml))**
-   - Matrix across `macos-15` (ARM64 `.dmg`), `windows-2025` (X64 `.exe` via WiX 3), and `ubuntu-24.04` (X64 `.deb` via `fakeroot`) for `desktopApp/**`, shared common/JVM code, and Gradle config, running `ktlintCheck` (Linux) and `:shared:jvmTest :desktopApp:packageDistributionForCurrentOS`.
+   - Matrix across `macos-15` (ARM64 `.dmg`), `windows-2025` (X64 `.exe` via WiX 3), and `ubuntu-24.04` (X64 `.deb` via `fakeroot`) for `desktopApp/**`, shared common/JVM code (`shared/**`, `composeApp/**`), and Gradle config, running `ktlintCheck` (Linux) and `:shared:jvmTest :desktopApp:packageDistributionForCurrentOS`.
 4. **Web CI ([`.github/workflows/web-ci.yml`](../.github/workflows/web-ci.yml))**
-   - Runs for `webApp/**` and `webSignaling/**`.
+   - Runs for `webApp/**`, `webSignaling/**`, and shared common/Wasm code (`shared/**`, `composeApp/**`).
    - `webSignaling`: `bun run typecheck`, `bun run test`, and `wrangler deploy --dry-run`.
-   - `webApp`: `bun run typecheck`, `bun run test`, `bun run build`, and `bun run verify:seo`.
+   - `webApp`: `:shared:wasmJsBrowserTest`, `:composeApp:wasmJsBrowserDistribution`, `bun run sync:wasm`, `bun run typecheck`, `bun run test`, `bun run build`, and `bun run verify:seo`.
 
 ### Web & Signaling Deployment ([`.github/workflows/web-deploy.yml`](../.github/workflows/web-deploy.yml))
 - **Trigger:** Automatic on pushes to `main` touching `webApp/**` or `webSignaling/**`, or manual `workflow_dispatch`.

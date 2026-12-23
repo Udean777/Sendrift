@@ -109,6 +109,13 @@ object UpdateGuide {
                             title = "Select the iosApp scheme and Run on Simulator or your device",
                         ),
                     )
+
+                UpdatePlatform.WEB ->
+                    listOf(
+                        UpdateStep(
+                            title = "Refresh this browser tab to load the latest web release",
+                        ),
+                    )
             }
         return UpdateGuideContent(
             platform = platform,

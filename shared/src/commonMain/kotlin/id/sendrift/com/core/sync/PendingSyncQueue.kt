@@ -9,11 +9,10 @@ import id.sendrift.com.core.network.SyncOperationDto
 import id.sendrift.com.core.network.SyncOperationType
 import id.sendrift.com.core.network.TransferHistoryDto
 import id.sendrift.com.core.network.toDto
+import id.sendrift.com.core.time.platformIoDispatcher
 import id.sendrift.com.core.util.parseEnumOrDefault
 import id.sendrift.com.features.transfer.data.TransferHistoryRecord
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -69,7 +68,7 @@ interface PendingSyncQueue {
 
 class SqlDelightPendingSyncQueue(
     private val database: SendriftDatabase,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val ioDispatcher: CoroutineDispatcher = platformIoDispatcher,
     private val json: Json = DefaultSendriftJson,
 ) : PendingSyncQueue {
     private val queries = database.sendriftDatabaseQueries

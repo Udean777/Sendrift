@@ -47,6 +47,7 @@ kotlin {
     }
 }
 dependencies {
+    implementation(project(":composeApp"))
     implementation(project(":shared"))
     implementation(libs.ktor.client.core)
 
@@ -56,7 +57,6 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
     implementation(libs.compose.ui)
-    implementation(libs.phosphor.icons)
     implementation(libs.zxing.core)
 
     implementation(libs.compose.uiToolingPreview)

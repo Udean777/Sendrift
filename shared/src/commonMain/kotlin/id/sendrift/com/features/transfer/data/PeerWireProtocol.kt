@@ -1,7 +1,5 @@
 package id.sendrift.com.features.transfer.data
 
-import dev.whyoleg.cryptography.CryptographyProvider
-import dev.whyoleg.cryptography.algorithms.SHA256
 import id.sendrift.com.features.transfer.domain.DeviceOS
 import id.sendrift.com.features.transfer.domain.PeerDevice
 import id.sendrift.com.features.transfer.domain.TransferItem
@@ -167,28 +165,15 @@ internal data class WireFileEnd(
     val sha256: String? = null,
 )
 
-internal class StreamingSha256 {
-    private val hashFunction =
-        CryptographyProvider.Default
-            .get(SHA256)
-            .hasher()
-            .createHashFunction()
-
+@Suppress("EXPECT_ACTUAL_CLASSIFIERS_ARE_IN_BETA_WARNING")
+internal expect class StreamingSha256() {
     fun update(
         bytes: ByteArray,
         startIndex: Int = 0,
         endIndex: Int = bytes.size,
-    ) {
-        if (endIndex > startIndex) {
-            hashFunction.update(bytes, startIndex, endIndex)
-        }
-    }
+    )
 
-    fun digestHex(): String =
-        hashFunction.hashToByteArray().joinToString(separator = "") { byte ->
-            val value = byte.toInt() and 0xFF
-            value.toString(16).padStart(2, '0')
-        }
+    fun digestHex(): String
 }
 
 @Serializable

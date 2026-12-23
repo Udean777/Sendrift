@@ -38,12 +38,11 @@ kotlin {
         jvmMain {
             resources.srcDir(generateVersionProperties.map { layout.buildDirectory.dir("generated/resources/version").get() })
             dependencies {
+                implementation(project(":composeApp"))
                 implementation(project(":shared"))
                 implementation(compose.desktop.currentOs)
                 implementation(libs.compose.material3)
-                implementation(libs.phosphor.icons)
                 implementation(libs.kotlinx.coroutines.swing)
-                implementation(libs.zxing.core)
             }
         }
         jvmTest.dependencies {

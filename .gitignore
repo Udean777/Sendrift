@@ -69,6 +69,7 @@ node_modules/
 .wrangler/
 webApp/.astro/
 webApp/dist/
+webApp/public/app-wasm/
 webSignaling/.wrangler/
 webSignaling/dist/
 *.tsbuildinfo

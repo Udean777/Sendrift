@@ -1,7 +1,6 @@
 ---
 import '@/styles/workspace.css';
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { SendriftWebApp } from '@/components/app/shell/SendriftWebApp';
 import { DEFAULT_SITE_URL, buildBreadcrumbListJsonLd } from '@/lib/seo';
 
 const siteBase = Astro.site ?? new URL(DEFAULT_SITE_URL);
@@ -22,13 +21,24 @@ const signalingUrl = import.meta.env.PUBLIC_SIGNALING_URL || 'ws://localhost:878
   jsonLd={breadcrumbSchema}
   workspace
 >
+  <h1 class="sr-only">Sendrift Web</h1>
+
   <noscript>
     <div class="mx-auto my-8 max-w-3xl rounded-2xl border border-[var(--sr-border)] bg-[var(--sr-surface)] p-6 text-sm text-[var(--sr-ink)]">
-      Enable JavaScript in a browser that supports WebRTC to use Sendrift Web. You can also <a href="/download" class="font-semibold text-[var(--sr-primary)] underline">get the Sendrift app</a>.
+      Enable JavaScript and WebAssembly in a modern browser to use Sendrift Web. You can also <a href="/download" class="font-semibold text-[var(--sr-primary)] underline">get the Sendrift app</a>.
     </div>
   </noscript>
 
-  <SendriftWebApp client:load signalingUrl={signalingUrl} />
+  <div id="sendrift-app-root" class="relative min-h-[calc(100dvh-4rem)] w-full">
+    <div class="flex min-h-[calc(100dvh-4rem)] items-center justify-center p-6 text-sm text-[var(--sr-muted)]">
+      Loading Sendrift Web…
+    </div>
+  </div>
+
+  <script is:inline define:vars={{ signalingUrl }}>
+    window.__SENDRIFT_SIGNALING_URL__ = signalingUrl;
+  </script>
+  <script is:inline type="module" src="/app-wasm/composeApp.js"></script>
 </BaseLayout>
 
 <script>
