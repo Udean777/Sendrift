@@ -67,7 +67,7 @@ internal class IosIncomingStorage : PlatformTransferStorage {
 
             override suspend fun close() {
                 withContext(Dispatchers.Default) {
-                    runCatching { handle.closeFile() }
+                    val ignoredCloseResult = runCatching { handle.closeFile() }
                     if (accessed) {
                         fileUrl.stopAccessingSecurityScopedResource()
                     }
@@ -129,7 +129,7 @@ internal class IosIncomingStorage : PlatformTransferStorage {
 
             override suspend fun abort() {
                 withContext(Dispatchers.Default) {
-                    runCatching { handle.closeFile() }
+                    val ignoredCloseResult = runCatching { handle.closeFile() }
                     runCatching { manager.removeItemAtURL(destUrl, null) }
                 }
             }

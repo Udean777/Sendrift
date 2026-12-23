@@ -124,16 +124,19 @@ class SqlDelightPendingSyncQueue(
         }
     }
 
-    override suspend fun remove(operationId: String) =
+    override suspend fun remove(operationId: String) {
         withContext(ioDispatcher) {
             queries.deleteSyncOp(operationId)
         }
+    }
 
     override suspend fun markFailed(
         operationId: String,
         error: String,
-    ) = withContext(ioDispatcher) {
-        queries.markSyncOpFailed(lastError = error, operationId = operationId)
+    ) {
+        withContext(ioDispatcher) {
+            queries.markSyncOpFailed(lastError = error, operationId = operationId)
+        }
     }
 }
 

@@ -160,7 +160,7 @@ class SqlDelightTransferHistoryRepository(
             .mapToList(ioDispatcher)
             .map { rows -> rows.map { it.toDomain() } }
 
-    override suspend fun save(record: TransferHistoryRecord) =
+    override suspend fun save(record: TransferHistoryRecord) {
         withContext(ioDispatcher) {
             queries.insertOrReplace(
                 id = record.id,
@@ -182,16 +182,19 @@ class SqlDelightTransferHistoryRepository(
                 saved_uri = record.savedUri,
             )
         }
+    }
 
-    override suspend fun deleteById(id: String) =
+    override suspend fun deleteById(id: String) {
         withContext(ioDispatcher) {
             queries.deleteById(id)
         }
+    }
 
-    override suspend fun clearAll() =
+    override suspend fun clearAll() {
         withContext(ioDispatcher) {
             queries.clearAll()
         }
+    }
 }
 
 private fun Transfer_history.toDomain(): TransferHistoryRecord =

@@ -288,12 +288,13 @@ internal class RelayOutgoingSessionSender(
         reason: String?,
     ) {
         val targetPeerId = sessionMutex.withLock { cancelOutgoingLocked(sessionId, reason) } ?: return
-        runCatching {
-            transport.sendControl(
-                targetPeerId,
-                json.encodeToJsonElement(WebWireCancel(sessionId = sessionId, reason = reason)).jsonObject,
-            )
-        }
+        val ignoredCancelResult =
+            runCatching {
+                transport.sendControl(
+                    targetPeerId,
+                    json.encodeToJsonElement(WebWireCancel(sessionId = sessionId, reason = reason)).jsonObject,
+                )
+            }
     }
 
     private suspend fun FlowCollector<OutgoingTransferEvent>.awaitOfferApproval(
@@ -316,15 +317,16 @@ internal class RelayOutgoingSessionSender(
 
         val response = withTimeoutOrNull(approvalTimeoutMs.milliseconds) { responseDeferred.await() }
         if (response == null) {
-            runCatching {
-                transport.sendControl(
-                    remotePeerId,
-                    json
-                        .encodeToJsonElement(
-                            WebWireCancel(sessionId = session.sessionId, reason = "Approval timed out"),
-                        ).jsonObject,
-                )
-            }
+            val ignoredTimeoutResult =
+                runCatching {
+                    transport.sendControl(
+                        remotePeerId,
+                        json
+                            .encodeToJsonElement(
+                                WebWireCancel(sessionId = session.sessionId, reason = "Approval timed out"),
+                            ).jsonObject,
+                    )
+                }
             emit(OutgoingTransferEvent.Terminated(PeerOfferOutcome.TimedOut))
             return null
         }

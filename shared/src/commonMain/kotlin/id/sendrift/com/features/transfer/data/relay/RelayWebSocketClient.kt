@@ -258,7 +258,7 @@ internal class RelayWebSocketClient(
                         launch {
                             while (isActive) {
                                 delay(HEARTBEAT_INTERVAL_MS.milliseconds)
-                                runCatching { send(Frame.Text("""{"type":"ping"}""")) }
+                                val ignoredHeartbeatResult = runCatching { send(Frame.Text("""{"type":"ping"}""")) }
                             }
                         }
                     try {

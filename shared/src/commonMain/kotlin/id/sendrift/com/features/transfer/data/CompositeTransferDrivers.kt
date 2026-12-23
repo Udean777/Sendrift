@@ -57,8 +57,8 @@ internal class CompositeDiscoveryDriver(
     }
 
     override suspend fun stop() {
-        runCatching { primary.stop() }
-        runCatching { secondary?.stop() }
+        val ignoredPrimaryStopResult = runCatching { primary.stop() }
+        val ignoredSecondaryStopResult = runCatching { secondary?.stop() }
     }
 }
 

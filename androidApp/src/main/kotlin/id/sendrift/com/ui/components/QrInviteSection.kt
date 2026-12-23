@@ -174,9 +174,9 @@ private fun CameraQrPreview(
 
     DisposableEffect(Unit) {
         onDispose {
-            runCatching { captureSession?.close() }
-            runCatching { cameraDevice?.close() }
-            runCatching { imageReader?.close() }
+            val ignoredSessionCloseResult = runCatching { captureSession?.close() }
+            val ignoredDeviceCloseResult = runCatching { cameraDevice?.close() }
+            val ignoredReaderCloseResult = runCatching { imageReader?.close() }
             cameraThread.quitSafely()
         }
     }
@@ -237,7 +237,7 @@ private fun CameraQrPreview(
                                 }
                             }, cameraHandler)
 
-                            runCatching {
+                            try {
                                 manager.openCamera(
                                     cameraId,
                                     object : CameraDevice.StateCallback() {
@@ -254,8 +254,10 @@ private fun CameraQrPreview(
                                                 object : CameraCaptureSession.StateCallback() {
                                                     override fun onConfigured(session: CameraCaptureSession) {
                                                         captureSession = session
-                                                        runCatching {
+                                                        try {
                                                             session.setRepeatingRequest(request.build(), null, cameraHandler)
+                                                        } catch (_: Exception) {
+                                                            // The camera may already be closed when configuration completes.
                                                         }
                                                     }
 
@@ -296,6 +298,8 @@ private fun CameraQrPreview(
                                     },
                                     cameraHandler,
                                 )
+                            } catch (_: Exception) {
+                                // The camera can become unavailable after the permission check.
                             }
                         }
 

@@ -96,11 +96,12 @@ class AndroidNsdDiscoveryDriver(
                 restartSignal.close()
                 networkMonitor.unregister()
                 session.close()
-                runCatching {
-                    if (multicastLock?.isHeld == true) {
-                        multicastLock.release()
+                val ignoredReleaseResult =
+                    runCatching {
+                        if (multicastLock?.isHeld == true) {
+                            multicastLock.release()
+                        }
                     }
-                }
             }
         }
 
@@ -255,10 +256,10 @@ private class NsdSessionController(
 
     fun stopSession() {
         if (discoveryActive.compareAndSet(true, false)) {
-            runCatching { nsdManager.stopServiceDiscovery(discoveryListener) }
+            val ignoredStopResult = runCatching { nsdManager.stopServiceDiscovery(discoveryListener) }
         }
         if (registrationActive.compareAndSet(true, false)) {
-            runCatching { nsdManager.unregisterService(registrationListener) }
+            val ignoredUnregisterResult = runCatching { nsdManager.unregisterService(registrationListener) }
         }
     }
 
@@ -273,7 +274,7 @@ private class NsdSessionController(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             synchronized(peersLock) {
                 for (cb in serviceInfoCallbacks) {
-                    runCatching { nsdManager.unregisterServiceInfoCallback(cb) }
+                    val ignoredUnregisterResult = runCatching { nsdManager.unregisterServiceInfoCallback(cb) }
                 }
                 serviceInfoCallbacks.clear()
             }
@@ -448,7 +449,7 @@ private class NetworkRestartMonitor(
 
     fun unregister() {
         if (registered) {
-            runCatching { connectivityManager?.unregisterNetworkCallback(networkCallback) }
+            val ignoredUnregisterResult = runCatching { connectivityManager?.unregisterNetworkCallback(networkCallback) }
             registered = false
         }
     }

@@ -486,14 +486,15 @@ class PeerWireSessionRunnerTest {
             sessionId: String,
             reason: String?,
         ) {
-            runCatching {
-                sendFrame(
-                    PeerWireSessionRunner.controlFrame(
-                        PeerWireProtocol.TYPE_CANCEL,
-                        WireSessionCancel(sessionId, reason),
-                    ),
-                )
-            }
+            val ignoredCancelResult =
+                runCatching {
+                    sendFrame(
+                        PeerWireSessionRunner.controlFrame(
+                            PeerWireProtocol.TYPE_CANCEL,
+                            WireSessionCancel(sessionId, reason),
+                        ),
+                    )
+                }
         }
 
         override fun remoteHost(): String = host

@@ -143,7 +143,7 @@ internal class AndroidIncomingStorage(
 
             override suspend fun abort() {
                 withContext(Dispatchers.IO) {
-                    runCatching { buffered.close() }
+                    val ignoredCloseResult = runCatching { buffered.close() }
                     runCatching { resolver.delete(insertedUri, null, null) }
                 }
             }
@@ -186,7 +186,7 @@ internal class AndroidIncomingStorage(
 
             override suspend fun abort() {
                 withContext(Dispatchers.IO) {
-                    runCatching { stream.close() }
+                    val ignoredCloseResult = runCatching { stream.close() }
                     runCatching { destFile.delete() }
                 }
             }

@@ -48,6 +48,7 @@ kotlin {
 }
 dependencies {
     implementation(project(":shared"))
+    implementation(libs.ktor.client.core)
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtimeCompose)
@@ -64,10 +65,19 @@ dependencies {
 
 android {
     namespace = "id.sendrift.com"
-    compileSdk =
-        libs.versions.android.compileSdk
-            .get()
-            .toInt()
+    compileSdk {
+        version =
+            release(
+                libs.versions.android.compileSdk
+                    .get()
+                    .toInt(),
+            ) {
+                minorApiLevel =
+                    libs.versions.android.compileSdkMinor
+                        .get()
+                        .toInt()
+            }
+    }
 
     signingConfigs {
         create("release") {

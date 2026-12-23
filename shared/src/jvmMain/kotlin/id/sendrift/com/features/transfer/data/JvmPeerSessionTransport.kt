@@ -146,7 +146,7 @@ internal class JvmPeerSessionTransport(
                         }
                         SocketChannelFrameTransport(channel)
                     } catch (failure: Throwable) {
-                        runCatching { channel.close() }
+                        val ignoredChannelCloseResult = runCatching { channel.close() }
                         throw failure
                     }
                 },
@@ -234,7 +234,7 @@ internal class JvmPeerSessionTransport(
         override fun remoteHost(): String = channel.socket().inetAddress.hostAddress ?: "127.0.0.1"
 
         override suspend fun close() {
-            runCatching { channel.close() }
+            val ignoredChannelCloseResult = runCatching { channel.close() }
         }
     }
 
