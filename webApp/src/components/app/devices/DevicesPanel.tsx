@@ -2,7 +2,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { DraftFolder } from './DraftFolder';
 import { readSharedFiles } from '../../../lib/pwa/sharedFiles';
 import type { SignalingConnectionStatus } from '../../../lib/webrtc/signalingClient';
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { memo, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import {
   MAX_INLINE_TEXT_BYTES,
   type TransferItem,
@@ -27,7 +27,7 @@ interface DevicesPanelProps {
   onSendItems: (peer: WebPeerDevice, items: TransferItem[]) => void;
 }
 
-export function DevicesPanel({
+export const DevicesPanel = memo(function DevicesPanel({
   peers,
   paused,
   connectionStatus,
@@ -57,11 +57,12 @@ export function DevicesPanel({
 
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (url.searchParams.get('shared') !== '1' || !('caches' in window)) return;
+    const batch = url.searchParams.get('shared');
+    if (!batch || !('caches' in window)) return;
     url.searchParams.delete('shared');
     window.history.replaceState(window.history.state, '', url);
     setReading(true);
-    void readSharedFiles()
+    void readSharedFiles(batch)
       .then(addFiles)
       .catch(() => {
         setError('Could not open shared files. Choose them again.');
@@ -337,4 +338,4 @@ export function DevicesPanel({
       </div>
     </section>
   );
-}
+});

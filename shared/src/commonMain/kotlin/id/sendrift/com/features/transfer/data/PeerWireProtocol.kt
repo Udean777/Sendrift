@@ -7,6 +7,7 @@ import id.sendrift.com.features.transfer.domain.PeerDevice
 import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.domain.TransferSession
+import id.sendrift.com.features.transfer.domain.protectReservedFileName
 import id.sendrift.com.features.transfer.domain.sanitizeRelativePath
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -49,8 +50,8 @@ internal object PeerWireProtocol {
         startIndex: Int = 0,
     ): ByteArray {
         val idBytes = itemId.encodeToByteArray()
-        require(idBytes.size <= 1024) { "itemId exceeds max encoded length" }
-        require(startIndex >= 0 && length >= 0 && startIndex + length <= chunkBytes.size) {
+        require(idBytes.size in 1..1024) { "itemId exceeds max encoded length" }
+        require(startIndex >= 0 && length >= 0 && startIndex <= chunkBytes.size && length <= chunkBytes.size - startIndex) {
             "Invalid chunk length $length from offset $startIndex"
         }
         val bodyLength = 1 + 4 + idBytes.size + length
@@ -71,8 +72,8 @@ internal object PeerWireProtocol {
     fun decodeChunkPayload(payload: ByteArray): Pair<String, ByteArray> {
         require(payload.size >= 4) { "Malformed chunk payload" }
         val idLength = readIntBigEndian(payload, 0)
-        require(idLength in 0..(payload.size - 4)) { "Invalid itemId length $idLength" }
-        val itemId = payload.decodeToString(startIndex = 4, endIndex = 4 + idLength)
+        require(idLength in 1..1024 && idLength < payload.size - 4) { "Invalid itemId length $idLength" }
+        val itemId = payload.decodeToString(startIndex = 4, endIndex = 4 + idLength, throwOnInvalidSequence = true)
         val data = payload.copyOfRange(4 + idLength, payload.size)
         return itemId to data
     }
@@ -111,7 +112,7 @@ internal object PeerWireProtocol {
 
     inline fun <reified T> encodeJson(value: T): String = json.encodeToString(value)
 
-    inline fun <reified T> decodeJson(payload: ByteArray): T = json.decodeFromString(payload.decodeToString())
+    inline fun <reified T> decodeJson(payload: ByteArray): T = json.decodeFromString(payload.decodeToString(throwOnInvalidSequence = true))
 }
 
 @Serializable
@@ -202,19 +203,76 @@ internal fun generateVerificationCode(sessionId: String): String {
     return positive.toString().padStart(4, '0')
 }
 
+internal fun sanitizePeerDisplayName(raw: String): String =
+    raw
+        .filter { it.code >= 32 && it.code != 127 }
+        .trim()
+        .take(48)
+        .ifBlank { "Nearby Device" }
+
+internal fun isValidWireId(value: String): Boolean =
+    value.isNotBlank() &&
+        value.length <= 1024 &&
+        value.encodeToByteArray().size <= 1024 &&
+        value.none { it.code < 32 || it.code == 127 }
+
+internal fun isValidWireItem(
+    id: String,
+    fileName: String,
+    mimeType: String,
+    sizeBytes: Long,
+    kind: TransferItemKind,
+    relativePath: String?,
+): Boolean =
+    isValidWireId(id) &&
+        fileName.isNotBlank() &&
+        fileName.length <= 1024 &&
+        mimeType.length <= 256 &&
+        mimeType.none { it.code < 32 || it.code == 127 } &&
+        sizeBytes >= 0 &&
+        (
+            (kind != TransferItemKind.TEXT && kind != TransferItemKind.LINK) ||
+                sizeBytes <= PeerWireProtocol.MAX_INLINE_TEXT_BYTES
+        ) &&
+        (relativePath?.length ?: 0) <= 4096
+
+internal fun WireTransferOffer.isValid(): Boolean {
+    if (!isValidWireId(sessionId) ||
+        !isValidWireId(senderId) ||
+        senderName.length > 256 ||
+        senderPort !in 0..65535 ||
+        !verificationCode.matches(Regex("[0-9]{4,6}")) ||
+        items.size !in 1..1024
+    ) {
+        return false
+    }
+    val ids = mutableSetOf<String>()
+    var total = 0L
+    return items.all { item ->
+        if (!isValidWireItem(item.id, item.fileName, item.mimeType, item.sizeBytes, item.kind, item.relativePath) ||
+            !ids.add(item.id) ||
+            item.sizeBytes > Long.MAX_VALUE - total
+        ) {
+            return@all false
+        }
+        total += item.sizeBytes
+        true
+    }
+}
+
 internal fun sanitizeReceivedFileName(rawName: String): String {
     val leaf = rawName.substringAfterLast('/').substringAfterLast('\\').trim()
     val cleaned =
         buildString(leaf.length) {
             for (ch in leaf) {
                 when {
-                    ch == '\u0000' || ch.code < 32 -> append('_')
+                    ch == '\u0000' || ch.code < 32 || ch.code == 127 -> append('_')
                     ch in setOf('/', '\\', ':', '*', '?', '"', '<', '>', '|') -> append('_')
                     else -> append(ch)
                 }
             }
-        }.trim('.')
-    return cleaned.takeIf { it.isNotBlank() && it != ".." && it != "." }?.take(180) ?: "sendrift_file"
+        }.trim('.', ' ')
+    return cleaned.takeIf { it.isNotBlank() && it != ".." && it != "." }?.take(180)?.let(::protectReservedFileName) ?: "sendrift_file"
 }
 
 internal fun WireTransferOffer.toIncomingSession(remoteHost: String): TransferSession =
@@ -223,7 +281,7 @@ internal fun WireTransferOffer.toIncomingSession(remoteHost: String): TransferSe
         peer =
             PeerDevice(
                 id = senderId,
-                name = senderName,
+                name = sanitizePeerDisplayName(senderName),
                 os = senderOs,
                 host = remoteHost,
                 port = if (senderPort > 0) senderPort else SENDRIFT_DEFAULT_PORT,

@@ -196,7 +196,7 @@ struct HistoryDetailScreenView: View {
                     }
                     .buttonStyle(SendriftTactileButtonStyle(pressedScale: 0.97, highlightsOnHover: true))
 
-                    if isLink, let url = URL(string: text) {
+                    if isLink, TransferModelsKt.isSafeHttpLink(rawText: text), let url = URL(string: text) {
                         Button {
                             openURL(url)
                         } label: {

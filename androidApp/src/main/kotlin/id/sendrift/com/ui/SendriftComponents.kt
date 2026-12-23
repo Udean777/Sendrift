@@ -54,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import id.sendrift.com.features.transfer.domain.isSafeHttpLink
 import kotlinx.coroutines.delay
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -536,7 +537,7 @@ fun InlineTextContentCard(
                     Text("Copy")
                 }
 
-                if (isLink) {
+                if (isLink && isSafeHttpLink(text)) {
                     Button(
                         onClick = onOpenLink,
                         shape = CircleShape,

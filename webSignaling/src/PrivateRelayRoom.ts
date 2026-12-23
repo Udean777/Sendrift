@@ -7,8 +7,6 @@ const INVITE_LIFETIME_MS = 10 * 60_000;
 const PAIR_LIFETIME_MS = 24 * 60 * 60_000;
 const RECONNECT_WINDOW_MS = 10 * 60_000;
 const MAX_RECONNECTS_PER_ROLE = 10;
-const CHECKPOINT_BYTES = 4 * 1024 ** 2;
-const CHECKPOINT_FRAMES = 100;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
 interface Member {
@@ -69,9 +67,6 @@ function sendJson(socket: WebSocket, payload: unknown): void {
 export class PrivateRelayRoom extends DurableObject<Env> {
   private readonly roomUsage = emptyUsage();
   private readonly usage = new WeakMap<WebSocket, Usage>();
-  private hydrated = false;
-  private lastCheckpointBytes = 0;
-  private lastCheckpointFrames = 0;
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
@@ -114,7 +109,6 @@ export class PrivateRelayRoom extends DurableObject<Env> {
       member.inviteDigest = null;
       member.resumeDigest = resumeDigest;
       member.disconnectedAt = null;
-      this.hydrateFromRecord(record);
       await this.ctx.storage.put('pair', record);
 
       const sockets = new WebSocketPair();
@@ -138,23 +132,28 @@ export class PrivateRelayRoom extends DurableObject<Env> {
   async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
     const peer = memberOf(socket);
     if (!peer) return;
-    await this.ensureHydrated();
     const now = Date.now();
     const bytes = typeof message === 'string' ? null : message.byteLength;
     const usage = this.usage.get(socket) ?? emptyUsage();
     this.usage.set(socket, usage);
+    const record = bytes === null ? undefined : this.ctx.storage.kv.get<Pair>('pair');
+    if (bytes !== null && !record) {
+      await this.disconnectSocket(socket, 1008, 'Private room unavailable');
+      return;
+    }
+    if (record) {
+      this.roomUsage.totalBytes = record.totalBytes ?? 0;
+      this.roomUsage.totalFrames = record.totalFrames ?? 0;
+    }
     if (!allowSocketMessage(usage, now, bytes) || !allowRoomMessage(this.roomUsage, now, bytes)) {
       await this.disconnectSocket(socket, 1008, 'Private room quota reached');
       return;
     }
-    if (
-      bytes !== null &&
-      (this.roomUsage.totalBytes - this.lastCheckpointBytes >= CHECKPOINT_BYTES ||
-        this.roomUsage.totalFrames - this.lastCheckpointFrames >= CHECKPOINT_FRAMES)
-    ) {
-      this.lastCheckpointBytes = this.roomUsage.totalBytes;
-      this.lastCheckpointFrames = this.roomUsage.totalFrames;
-      this.ctx.waitUntil(this.persistUsage().catch(() => undefined));
+    if (record) {
+      // Keep the charge and forwarding in the same turn. The output gate waits for the write.
+      record.totalBytes = this.roomUsage.totalBytes;
+      record.totalFrames = this.roomUsage.totalFrames;
+      this.ctx.storage.kv.put('pair', record);
     }
     if (typeof message === 'string') {
       if (message === '{"type":"ping"}') sendJson(socket, { type: 'pong' });
@@ -196,8 +195,6 @@ export class PrivateRelayRoom extends DurableObject<Env> {
       const pair = await txn.get<Pair>('pair');
       if (pair) {
         pair[peer.role].disconnectedAt = Date.now();
-        pair.totalBytes = Math.max(pair.totalBytes ?? 0, this.roomUsage.totalBytes);
-        pair.totalFrames = Math.max(pair.totalFrames ?? 0, this.roomUsage.totalFrames);
         await txn.put('pair', pair);
       }
     });
@@ -252,37 +249,8 @@ export class PrivateRelayRoom extends DurableObject<Env> {
         totalBytes: 0,
         totalFrames: 0,
       } satisfies Pair);
-      this.hydrated = true;
       await this.ctx.storage.setAlarm(inviteExpiresAt);
       return { hostToken, guestToken, inviteExpiresAt };
-    });
-  }
-
-  private hydrateFromRecord(record: Pair): void {
-    this.roomUsage.totalBytes = Math.max(this.roomUsage.totalBytes, record.totalBytes ?? 0);
-    this.roomUsage.totalFrames = Math.max(this.roomUsage.totalFrames, record.totalFrames ?? 0);
-    this.lastCheckpointBytes = this.roomUsage.totalBytes;
-    this.lastCheckpointFrames = this.roomUsage.totalFrames;
-    this.hydrated = true;
-  }
-
-  private async ensureHydrated(): Promise<void> {
-    if (this.hydrated) return;
-    await this.ctx.blockConcurrencyWhile(async () => {
-      if (this.hydrated) return;
-      const record = await this.ctx.storage.get<Pair>('pair');
-      if (record) this.hydrateFromRecord(record);
-      else this.hydrated = true;
-    });
-  }
-
-  private async persistUsage(): Promise<void> {
-    await this.ctx.storage.transaction(async (txn) => {
-      const pair = await txn.get<Pair>('pair');
-      if (!pair) return;
-      pair.totalBytes = Math.max(pair.totalBytes ?? 0, this.roomUsage.totalBytes);
-      pair.totalFrames = Math.max(pair.totalFrames ?? 0, this.roomUsage.totalFrames);
-      await txn.put('pair', pair);
     });
   }
 }

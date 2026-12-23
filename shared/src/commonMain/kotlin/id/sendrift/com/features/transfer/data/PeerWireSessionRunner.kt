@@ -112,8 +112,10 @@ internal class PeerWireSessionRunner(
             }
             val senderPort = listeningPortProvider()
             val transport = openTransport()
-            onRegister(session.sessionId, transport)
+            var registered = false
             try {
+                onRegister(session.sessionId, transport)
+                registered = true
                 val offer =
                     session.toWireOffer(
                         senderId = identity.id,
@@ -185,7 +187,7 @@ internal class PeerWireSessionRunner(
                 emit(OutgoingTransferEvent.Terminated(outcome))
             } finally {
                 withContext(NonCancellable) {
-                    onUnregister(session.sessionId, transport)
+                    if (registered) onUnregister(session.sessionId, transport)
                     transport.close()
                 }
             }
@@ -227,16 +229,7 @@ internal class PeerWireSessionRunner(
             if (first.type != PeerWireProtocol.TYPE_OFFER) return@coroutineScope
 
             val offer = decodeJson<WireTransferOffer>(first.payload)
-            require(
-                offer.items.isNotEmpty() &&
-                    offer.items.all { it.sizeBytes >= 0 } &&
-                    offer.items
-                        .map { it.id }
-                        .distinct()
-                        .size == offer.items.size,
-            ) {
-                "Invalid transfer items"
-            }
+            require(offer.isValid()) { "Invalid transfer offer" }
 
             val session = offer.toIncomingSession(transport.remoteHost())
             val decisionDeferred = CompletableDeferred<WireOfferResponse>()
@@ -468,12 +461,14 @@ internal class PeerWireSessionRunner(
             require(
                 start.sessionId == session.sessionId &&
                     start.itemId == offerItem.id &&
-                    start.sizeBytes == offerItem.sizeBytes,
+                    start.sizeBytes == offerItem.sizeBytes &&
+                    start.kind == offerItem.kind &&
+                    start.resumeOffset == 0L,
             ) {
                 "File metadata differs from the offer"
             }
 
-            val item = offerItem.copy(kind = start.kind)
+            val item = offerItem
             val isInlineText =
                 (item.kind == TransferItemKind.TEXT || item.kind == TransferItemKind.LINK) &&
                     item.sizeBytes <= PeerWireProtocol.MAX_INLINE_TEXT_BYTES
@@ -490,7 +485,13 @@ internal class PeerWireSessionRunner(
                 } else {
                     null
                 }
-            val target = if (isInlineText) null else storage.openIncomingTarget(item)
+            val target =
+                if (isInlineText) {
+                    null
+                } else {
+                    // Keep ownership of the result even if cancellation arrives during the platform dispatcher hop.
+                    withContext(NonCancellable) { storage.openIncomingTarget(item) }
+                }
 
             var receivedForItem = 0L
             var chunksSinceEmit = 0

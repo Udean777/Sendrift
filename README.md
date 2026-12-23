@@ -58,26 +58,28 @@ Use Sendrift instantly in your browser or install it on your device:
 
 ## Previews
 
+[Watch the cross-platform demo](webApp/public/previews/sendrift-showcase.mp4) · A browser sends a note to an iPhone 17 Pro simulator. The iPhone sends a photo to a Mac over Wi-Fi. The tour then covers transfer history, sharing options, connection settings, and themes.
+
 <div align="center">
 
-<img src="docs/assets/preview-desktop.gif" alt="Sendrift Web desktop preview (1280 × 800)" width="780">
+<img src="docs/assets/preview-desktop.gif" alt="Sendrift for macOS receiving a photo from an iPhone, previewing it in History, and switching themes" width="780">
 <br>
-<sub><strong>Desktop (1280 × 800)</strong> — Nearby devices, drag-and-drop send controls, and live transfer panels</sub>
+<sub><strong>Desktop (macOS)</strong> — Verify the code, receive a photo from an iPhone, and open it in History.</sub>
 
 <br><br>
 
 <table>
   <tr>
-    <th align="center">Tablet (<code>768 × 1024</code>)</th>
-    <th align="center">Mobile (<code>390 × 844</code>)</th>
+    <th align="center">Tablet (iPad Pro 11-inch)</th>
+    <th align="center">Mobile (iPhone 17 Pro)</th>
   </tr>
   <tr>
-    <td align="center"><img src="docs/assets/preview-tablet.gif" alt="Sendrift Web tablet preview (768 × 1024)" width="285"></td>
-    <td align="center"><img src="docs/assets/preview-mobile.gif" alt="Sendrift Web mobile preview (390 × 844)" width="176"></td>
+    <td align="center"><img src="docs/assets/preview-tablet.gif" alt="Sendrift on iPad Pro sending a photo to a Mac over Wi-Fi, then previewing it in History" width="263"></td>
+    <td align="center"><img src="docs/assets/preview-mobile.gif" alt="Sendrift on iPhone receiving a note from the web, sending a photo to macOS, and reviewing transfer history" width="176"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Peer selection &amp; quick send</sub></td>
-    <td align="center"><sub>Nearby devices &amp; bottom nav</sub></td>
+    <td align="center"><sub><a href="docs/assets/ipad-to-mac.mp4">Watch the iPad → Mac transfer</a></sub></td>
+    <td align="center"><sub><a href="webApp/public/previews/sendrift-mobile.webm">Watch the iOS preview</a></sub></td>
   </tr>
 </table>
 

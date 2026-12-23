@@ -205,3 +205,28 @@ describe('parseClientMessage', () => {
     expect(decodeRelayBinaryEnvelope(oversized.buffer)).toBeNull();
   });
 });
+
+describe('malformed signaling input', () => {
+  it('rejects invalid ICE candidates, control arrays and malformed peer identifiers', () => {
+    for (const candidate of [1, [], { candidate: 1 }, { candidate: 'ice', sdpMLineIndex: -1 }, { candidate: 'ice', sdpMid: {} }]) {
+      expect(parseClientMessage(JSON.stringify({ type: 'signal', targetPeerId: 'peer', payload: { kind: 'ice', candidate } })).ok).toBe(false);
+    }
+    expect(parseClientMessage(JSON.stringify({ type: 'signal', targetPeerId: 'peer', payload: { kind: 'ice', candidate: null } })).ok).toBe(true);
+    expect(parseClientMessage(JSON.stringify({ type: 'relay-control', targetPeerId: 'peer', payload: [] })).ok).toBe(false);
+    expect(parseClientMessage(JSON.stringify({ type: 'relay-control', targetPeerId: 'a\0b', payload: {} })).ok).toBe(false);
+    expect(decodeRelayBinaryEnvelope(Uint8Array.of(1, 1, 255, 1).buffer)).toBeNull();
+  });
+
+  it('handles 512 deterministic malformed parser inputs without crashing', () => {
+    let seed = 0x12345678;
+    for (let index = 0; index < 512; index++) {
+      const bytes = new Uint8Array(index % 64);
+      for (let j = 0; j < bytes.length; j++) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        bytes[j] = seed >>> 24;
+      }
+      expect(() => parseClientMessage(new TextDecoder().decode(bytes))).not.toThrow();
+      expect(() => decodeRelayBinaryEnvelope(bytes.buffer)).not.toThrow();
+    }
+  });
+});

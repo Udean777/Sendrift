@@ -14,6 +14,7 @@ import id.sendrift.com.R
 import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.TransferItemKind
 import id.sendrift.com.features.transfer.domain.createTextTransferItem
+import id.sendrift.com.features.transfer.domain.isSafeHttpLink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -203,9 +204,10 @@ internal fun openUriExternal(
     runCatching {
         val parsed = rawUri.toUri()
         val intent =
-            if (rawUri.startsWith("http://", ignoreCase = true) || rawUri.startsWith("https://", ignoreCase = true)) {
+            if (isSafeHttpLink(rawUri)) {
                 Intent(Intent.ACTION_VIEW, parsed)
             } else {
+                require(parsed.scheme in setOf("content", "file")) { "Unsupported URI scheme" }
                 Intent(Intent.ACTION_VIEW).apply {
                     setDataAndType(parsed, mimeType.ifBlank { "*/*" })
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

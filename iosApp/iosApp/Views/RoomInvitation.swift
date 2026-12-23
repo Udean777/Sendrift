@@ -9,16 +9,18 @@ enum RoomInvitation {
     }
 
     static func code(from input: String) -> String? {
+        guard input.utf8.count <= 2048 else { return nil }
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = URLComponents(string: trimmed), let scheme = url.scheme?.lowercased() else {
             return SendriftIosContainer.shared.normalizeRoomInput(value: trimmed)
         }
 
+        guard url.user == nil, url.password == nil else { return nil }
         switch scheme {
         case "sendrift":
             guard url.host?.lowercased() == "join", url.path.isEmpty || url.path == "/" else { return nil }
         case "http", "https":
-            guard url.host != nil else { return nil }
+            guard url.host != nil, url.path == "/app" || url.path == "/app/" else { return nil }
         default:
             return nil
         }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createMemoryHistoryStore } from '../src/lib/storage/historyDb';
 import {
   RELAY_CHUNK_SIZE_BYTES,
@@ -385,4 +385,350 @@ describe('transfer cancellation lifecycle', () => {
       engine.destroy();
     }
   });
+});
+
+describe('incoming approval concurrency', () => {
+  it.each(['decline', 'deadline'] as const)('publishes one decision when acceptance overlaps %s', async (competingEvent) => {
+    const sent: unknown[] = [];
+    const history = createMemoryHistoryStore();
+    const sender: WebPeerDevice = {
+      peerId: 'sender', name: 'Sender', os: 'WEB', transport: 'relay', joinedAtMs: 0,
+    };
+    const engine = new PeerTransferEngine({
+      getLocalIdentity: () => ({ name: 'Receiver', os: 'WEB' }),
+      sendSignal: () => {},
+      sendRelayControl: (_target, payload) => {
+        sent.push(payload);
+        return true;
+      },
+      sendRelayBinary: () => true,
+      getRelayBufferedAmount: () => 0,
+      historyStore: history,
+      onStateChange: () => {},
+      onToast: () => {},
+      onHistoryUpdated: () => {},
+    });
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1000);
+    try {
+      engine.handleRelayControl(sender.peerId, {
+        type: 'OFFER', sessionId: 'approval-race', verificationCode: '1234',
+        senderName: sender.name, senderOs: sender.os,
+        items: [{ id: 'item', fileName: 'note.txt', mimeType: 'text/plain', sizeBytes: 4, kind: 'TEXT' }],
+      }, () => sender);
+      const awaiting = engine.getState();
+      if (awaiting.kind !== 'AwaitingApproval') throw new Error('Expected an incoming offer');
+      const accept = engine.acceptIncoming();
+      if (competingEvent === 'decline') {
+        await engine.declineIncoming();
+      } else {
+        now.mockReturnValue(awaiting.expiresAtMs);
+      }
+      await accept;
+
+      expect(sent).toEqual([expect.objectContaining({ type: 'RESPONSE', decision: 'DECLINED' })]);
+      await vi.waitFor(async () => {
+        const records = await history.listRecords();
+        expect(records.map((record) => record.status)).toEqual(['DECLINED']);
+      });
+    } finally {
+      engine.destroy();
+      now.mockRestore();
+    }
+  });
+});
+
+describe('transfer role authorization', () => {
+  it('keeps an incoming offer pending when its sender transmits receiver-only controls', () => {
+    const sentControls: unknown[] = [];
+    const engine = new PeerTransferEngine({
+      getLocalIdentity: () => ({ name: 'Receiver', os: 'WEB' }),
+      sendSignal: () => {},
+      sendRelayControl: (_target, payload) => {
+        sentControls.push(payload);
+        return true;
+      },
+      sendRelayBinary: () => true,
+      getRelayBufferedAmount: () => 0,
+      historyStore: createMemoryHistoryStore(),
+      onStateChange: () => {},
+      onToast: () => {},
+      onHistoryUpdated: () => {},
+    });
+    const sender: WebPeerDevice = {
+      peerId: 'sender', name: 'Sender', os: 'WEB', transport: 'relay', joinedAtMs: 0,
+    };
+    const sessionId = 'incoming-role-test';
+    const deliver = (message: WireControlMessage) =>
+      engine.handleRelayControl(sender.peerId, message, () => sender);
+    try {
+      deliver({
+        type: 'OFFER', sessionId, verificationCode: '1234',
+        senderName: sender.name, senderOs: sender.os,
+        items: [{ id: 'item', fileName: 'note.txt', mimeType: 'text/plain', sizeBytes: 4, kind: 'TEXT' }],
+      });
+      expect(engine.getState().kind).toBe('AwaitingApproval');
+      deliver({ type: 'RESPONSE', sessionId, decision: 'ACCEPTED' });
+      deliver({ type: 'SESSION_ACK', sessionId });
+      deliver({ type: 'PROGRESS_ACK', sessionId, itemId: 'item', bytesReceived: 4 });
+      expect(engine.getState().kind).toBe('AwaitingApproval');
+      expect(sentControls).toEqual([]);
+    } finally {
+      engine.destroy();
+    }
+  });
+});
+
+describe('transfer object authorization', () => {
+  it('rejects forged responses, cancellations and acknowledgements from another peer or session', async () => {
+    const sent: WireControlMessage[] = [];
+    const peer: WebPeerDevice = {
+      peerId: 'recipient', name: 'Recipient', os: 'WEB', transport: 'relay', joinedAtMs: 0,
+    };
+    const outsider = { ...peer, peerId: 'outsider' };
+    const engine = new PeerTransferEngine({
+      getLocalIdentity: () => ({ name: 'Sender', os: 'WEB' }),
+      sendSignal: () => {},
+      sendRelayControl: (_target, payload) => { sent.push(payload as WireControlMessage); return true; },
+      sendRelayBinary: () => true,
+      getRelayBufferedAmount: () => 0,
+      historyStore: createMemoryHistoryStore(),
+      onStateChange: () => {},
+      onToast: () => {},
+      onHistoryUpdated: () => {},
+    });
+    const deliver = (source: WebPeerDevice, message: WireControlMessage) =>
+      engine.handleRelayControl(source.peerId, message, () => source);
+    try {
+      engine.prepareSend(peer, [createTextTransferItem('item', 'test')]);
+      const sending = engine.confirmSend();
+      const offer = sent.find((message) => message.type === 'OFFER')!;
+      const sessionId = offer.sessionId;
+      deliver(outsider, { type: 'RESPONSE', sessionId, decision: 'ACCEPTED' });
+      deliver(peer, { type: 'RESPONSE', sessionId: 'wrong-session', decision: 'ACCEPTED' });
+      deliver(outsider, { type: 'CANCEL', sessionId });
+      expect(engine.getState().kind).toBe('WaitingForPeerApproval');
+      deliver(peer, { type: 'RESPONSE', sessionId, decision: 'ACCEPTED' });
+      await vi.waitFor(() => expect(sent.some((message) => message.type === 'FILE_END')).toBe(true));
+      deliver(outsider, { type: 'SESSION_ACK', sessionId });
+      deliver(peer, { type: 'SESSION_ACK', sessionId: 'wrong-session' });
+      deliver(peer, { type: 'CANCEL', sessionId: 'wrong-session' });
+      expect(engine.getState().kind).toBe('Transferring');
+      deliver(peer, { type: 'SESSION_ACK', sessionId });
+      await sending;
+      expect(engine.getState().kind).toBe('Completed');
+    } finally {
+      engine.destroy();
+    }
+  });
+
+  it('keeps history records separate when peers reuse session and item IDs', async () => {
+    const history = createMemoryHistoryStore();
+    const engine = new PeerTransferEngine({
+      getLocalIdentity: () => ({ name: 'Receiver', os: 'WEB' }),
+      sendSignal: () => {},
+      sendRelayControl: () => true,
+      sendRelayBinary: () => true,
+      getRelayBufferedAmount: () => 0,
+      historyStore: history,
+      onStateChange: () => {},
+      onToast: () => {},
+      onHistoryUpdated: () => {},
+    });
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1000);
+    try {
+      for (const peerId of ['first', 'second']) {
+        const peer: WebPeerDevice = { peerId, name: peerId, os: 'WEB', transport: 'relay', joinedAtMs: 0 };
+        engine.handleRelayControl(peerId, {
+          type: 'OFFER', sessionId: 'reused', verificationCode: '1234',
+          senderName: peerId, senderOs: 'WEB',
+          items: [{ id: 'same-item', fileName: 'note.txt', mimeType: 'text/plain', sizeBytes: 4, kind: 'TEXT' }],
+        }, () => peer);
+        await engine.declineIncoming();
+      }
+      const records = await history.listRecords();
+      expect(records).toHaveLength(2);
+      expect(new Set(records.map((record) => record.id)).size).toBe(2);
+    } finally {
+      now.mockRestore();
+      engine.destroy();
+    }
+  });
+});
+
+it('gates writes on approval, isolates incoming controls, and records completion once', async () => {
+  const history = createMemoryHistoryStore();
+  const sent: unknown[] = [];
+  const host: WebPeerDevice = {
+    peerId: 'sender', name: 'Sender', os: 'WEB', transport: 'relay', joinedAtMs: 0,
+  };
+  const outsider = { ...host, peerId: 'outsider' };
+  const engine = new PeerTransferEngine({
+    getLocalIdentity: () => ({ name: 'Receiver', os: 'WEB' }),
+    sendSignal: () => {},
+    sendRelayControl: (_target, payload) => {
+      sent.push(payload);
+      return true;
+    },
+    sendRelayBinary: () => true,
+    getRelayBufferedAmount: () => 0,
+    historyStore: history,
+    onStateChange: () => {},
+    onToast: () => {},
+    onHistoryUpdated: () => {},
+  });
+  const sessionId = 'approved-session';
+  const deliver = (source: WebPeerDevice, message: WireControlMessage) =>
+    engine.handleRelayControl(source.peerId, message, () => source);
+  const chunk = (source: WebPeerDevice, text: string) => {
+    const data = encodeBinaryChunkFrame('item', new TextEncoder().encode(text));
+    engine.handleRelayBinary(source.peerId, new Uint8Array(data).buffer);
+  };
+  try {
+    deliver(host, {
+      type: 'OFFER', sessionId, verificationCode: '1234',
+      senderName: host.name, senderOs: host.os,
+      items: [{ id: 'item', fileName: 'note.txt', mimeType: 'text/plain', sizeBytes: 4, kind: 'TEXT' }],
+    });
+    deliver(host, { type: 'FILE_START', sessionId, itemId: 'item' });
+    chunk(host, 'held');
+    deliver(host, { type: 'FILE_END', sessionId, itemId: 'item' });
+    expect(engine.getState().kind).toBe('AwaitingApproval');
+    expect(sent).toEqual([]);
+    expect(await history.listRecords()).toHaveLength(0);
+
+    await engine.acceptIncoming();
+    deliver(outsider, { type: 'FILE_START', sessionId, itemId: 'item' });
+    deliver(host, { type: 'FILE_START', sessionId: 'other-session', itemId: 'item' });
+    deliver(host, { type: 'FILE_START', sessionId, itemId: 'item' });
+    chunk(outsider, 'evil');
+    deliver(outsider, { type: 'FILE_END', sessionId, itemId: 'item' });
+    chunk(host, 'safe');
+    deliver(host, { type: 'FILE_END', sessionId: 'other-session', itemId: 'item' });
+    deliver(host, { type: 'FILE_END', sessionId, itemId: 'item' });
+    deliver(host, { type: 'FILE_END', sessionId, itemId: 'item' });
+    await vi.waitFor(() => expect(engine.getState().kind).toBe('Completed'));
+    await vi.waitFor(async () => expect(await history.listRecords()).toHaveLength(1));
+    expect(sent.filter((message) => (message as { type?: string }).type === 'SESSION_ACK')).toHaveLength(1);
+    const state = engine.getState();
+    if (state.kind !== 'Completed') throw new Error('Expected completed transfer');
+    expect(state.session.items[0].textContent).toBe('safe');
+  } finally {
+    engine.destroy();
+  }
+});
+
+it('times out stalled incoming transfers after approval and records failure', async () => {
+  vi.useFakeTimers();
+  const history = createMemoryHistoryStore();
+  const sent: Array<{ type?: string; reason?: string }> = [];
+  const host: WebPeerDevice = {
+    peerId: 'sender', name: 'Sender', os: 'WEB', transport: 'relay', joinedAtMs: 0,
+  };
+  const engine = new PeerTransferEngine({
+    getLocalIdentity: () => ({ name: 'Receiver', os: 'WEB' }),
+    sendSignal: () => {},
+    sendRelayControl: (_target, payload) => {
+      sent.push(payload as { type?: string; reason?: string });
+      return true;
+    },
+    sendRelayBinary: () => true,
+    getRelayBufferedAmount: () => 0,
+    historyStore: history,
+    onStateChange: () => {},
+    onToast: () => {},
+    onHistoryUpdated: () => {},
+    idleTimeoutMs: 50,
+  });
+  try {
+    engine.handleRelayControl(host.peerId, {
+      type: 'OFFER', sessionId: 'stalled-incoming', verificationCode: '1234',
+      senderName: host.name, senderOs: host.os,
+      items: [{ id: 'item', fileName: 'note.txt', mimeType: 'text/plain', sizeBytes: 10, kind: 'TEXT' }],
+    }, () => host);
+    await engine.acceptIncoming();
+    engine.handleRelayControl(host.peerId, {
+      type: 'FILE_START', sessionId: 'stalled-incoming', itemId: 'item',
+    }, () => host);
+    const partial = encodeBinaryChunkFrame('item', new TextEncoder().encode('ab'));
+    engine.handleRelayBinary(host.peerId, new Uint8Array(partial).buffer);
+
+    await vi.advanceTimersByTimeAsync(60);
+
+    const state = engine.getState();
+    expect(state.kind).toBe('Error');
+    if (state.kind === 'Error') {
+      expect(state.message).toMatch(/timed out/i);
+    }
+    expect(sent.some((msg) => msg.type === 'CANCEL' && /timed out/i.test(msg.reason ?? ''))).toBe(true);
+    const records = await history.listRecords();
+    expect(records).toHaveLength(1);
+    expect(records[0].status).toBe('FAILED');
+  } finally {
+    engine.destroy();
+    vi.useRealTimers();
+  }
+});
+
+it('ignores stale binary chunks from the same peer reusing itemId across consecutive sessions', async () => {
+  const history = createMemoryHistoryStore();
+  const host: WebPeerDevice = {
+    peerId: 'sender', name: 'Sender', os: 'WEB', transport: 'relay', joinedAtMs: 0,
+  };
+  const engine = new PeerTransferEngine({
+    getLocalIdentity: () => ({ name: 'Receiver', os: 'WEB' }),
+    sendSignal: () => {},
+    sendRelayControl: () => true,
+    sendRelayBinary: () => true,
+    getRelayBufferedAmount: () => 0,
+    historyStore: history,
+    onStateChange: () => {},
+    onToast: () => {},
+    onHistoryUpdated: () => {},
+  });
+  const deliver = (message: WireControlMessage) =>
+    engine.handleRelayControl(host.peerId, message, () => host);
+  const chunk = (text: string) => {
+    const data = encodeBinaryChunkFrame('shared-item', new TextEncoder().encode(text));
+    engine.handleRelayBinary(host.peerId, new Uint8Array(data).buffer);
+  };
+  try {
+    deliver({
+      type: 'OFFER', sessionId: 'sess-1', verificationCode: '1234',
+      senderName: host.name, senderOs: host.os,
+      items: [{ id: 'shared-item', fileName: 'note1.txt', mimeType: 'text/plain', sizeBytes: 4, kind: 'TEXT' }],
+    });
+    await engine.acceptIncoming();
+    deliver({ type: 'FILE_START', sessionId: 'sess-1', itemId: 'shared-item' });
+    deliver({ type: 'CANCEL', sessionId: 'sess-1', reason: 'cancelled' });
+
+    // Stale chunks before approval (Idle and AwaitingApproval) are ignored and do not corrupt session 2
+    chunk('STAL');
+    deliver({
+      type: 'OFFER', sessionId: 'sess-2', verificationCode: '5678',
+      senderName: host.name, senderOs: host.os,
+      items: [{ id: 'shared-item', fileName: 'note2.txt', mimeType: 'text/plain', sizeBytes: 4, kind: 'TEXT' }],
+    });
+    chunk('NOPE');
+    await engine.acceptIncoming();
+    deliver({ type: 'FILE_START', sessionId: 'sess-2', itemId: 'shared-item' });
+    chunk('GOOD');
+    deliver({ type: 'FILE_END', sessionId: 'sess-2', itemId: 'shared-item' });
+
+    await vi.waitFor(() => expect(engine.getState().kind).toBe('Completed'));
+    const state = engine.getState();
+    if (state.kind !== 'Completed') throw new Error('Expected completed transfer');
+    expect(state.session.items[0].textContent).toBe('GOOD');
+
+    // A stale chunk arriving after approval but before FILE_START fails closed rather than writing into the item
+    deliver({
+      type: 'OFFER', sessionId: 'sess-3', verificationCode: '9012',
+      senderName: host.name, senderOs: host.os,
+      items: [{ id: 'shared-item', fileName: 'note3.txt', mimeType: 'text/plain', sizeBytes: 4, kind: 'TEXT' }],
+    });
+    await engine.acceptIncoming();
+    chunk('PRE!');
+    await vi.waitFor(() => expect(engine.getState().kind).toBe('Error'));
+  } finally {
+    engine.destroy();
+  }
 });

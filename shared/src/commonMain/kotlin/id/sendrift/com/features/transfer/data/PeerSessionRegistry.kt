@@ -17,22 +17,15 @@ internal class PeerSessionRegistry<T : PeerFrameTransport> {
         sessionId: String,
         transport: T,
         decisionDeferred: CompletableDeferred<WireOfferResponse>? = null,
-        overwrite: Boolean = false,
     ): Boolean =
         mutex.withLock {
-            if (!overwrite && sessions.containsKey(sessionId)) {
+            if (sessions.containsKey(sessionId)) {
                 false
             } else {
                 sessions[sessionId] = Handle(transport, decisionDeferred)
                 true
             }
         }
-
-    suspend fun unregister(sessionId: String) {
-        mutex.withLock {
-            sessions.remove(sessionId)
-        }
-    }
 
     suspend fun unregister(
         sessionId: String,

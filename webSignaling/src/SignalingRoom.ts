@@ -18,6 +18,9 @@ import {
 const CONNECTION_REPLACED = 4001;
 const PEER_TIMEOUT_MS = 75_000;
 const ACTIVITY_UPDATE_INTERVAL_MS = 15_000;
+const ROOM_TOTALS_KEY = 'relay-totals';
+
+type RoomTotals = Pick<Usage, 'totalBytes' | 'totalFrames'>;
 
 interface PeerAttachment extends PeerSummary {
   roomId: string;
@@ -29,7 +32,12 @@ interface PeerAttachment extends PeerSummary {
 export class SignalingRoom extends DurableObject<Env> {
   private readonly peerSockets = new Map<string, WebSocket>();
   private readonly socketUsage = new WeakMap<WebSocket, Usage>();
-  private readonly roomUsage = emptyUsage();
+  private roomUsage = this.loadRoomUsage();
+
+  private loadRoomUsage(): Usage {
+    const totals = this.ctx.storage.kv.get<RoomTotals>(ROOM_TOTALS_KEY);
+    return emptyUsage(totals?.totalBytes, totals?.totalFrames);
+  }
 
   async fetch(request: Request): Promise<Response> {
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
@@ -126,6 +134,12 @@ export class SignalingRoom extends DurableObject<Env> {
     if (!allowRoomMessage(this.roomUsage, now, bytes)) {
       this.handleDisconnect(ws, 'Room quota reached', 1013);
       return;
+    }
+    if (bytes !== null) {
+      this.ctx.storage.kv.put(ROOM_TOTALS_KEY, {
+        totalBytes: this.roomUsage.totalBytes,
+        totalFrames: this.roomUsage.totalFrames,
+      } satisfies RoomTotals);
     }
     let sender = attachment;
     if (attachment.lastSeenAtMs === undefined || now - attachment.lastSeenAtMs >= ACTIVITY_UPDATE_INTERVAL_MS) {
@@ -248,6 +262,9 @@ export class SignalingRoom extends DurableObject<Env> {
     if (peers.length > 0) {
       const deadline = Math.min(...peers.map((peer) => peer.lastSeenAtMs + PEER_TIMEOUT_MS));
       await this.ctx.storage.setAlarm(deadline);
+    } else {
+      this.ctx.storage.kv.delete(ROOM_TOTALS_KEY);
+      this.roomUsage = emptyUsage();
     }
   }
 

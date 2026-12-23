@@ -350,6 +350,52 @@ class PeerWireSessionRunnerTest {
         }
 
     @Test
+    fun rejectsSenderApprovalBeforeLocalReceiverDecision() =
+        runTest {
+            val (senderTransport, receiverTransport) = createPairedTransports()
+            val storage = InMemoryTransferStorage()
+            val runner = PeerWireSessionRunner(receiverIdentity, storage, clockMs = { 1_000L })
+            val events = mutableListOf<IncomingServerEvent>()
+            val receiverJob =
+                launch(start = CoroutineStart.UNDISPATCHED) {
+                    runner.handleIncoming(
+                        transport = receiverTransport,
+                        approvalTimeoutMs = 5_000L,
+                        isBusyOrStopping = { false },
+                        onRegisterSession = { _, _ -> true },
+                        onUnregisterSession = {},
+                        emitEvent = { events.add(it) },
+                    )
+                }
+            val sessionId = "forged-approval"
+            val offer =
+                WireTransferOffer(
+                    sessionId = sessionId,
+                    senderId = senderIdentity.id,
+                    senderName = senderIdentity.name,
+                    senderOs = senderIdentity.os,
+                    senderPort = 53317,
+                    verificationCode = "1234",
+                    items = listOf(WireTransferItem("item", "file.bin", "application/octet-stream", 4L, TransferItemKind.FILE)),
+                )
+            senderTransport.sendFrame(PeerWireSessionRunner.controlFrame(PeerWireProtocol.TYPE_OFFER, offer))
+            senderTransport.sendFrame(
+                PeerWireSessionRunner.controlFrame(
+                    PeerWireProtocol.TYPE_RESPONSE,
+                    WireOfferResponse(sessionId, PeerWireProtocol.DECISION_ACCEPTED),
+                ),
+            )
+
+            receiverJob.join()
+            assertTrue(events.any { it is IncomingServerEvent.OfferReceived })
+            assertTrue(events.none { it is IncomingServerEvent.ReceiveStarted })
+            assertTrue(events.none { it is IncomingServerEvent.ReceiveCompleted })
+            val failure = events.filterIsInstance<IncomingServerEvent.ReceiveFailed>().single()
+            assertTrue(failure.message.contains("Unexpected frame before approval"))
+            assertTrue(storage.committedFiles.isEmpty())
+        }
+
+    @Test
     fun rejectsByteCountMismatchOnFileEnd() =
         runTest {
             val (senderTransport, receiverTransport) = createPairedTransports()

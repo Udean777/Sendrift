@@ -39,7 +39,7 @@ export type ServerMessage =
   | { type: 'pong' };
 
 const textEncoder = new TextEncoder();
-const textDecoder = new TextDecoder();
+const textDecoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 export function normalizeRoomCode(raw: string | null | undefined): string | null {
   if (!raw) return null;
@@ -98,9 +98,14 @@ export function decodeRelayBinaryEnvelope(
   if (idLen <= 0 || 2 + idLen > bytes.byteLength) {
     return null;
   }
-  const peerId = textDecoder.decode(bytes.subarray(2, 2 + idLen));
-  const payload = bytes.subarray(2 + idLen);
-  return { peerId, payload };
+  try {
+    const peerId = textDecoder.decode(bytes.subarray(2, 2 + idLen));
+    if (!isPeerId(peerId)) return null;
+    const payload = bytes.subarray(2 + idLen);
+    return { peerId, payload };
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -160,14 +165,27 @@ export function isOriginAllowed(origin: string | null, allowedOriginsRaw: string
   return patterns.includes(parsed.origin);
 }
 
+function isPeerId(value: unknown): value is string {
+  return typeof value === 'string' && Boolean(value.trim()) &&
+    textEncoder.encode(value).length <= 255 && !/[\u0000-\u001f\u007f]/.test(value);
+}
+
 function isSignalPayload(value: unknown): value is SignalPayload {
-  if (!value || typeof value !== 'object') return false;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const candidate = value as Record<string, unknown>;
   if (candidate.kind === 'offer' || candidate.kind === 'answer') {
     return typeof candidate.sdp === 'string' && candidate.sdp.length > 0;
   }
   if (candidate.kind === 'ice') {
-    return 'candidate' in candidate;
+    const ice = candidate.candidate;
+    if (ice === null) return true;
+    if (!ice || typeof ice !== 'object' || Array.isArray(ice)) return false;
+    const fields = ice as Record<string, unknown>;
+    return typeof fields.candidate === 'string' &&
+      (fields.sdpMid == null || typeof fields.sdpMid === 'string') &&
+      (fields.sdpMLineIndex == null || (typeof fields.sdpMLineIndex === 'number' &&
+        Number.isInteger(fields.sdpMLineIndex) && fields.sdpMLineIndex >= 0 && fields.sdpMLineIndex <= 65535)) &&
+      (fields.usernameFragment == null || typeof fields.usernameFragment === 'string');
   }
   return false;
 }
@@ -186,7 +204,7 @@ export function parseClientMessage(
     return { ok: false, error: 'Malformed JSON payload' };
   }
 
-  if (!parsed || typeof parsed !== 'object') {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return { ok: false, error: 'Message must be a JSON object' };
   }
 
@@ -218,7 +236,7 @@ export function parseClientMessage(
       };
 
     case 'signal':
-      if (typeof obj.targetPeerId !== 'string' || !obj.targetPeerId.trim()) {
+      if (!isPeerId(obj.targetPeerId)) {
         return { ok: false, error: 'Signal requires targetPeerId' };
       }
       if (!isSignalPayload(obj.payload)) {
@@ -234,10 +252,10 @@ export function parseClientMessage(
       };
 
     case 'relay-control':
-      if (typeof obj.targetPeerId !== 'string' || !obj.targetPeerId.trim()) {
+      if (!isPeerId(obj.targetPeerId)) {
         return { ok: false, error: 'Relay control requires targetPeerId' };
       }
-      if (!obj.payload || typeof obj.payload !== 'object') {
+      if (!obj.payload || typeof obj.payload !== 'object' || Array.isArray(obj.payload)) {
         return { ok: false, error: 'Invalid relay-control payload' };
       }
       return {

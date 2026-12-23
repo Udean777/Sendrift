@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'motion/react';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { type TransferHistoryRecord, type TransferRecordStatus, formatBytes } from '../../../lib/transfer/models';
 import { HistoryDetailScreen } from './HistoryDetailScreen';
 import { SendriftConfirmModal, SendriftModal } from '../shell/SendriftOverlays';
@@ -19,20 +19,18 @@ const statuses = [
   { value: 'CANCELLED', label: 'Cancelled', tone: 'sr-badge-neutral' },
 ] as const;
 
-function recordDate(value: number) {
+const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+const dayFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+const yearFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+
+function recordDate(value: number, today: Date, yesterday: Date) {
   const date = new Date(value);
-  const today = new Date();
-  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
-  if (date.toDateString() === today.toDateString()) {
-    return `Today, ${new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(date)}`;
-  }
+  if (date.toDateString() === today.toDateString()) return `Today, ${timeFormat.format(date)}`;
   if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
-  return new Intl.DateTimeFormat(undefined, {
-    month: 'short', day: 'numeric', ...(date.getFullYear() !== today.getFullYear() && { year: 'numeric' }),
-  }).format(date);
+  return (date.getFullYear() === today.getFullYear() ? dayFormat : yearFormat).format(date);
 }
 
-export function HistoryPanel({ records, loading = false, onDeleteRecord, onClearAll }: HistoryPanelProps) {
+export const HistoryPanel = memo(function HistoryPanel({ records, loading = false, onDeleteRecord, onClearAll }: HistoryPanelProps) {
   const [query, setQuery] = useState('');
   const reduced = useReducedMotion();
   const [filter, setFilter] = useState<TransferRecordStatus | 'ALL'>('ALL');
@@ -56,10 +54,12 @@ export function HistoryPanel({ records, loading = false, onDeleteRecord, onClear
     );
   }
 
+  const today = new Date();
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
   const filtered = records.filter((record) =>
     (filter === 'ALL' || filter === record.status)
     && (direction === 'ALL' || direction === record.direction)
-    && `${record.summary} ${record.peerName} ${record.peerOs}`.toLowerCase().includes(search));
+    && (!search || `${record.summary} ${record.peerName} ${record.peerOs}`.toLowerCase().includes(search)));
 
   const animated = !reduced && filtered.length <= 24;
   const HistoryRow = animated ? motion.li : 'li';
@@ -229,7 +229,7 @@ export function HistoryPanel({ records, loading = false, onDeleteRecord, onClear
                 <div className="sr-between sr-history-meta sr-metric sr-muted">
                   <span>{formatBytes(record.totalBytes)} · {record.itemCount} {record.itemCount === 1 ? 'item' : 'items'}</span>
                   <div className="sr-inline">
-                    <time dateTime={new Date(record.timestampMs).toISOString()}>{recordDate(record.timestampMs)}</time>
+                    <time dateTime={new Date(record.timestampMs).toISOString()}>{recordDate(record.timestampMs, today, yesterday)}</time>
                     <button
                       type="button"
                       className="sr-history-delete"
@@ -350,4 +350,4 @@ export function HistoryPanel({ records, loading = false, onDeleteRecord, onClear
       />
     </section>
   );
-}
+});

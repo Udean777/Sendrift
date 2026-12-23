@@ -268,6 +268,11 @@ internal class RelayWebSocketClient(
                                     incoming.receiveCatching().getOrNull()
                                 } ?: break
                             if (roomSelection.value !== room) break
+                            // OkHttp does not support a configurable WebSocket frame size.
+                            if (frame.data.size > MAX_RELAY_FRAME_BYTES) {
+                                close(CloseReason(CloseReason.Codes.TOO_BIG, "Signaling frame exceeds limit"))
+                                break
+                            }
                             when (frame) {
                                 is Frame.Text -> {
                                     val raw = frame.readText()
@@ -436,6 +441,7 @@ internal class RelayWebSocketClient(
             }.buildString()
 
     private companion object {
+        const val MAX_RELAY_FRAME_BYTES = 256 * 1024
         const val CLOSE_TIMEOUT_MS = 1_000L
         const val HEARTBEAT_INTERVAL_MS = 25_000L
         const val RECEIVE_TIMEOUT_MS = 50_000L

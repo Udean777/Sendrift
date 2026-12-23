@@ -11,6 +11,8 @@ async function collectHashes(path) {
     const html = await readFile(file, 'utf8');
     for (const [, attributes, content] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
       if (/\bsrc\s*=/i.test(attributes) || !content.trim()) continue;
+      // JSON-LD data blocks are never executed, so they do not need a script-src hash.
+      if (/\btype\s*=\s*["']application\/ld\+json["']/i.test(attributes)) continue;
       scriptHashes.add(`'sha256-${createHash('sha256').update(content, 'utf8').digest('base64')}'`);
     }
   }

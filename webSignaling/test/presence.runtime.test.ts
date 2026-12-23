@@ -43,6 +43,10 @@ it('replaces a stale connection while retaining a separate client with the same 
   const observer = await join('02'.repeat(16));
   try {
     expect(observer.peers.map((peer) => peer.peerId)).toEqual([previous.welcome.peerId]);
+    expect(observer.peers[0]).not.toHaveProperty('clientInstance');
+    expect(observer.peers[0]).not.toHaveProperty('roomId');
+    expect(observer.peers[0]).not.toHaveProperty('roomMode');
+    expect(observer.peers[0]).not.toHaveProperty('lastSeenAtMs');
     const closed = new Promise<number>((resolve) => {
       previous.socket.addEventListener('close', (event) => resolve(event.code), { once: true });
     });

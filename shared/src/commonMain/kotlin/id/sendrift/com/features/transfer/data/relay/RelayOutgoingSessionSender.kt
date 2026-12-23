@@ -155,6 +155,11 @@ internal class RelayOutgoingSessionSender(
                 }
                 throw ce
             } catch (err: Throwable) {
+                withContext(NonCancellable) {
+                    withTimeoutOrNull(CANCEL_TIMEOUT_MS.milliseconds) {
+                        cancelAndNotify(session.sessionId, err.message ?: "Relay transfer failed")
+                    }
+                }
                 emit(OutgoingTransferEvent.Terminated(PeerOfferOutcome.Failed(err.message ?: "Relay transfer failed")))
             } finally {
                 cleanupSessionState(session.sessionId)
@@ -428,7 +433,7 @@ internal class RelayOutgoingSessionSender(
         var itemTransferred = 0L
         val reader = storage.openOutgoingReader(item)
         try {
-            while (true) {
+            while (itemTransferred < item.sizeBytes) {
                 if (isSessionCancelled(ctx.session.sessionId)) {
                     emit(OutgoingTransferEvent.Terminated(PeerOfferOutcome.Cancelled))
                     return null
@@ -438,8 +443,9 @@ internal class RelayOutgoingSessionSender(
                     emit(OutgoingTransferEvent.Terminated(PeerOfferOutcome.Cancelled))
                     return null
                 }
-                val read = reader.readChunk(buffer, buffer.size)
-                if (read <= 0) break
+                val toRead = min(buffer.size.toLong(), item.sizeBytes - itemTransferred).toInt()
+                val read = reader.readChunk(buffer, toRead)
+                check(read > 0) { "${item.fileName} changed during transfer" }
                 val chunkFrame = WebRelayProtocol.encodeWebChunkFrame(item.id, buffer, read, 0)
                 recordSent(ctx, item.id, read)
                 transport.sendBinary(ctx.remotePeerId, chunkFrame)
@@ -452,8 +458,11 @@ internal class RelayOutgoingSessionSender(
                     forceEmit = itemTransferred >= item.sizeBytes,
                 )
             }
+            check(reader.readChunk(buffer, 1) <= 0) { "${item.fileName} changed during transfer" }
         } finally {
-            reader.close()
+            withContext(NonCancellable) {
+                reader.close()
+            }
         }
         return itemTransferred
     }

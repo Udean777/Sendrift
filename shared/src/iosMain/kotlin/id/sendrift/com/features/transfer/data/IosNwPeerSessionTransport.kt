@@ -156,7 +156,7 @@ internal class IosNwPeerSessionTransport(
                     )
                 },
                 onRegister = { id, frameTransport ->
-                    sessions.register(id, frameTransport as NwConnectionTransport, overwrite = true)
+                    check(sessions.register(id, frameTransport as NwConnectionTransport)) { "Session already exists" }
                 },
                 onUnregister = { id, frameTransport ->
                     sessions.unregister(id, frameTransport as NwConnectionTransport)
@@ -194,7 +194,7 @@ internal class IosNwPeerSessionTransport(
             onRegisterSession = { id, decisionDeferred ->
                 sessions.register(id, frameTransport, decisionDeferred)
             },
-            onUnregisterSession = { id -> sessions.unregister(id) },
+            onUnregisterSession = { id -> sessions.unregister(id, frameTransport) },
             emitEvent = { incomingEvents.emit(it) },
         )
     }

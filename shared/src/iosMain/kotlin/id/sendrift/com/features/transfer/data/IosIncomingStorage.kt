@@ -20,7 +20,16 @@ import platform.Foundation.fileHandleForReadingFromURL
 import platform.Foundation.fileHandleForWritingToURL
 import platform.Foundation.readDataOfLength
 import platform.Foundation.writeData
+import platform.posix.EEXIST
+import platform.posix.O_CREAT
+import platform.posix.O_EXCL
+import platform.posix.O_WRONLY
+import platform.posix.S_IRUSR
+import platform.posix.S_IWUSR
+import platform.posix.close
+import platform.posix.errno
 import platform.posix.memcpy
+import platform.posix.open
 import kotlin.math.min
 
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
@@ -95,14 +104,12 @@ internal class IosIncomingStorage : PlatformTransferStorage {
                 error = null,
             ),
         ) { "Unable to create Sendrift directory" }
-        val destUrl = resolveUniqueUrl(manager, targetDir, safeName)
-        val destPath = checkNotNull(destUrl.path) { "Resolved destination path unavailable for $safeName" }
-        check(manager.createFileAtPath(destPath, contents = null, attributes = null)) {
-            "Unable to create destination file: $safeName"
-        }
+        val destUrl = reserveUniqueUrl(targetDir, safeName)
         val handle =
-            NSFileHandle.fileHandleForWritingToURL(destUrl, null)
-                ?: throw IllegalStateException("Cannot open file for writing: $safeName")
+            NSFileHandle.fileHandleForWritingToURL(destUrl, null) ?: run {
+                val ignoredDeleteResult = runCatching { manager.removeItemAtURL(destUrl, null) }
+                throw IllegalStateException("Cannot open file for writing: $safeName")
+            }
 
         return object : IncomingItemTarget {
             override suspend fun writeChunk(bytes: ByteArray) {
@@ -129,28 +136,24 @@ internal class IosIncomingStorage : PlatformTransferStorage {
         }
     }
 
-    private fun resolveUniqueUrl(
-        manager: NSFileManager,
+    private fun reserveUniqueUrl(
         dir: NSURL,
         fileName: String,
     ): NSURL {
-        val candidate =
-            checkNotNull(dir.URLByAppendingPathComponent(fileName)) {
-                "Unable to resolve file URL for $fileName"
-            }
-        val candidatePath = candidate.path
-        if (candidatePath != null && !manager.fileExistsAtPath(candidatePath)) return candidate
-        val base = fileName.substringBeforeLast('.', fileName)
-        val ext = fileName.substringAfterLast('.', "")
-        var index = 1
+        val dot = fileName.lastIndexOf('.').takeIf { it > 0 } ?: fileName.length
+        val base = fileName.substring(0, dot)
+        val extension = fileName.substring(dot)
+        var index = 0
         while (true) {
-            val nextName = if (ext.isNotEmpty()) "$base ($index).$ext" else "$base ($index)"
-            val nextUrl =
-                checkNotNull(dir.URLByAppendingPathComponent(nextName)) {
-                    "Unable to resolve unique file URL for $nextName"
-                }
-            val nextPath = nextUrl.path
-            if (nextPath != null && !manager.fileExistsAtPath(nextPath)) return nextUrl
+            val suffix = if (index == 0) "" else " ($index)"
+            val candidate = checkNotNull(dir.URLByAppendingPathComponent("$base$suffix$extension"))
+            val path = checkNotNull(candidate.path)
+            val descriptor = open(path, O_CREAT or O_EXCL or O_WRONLY, S_IRUSR or S_IWUSR)
+            if (descriptor >= 0) {
+                val ignoredCloseResult = close(descriptor)
+                return candidate
+            }
+            check(errno == EEXIST) { "Unable to reserve destination file: $fileName" }
             index++
         }
     }

@@ -62,6 +62,65 @@ type ServerMessage =
   | { type: 'error'; message: string }
   | { type: 'pong' };
 
+function isObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isPeerId(value: unknown): value is string {
+  return typeof value === 'string' && Boolean(value.trim()) && value.length <= 255 &&
+    !/[\u0000-\u001f\u007f]/.test(value);
+}
+
+function isPeer(value: unknown): value is WebPeerDevice {
+  return isObject(value) && isPeerId(value.peerId) &&
+    typeof value.name === 'string' && value.name.length <= 48 &&
+    typeof value.os === 'string' && value.os.length <= 24 &&
+    (value.transport === undefined || value.transport === 'webrtc' || value.transport === 'relay') &&
+    typeof value.joinedAtMs === 'number' && Number.isFinite(value.joinedAtMs) && value.joinedAtMs >= 0;
+}
+
+function isSignal(value: unknown): value is SignalPayload {
+  if (!isObject(value)) return false;
+  if (value.kind === 'offer' || value.kind === 'answer') {
+    return typeof value.sdp === 'string' && value.sdp.length > 0 && value.sdp.length <= 256 * 1024;
+  }
+  if (value.kind !== 'ice') return false;
+  const ice = value.candidate;
+  return ice === null || (isObject(ice) && typeof ice.candidate === 'string' &&
+    (ice.sdpMid == null || typeof ice.sdpMid === 'string') &&
+    (ice.sdpMLineIndex == null || (typeof ice.sdpMLineIndex === 'number' &&
+      Number.isInteger(ice.sdpMLineIndex) && ice.sdpMLineIndex >= 0 && ice.sdpMLineIndex <= 65535)) &&
+    (ice.usernameFragment == null || typeof ice.usernameFragment === 'string'));
+}
+
+function isServerMessage(value: unknown): value is ServerMessage {
+  if (!isObject(value)) return false;
+  switch (value.type) {
+    case 'welcome':
+      return isPeerId(value.peerId) && isPeerId(value.roomId) &&
+        (value.roomMode === 'lan' || value.roomMode === 'code') &&
+        (value.resumeToken === undefined || (typeof value.resumeToken === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value.resumeToken))) &&
+        (value.privateRelayEnabled === undefined || typeof value.privateRelayEnabled === 'boolean');
+    case 'peers':
+      return Array.isArray(value.peers) && value.peers.length <= 16 && value.peers.every(isPeer);
+    case 'peer-joined':
+    case 'peer-updated':
+      return isPeer(value.peer);
+    case 'peer-left':
+      return isPeerId(value.peerId);
+    case 'signal':
+      return isPeerId(value.fromPeerId) && isSignal(value.payload);
+    case 'relay-control':
+      return isPeerId(value.fromPeerId) && isObject(value.payload);
+    case 'error':
+      return typeof value.message === 'string';
+    case 'pong':
+      return true;
+    default:
+      return false;
+  }
+}
+
 export interface SignalingClientOptions {
   signalingUrl: string;
   deviceName: string;
@@ -242,14 +301,15 @@ export class SignalingClient {
         }
         return;
       }
-      if (typeof event.data !== 'string') return;
-      let msg: ServerMessage;
+      if (typeof event.data !== 'string' || event.data.length > 256 * 1024 ||
+          new TextEncoder().encode(event.data).length > 256 * 1024) return;
+      let msg: unknown;
       try {
-        msg = JSON.parse(event.data) as ServerMessage;
+        msg = JSON.parse(event.data);
       } catch {
         return;
       }
-      this.handleServerMessage(msg);
+      if (isServerMessage(msg)) this.handleServerMessage(msg);
     };
 
     socket.onerror = () => {
@@ -417,9 +477,8 @@ export class SignalingClient {
           this.options.onRelayBinary?.(peerId, payload.buffer);
           break;
         case 3: {
-          const signal = JSON.parse(new TextDecoder().decode(payload)) as SignalPayload;
-          if ((signal?.kind === 'offer' || signal?.kind === 'answer') && typeof signal.sdp === 'string' ||
-              signal?.kind === 'ice' && (signal.candidate === null || typeof signal.candidate === 'object')) {
+          const signal: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(payload));
+          if (isSignal(signal)) {
             this.options.onSignal(peerId, signal);
           }
           break;

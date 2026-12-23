@@ -8,6 +8,7 @@ const gentleSpring = { type: 'spring', stiffness: 300, damping: 26 } as const;
 
 // Keep particles outside the target so a link, modal or navigation can replace it immediately.
 function signal(target: Element, particles: HTMLElement, strong: boolean) {
+  if (document.documentElement.dataset.effects === 'light') return;
   const box = target.getBoundingClientRect();
   if (!box.width || !box.height) return;
   const burst = document.createElement('div');
@@ -76,7 +77,7 @@ function interactions() {
   document.addEventListener(
     'pointermove',
     (event) => {
-      if (event.pointerType === 'touch' || !(event.target instanceof Element)) return;
+      if (document.documentElement.dataset.effects === 'light' || event.pointerType === 'touch' || !(event.target instanceof Element)) return;
       illuminate(event.target.closest<HTMLElement>(luminous));
       if (!lit) return;
       pointerX = event.clientX;
