@@ -6,7 +6,7 @@ android-minSdk = "24"
 android-targetSdk = "37"
 androidx-activity = "1.13.0"
 androidx-appcompat = "1.8.0"
-androidx-core = "1.19.1"
+androidx-core = "1.20.0"
 androidx-espresso = "3.7.0"
 androidx-lifecycle = "2.11.0"
 androidx-testExt = "1.3.0"
@@ -18,7 +18,7 @@ material3 = "1.13.0"
 coroutines = "1.11.0"
 cryptography = "0.6.0"
 serialization = "1.13.0"
-ktor = "3.6.2"
+ktor = "3.6.3"
 koin = "4.2.2"
 sqldelight = "2.4.1"
 skie = "0.10.17"
@@ -62,7 +62,7 @@ sqldelight-sqlite = { module = "app.cash.sqldelight:sqlite-driver", version.ref 
 kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutines" }
 jmdns = { module = "org.jmdns:jmdns", version = "3.6.5" }
 phosphor-icons = { module = "com.adamglin:phosphor-icon", version.ref = "phosphorIcons" }
-zxing-core = { module = "com.google.zxing:core", version = "3.5.4" }
+zxing-core = { module = "com.google.zxing:core", version = "3.6.0" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }
