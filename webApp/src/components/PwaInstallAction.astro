@@ -5,14 +5,14 @@ interface Props {
 
 const { platform } = Astro.props;
 const guideId = `pwa-install-${platform}`;
-const label = platform === 'android' ? 'Install Web App (PWA)' : 'Install Web App';
+const label = 'Install Web App';
 const inlineRow = platform !== 'android';
 ---
 
 <div data-pwa-install={platform} class={inlineRow ? 'contents' : 'space-y-2'}>
   {platform === 'android' && (
     <p class="text-sm text-[var(--sr-muted)]">
-      Install the web app without sideloading an APK. Choose the APK for offline LAN transfers and background transfers on Android.
+      Or add Sendrift Web to your Home Screen without downloading an installer. Choose the Android app above if you want offline Wi-Fi transfers and background transfers.
     </p>
   )}
   <button
@@ -29,7 +29,7 @@ const inlineRow = platform !== 'android';
   {platform === 'android' && (
     <details class="pt-1">
       <summary class="cursor-pointer list-none text-sm font-semibold text-[var(--sr-primary)] hover:underline">
-        Watch Android PWA walkthrough <span aria-hidden="true">+</span>
+        Watch Android install walkthrough <span aria-hidden="true">+</span>
       </summary>
       <figure class="mt-2 max-w-xs space-y-1.5">
         <video
@@ -46,7 +46,7 @@ const inlineRow = platform !== 'android';
     </details>
   )}
   <p data-install-status role="status" tabindex="-1" hidden class={inlineRow ? 'basis-full text-sm text-[var(--sr-muted)]' : 'text-sm text-[var(--sr-muted)]'}>
-    Sendrift Web is installed. <a class="font-semibold text-[var(--sr-primary)] underline" href="/app">Open workspace</a>
+    Sendrift Web is installed. <a class="font-semibold text-[var(--sr-primary)] underline" href="/app">Open Sendrift Web</a>
   </p>
   <div
     id={guideId}

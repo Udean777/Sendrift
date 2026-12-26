@@ -1,7 +1,7 @@
 export const SITE_NAME = 'Sendrift';
 export const DEFAULT_SITE_URL = 'https://sendrift.pages.dev';
 export const DEFAULT_DESCRIPTION =
-  'Fast, private local file transfer across Android, macOS, Windows, Linux, and browsers. Share files, links, and notes peer-to-peer with no cloud storage.';
+  'Fast, private file sharing across Android, macOS, Windows, Linux, and browsers. Send files, links, and notes directly between devices with no cloud storage.';
 export const GITHUB_REPO_URL = 'https://github.com/Udean777/Sendrift';
 export const GITHUB_RELEASES_URL = 'https://github.com/Udean777/Sendrift/releases';
 
@@ -39,7 +39,7 @@ export function buildSoftwareApplicationJsonLd(siteBase: string | URL = DEFAULT_
     name: SITE_NAME,
     applicationCategory: 'UtilitiesApplication',
     applicationSubCategory: 'File Transfer',
-    operatingSystem: 'Web, Android, macOS, Windows, Linux, iOS and iPadOS (web recommended, native app not yet stable)',
+    operatingSystem: 'Web, Android, macOS, Windows, Linux, iOS and iPadOS (web recommended while the iPhone and iPad app is still in progress)',
     url: canonicalHome,
     downloadUrl: resolveCanonicalUrl('/download', siteBase),
     softwareHelp: resolveCanonicalUrl('/how-it-works', siteBase),
@@ -54,11 +54,11 @@ export function buildSoftwareApplicationJsonLd(siteBase: string | URL = DEFAULT_
       priceCurrency: 'USD',
     },
     featureList: [
-      'Local Wi-Fi and peer-to-peer file, link, and note transfer',
-      'Transfer approval with a matching 4-digit verification code',
-      'End-to-end encrypted browser WebRTC and private relay invitations',
-      'Transfers without server-side file storage or account sign-up',
-      'On-device transfer history',
+      'Direct file, link, and note sharing on the same Wi-Fi network',
+      '4-digit confirmation code shown on both devices before transfer',
+      'Encrypted browser sharing and private invitations across different networks',
+      'No account sign-up and no cloud file storage',
+      'Transfer history saved only on your device',
     ],
   };
 }
@@ -88,29 +88,29 @@ export function buildHowToJsonLd(siteBase: string | URL = DEFAULT_SITE_URL): Rec
   return {
     '@context': 'https://schema.org',
     '@type': 'HowTo',
-    name: 'How to transfer files locally with Sendrift',
+    name: 'How to share files with Sendrift',
     description:
-      'Discover nearby devices on local Wi-Fi or via Sendrift Web, confirm the 4-digit verification code, and stream files peer-to-peer.',
+      'Find nearby devices on your Wi-Fi or in Sendrift Web, confirm the 4-digit code, and send files directly.',
     step: [
       {
         '@type': 'HowToStep',
         position: 1,
         name: 'Find the other device',
-        text: 'Open Sendrift on both devices. Native apps discover peers on the same Wi-Fi or Ethernet via mDNS, while Sendrift Web pairs devices on the same network or via a private invitation.',
+        text: 'Open Sendrift on both devices. Devices on the same Wi-Fi appear automatically, or you can connect across different networks with a private invitation.',
         url: resolveCanonicalUrl('/how-it-works#discovery', siteBase),
       },
       {
         '@type': 'HowToStep',
         position: 2,
         name: 'Compare the 4-digit code',
-        text: 'Select files, links, or notes to send and compare the 4-digit verification code shown on both screens before accepting within 45 seconds.',
+        text: 'Choose the files, links, or notes you want to send, then check that the 4-digit code matches on both screens before accepting within 45 seconds.',
         url: resolveCanonicalUrl('/how-it-works#confirmation', siteBase),
       },
       {
         '@type': 'HowToStep',
         position: 3,
         name: 'Follow the transfer',
-        text: 'Files stream directly over local TCP or encrypted WebRTC, or through a zero-storage relay when devices are on restricted networks.',
+        text: 'Files travel directly between devices whenever possible, or through a temporary encrypted connection that never saves a copy.',
         url: resolveCanonicalUrl('/how-it-works#streaming', siteBase),
       },
     ],

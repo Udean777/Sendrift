@@ -17,8 +17,8 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
 ---
 
 <BaseLayout
-  title="Download Sendrift — Local File Transfer for Android, macOS, Windows & Linux"
-  description="Download Sendrift for Android, macOS, Windows, and Linux, or open Sendrift Web on any browser including iPhone and iPad. Free, peer-to-peer, no cloud."
+  title="Download Sendrift | Android, macOS, Windows, Linux & Web"
+  description="Download Sendrift for Android, macOS, Windows, and Linux, or use Sendrift Web in your browser on iPhone and iPad. Free, private, and no cloud storage."
   jsonLd={breadcrumbSchema}
   activeNav="download"
 >
@@ -28,7 +28,7 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
         Download Sendrift
       </h1>
       <p class="text-xl leading-snug text-pretty text-[var(--sr-muted)]">
-        Choose your device below or open <a href="/app" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2">Sendrift Web</a> in your browser. Find installers and checksums on <a href={GITHUB_RELEASES_URL} target="_blank" rel="noopener noreferrer" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2">GitHub Releases</a>.
+        Choose your device below, or open <a href="/app" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2">Sendrift Web</a> in your browser. All download files are also listed on our <a href={GITHUB_RELEASES_URL} target="_blank" rel="noopener noreferrer" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2">downloads page</a>.
       </p>
     </div>
 
@@ -49,7 +49,7 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
         href="#verify"
         class="inline-flex min-h-11 items-center font-semibold text-[var(--sr-primary)] hover:underline"
       >
-        Check your download
+        Verify your download
       </a>
     </nav>
 
@@ -90,7 +90,7 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
             {platform.commands.length > 0 && (
               <details>
                 <summary class="flex cursor-pointer list-none items-center gap-2 py-2 font-semibold text-[var(--sr-primary)]">
-                  Terminal instructions <span aria-hidden="true">+</span>
+                  Optional: install using Terminal <span aria-hidden="true">+</span>
                 </summary>
                 <div class="space-y-3">
                   {platform.commands.map((cmd) => <CopyCommand label={cmd.label} command={cmd.command} />)}
@@ -110,10 +110,10 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
     >
       <div class="max-w-3xl space-y-2">
         <h2 id="verify-heading" class="text-3xl font-semibold tracking-tight">
-          Check an installer before you run it
+          Optional: verify your download
         </h2>
         <p class="text-lg leading-relaxed text-[var(--sr-muted)]">
-          Save the installer and <code class="font-mono text-xs text-[var(--sr-ink)]">SHA256SUMS.txt</code> from the same GitHub release in one folder. Run the command for your system from that folder. On Windows, compare the output with the matching line in the checksum file.
+          Want to double-check that your download was not changed or corrupted? Save the installer and <code class="font-mono text-xs text-[var(--sr-ink)]">SHA256SUMS.txt</code> from the downloads page in the same folder, then run the matching command below.
         </p>
       </div>
 

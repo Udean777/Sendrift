@@ -50,16 +50,17 @@ data class SendriftUiState(
         get() =
             when (relayConnectionStatus) {
                 RelayConnectionStatus.UNAVAILABLE -> null
-                RelayConnectionStatus.DISCONNECTED -> "Relay disconnected"
-                RelayConnectionStatus.CONNECTING -> "Connecting to relay"
-                RelayConnectionStatus.RECONNECTING -> "Relay connection lost. Reconnecting…"
-                RelayConnectionStatus.INVITATION_UNAVAILABLE -> "Private invitation expired, was already used, or is unavailable."
-                RelayConnectionStatus.ROOM_CODE_UNAVAILABLE -> "This relay requires a private invitation."
+                RelayConnectionStatus.DISCONNECTED -> "Disconnected"
+                RelayConnectionStatus.CONNECTING -> "Connecting"
+                RelayConnectionStatus.RECONNECTING -> "Connection lost. Reconnecting…"
+                RelayConnectionStatus.INVITATION_UNAVAILABLE ->
+                    "This private invitation expired, was already used, or is no longer available."
+                RelayConnectionStatus.ROOM_CODE_UNAVAILABLE -> "A private invitation is needed to connect here."
                 RelayConnectionStatus.CONNECTED ->
                     if (discoveredPeers.any { it.isRelay }) {
-                        "Relay connected"
+                        "Connected"
                     } else {
-                        "Relay connected. Waiting for devices…"
+                        "Connected. Waiting for devices…"
                     }
             }
 

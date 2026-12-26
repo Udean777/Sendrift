@@ -13,8 +13,8 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
 ---
 
 <BaseLayout
-  title="Privacy Policy — Sendrift Peer-to-Peer File Transfer"
-  description="See how Sendrift handles local Wi-Fi transfers, WebRTC connections, device discovery, and on-device history without server-side file storage."
+  title="Privacy Policy | Sendrift"
+  description="See how Sendrift sends files directly between devices, connects nearby devices, and keeps transfer history on your own device without cloud storage."
   jsonLd={breadcrumbSchema}
   activeNav="privacy"
 >
@@ -32,28 +32,28 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
       <section class="sr-spotlight-card grid gap-4 rounded-2xl p-6 sm:p-8 md:grid-cols-[1fr_2fr] md:gap-12">
         <h2 class="text-2xl leading-tight font-semibold tracking-tight text-[var(--sr-ink)]">Files and messages</h2>
         <p>
-          Native apps can transfer directly over local Wi-Fi using TCP. Browsers can connect directly over encrypted WebRTC data channels. Private invitations authenticate peers and protect relayed transfer contents with end-to-end encryption. Cloudflare forwards encrypted data and sees routing information such as connection timing and traffic volume. During migration, older rooms use separate TLS connections to Cloudflare. The recipient must approve the transfer before an updated sender streams its contents.
+          Installed apps send files directly over your local Wi-Fi, and two browsers connect directly whenever your network allows it. When you connect across different networks or between a browser and an installed app, files are forwarded through Cloudflare with encryption in transit and never saved to disk. Private invitations lock your transfer end to end so only the sender and recipient can read it. Cloudflare only sees basic connection details such as timing and data volume needed to forward the connection. No files are sent until the recipient approves the request.
         </p>
       </section>
 
       <section class="sr-spotlight-card grid gap-4 rounded-2xl p-6 sm:p-8 md:grid-cols-[1fr_2fr] md:gap-12">
         <h2 class="text-2xl leading-tight font-semibold tracking-tight text-[var(--sr-ink)]">Device discovery and connection data</h2>
         <p>
-          When you open <a href="/app" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2 transition-colors hover:text-[var(--sr-ink)] focus-visible:outline">Sendrift Web</a>, the discovery service shares your device name with other devices in the same room. It also forwards temporary connection details when browsers connect over WebRTC. To find devices automatically, Sendrift groups them by a daily hash of their public IPv4 address or IPv6 /64 prefix. Devices on different networks can pair with an expiring, single-use invitation. Sendrift samples connection counts by IP family and outcome. The counts exclude raw IP addresses, device names, and room codes.
+          When you open <a href="/app" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2 transition-colors hover:text-[var(--sr-ink)] focus-visible:outline">Sendrift Web</a>, the connection service shares your chosen device name with other devices in the same room and helps browsers find each other. To group devices on the same Wi-Fi automatically without storing your address, Sendrift uses a temporary daily network fingerprint that cannot be reversed into your IP address. Devices on different networks can connect using a one-time invitation that expires automatically. Sendrift only collects anonymous connection success counts and never logs your IP address, device name, or invitation codes.
         </p>
       </section>
 
       <section class="sr-spotlight-card grid gap-4 rounded-2xl p-6 sm:p-8 md:grid-cols-[1fr_2fr] md:gap-12">
         <h2 class="text-2xl leading-tight font-semibold tracking-tight text-[var(--sr-ink)]">Transfer history and theme</h2>
         <p>
-          The installed apps keep transfer history in SQLite on your device. Sendrift Web keeps history in your browser&apos;s IndexedDB, holds large received files temporarily in browser storage, and keeps your theme preference in <code class="font-mono text-xs text-[var(--sr-ink)]">localStorage</code>. Clear your transfer history in Sendrift&apos;s History tab. In the browser, clearing site data also removes your theme preference.
+          Installed apps store your transfer history only on your device. Sendrift Web keeps history and your light or dark theme preference in your browser storage, and holds large received files temporarily until you save them. You can clear your transfer history anytime from the History tab. In a browser, clearing site data also resets your theme preference.
         </p>
       </section>
 
       <section class="sr-spotlight-card grid gap-4 rounded-2xl p-6 sm:p-8 md:grid-cols-[1fr_2fr] md:gap-12">
         <h2 class="text-2xl leading-tight font-semibold tracking-tight text-[var(--sr-ink)]">Ads, tracking, and fonts</h2>
         <p>
-          Sendrift Web includes no advertising SDKs or third-party tracking cookies. It serves fonts from the same site. You can read the source code on <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2 transition-colors hover:text-[var(--sr-ink)] focus-visible:outline">GitHub</a>.
+          Sendrift Web has no ads and no third-party tracking cookies. All fonts are loaded directly from this site. Sendrift is open source, and anyone can inspect the code on <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2 transition-colors hover:text-[var(--sr-ink)] focus-visible:outline">GitHub</a>.
         </p>
       </section>
     </div>
@@ -63,7 +63,7 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
         href="/app"
         class="sr-btn-glossy sr-btn-pulse inline-flex min-h-11 items-center rounded-xl px-5 py-2.5 text-sm font-bold text-[var(--sr-on-primary)] no-underline"
       >
-        Open Web Workspace
+        Open Sendrift Web
       </a>
       <a
         href={GITHUB_REPO_URL}
@@ -71,7 +71,7 @@ const breadcrumbSchema = buildBreadcrumbListJsonLd(
         rel="noopener noreferrer"
         class="sr-btn-glossy-ghost inline-flex min-h-11 items-center rounded-xl px-5 py-2.5 text-sm font-semibold text-[var(--sr-ink)] no-underline"
       >
-        Inspect Source on GitHub
+        View source on GitHub
       </a>
     </div>
   </article>

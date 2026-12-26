@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import id.sendrift.com.features.transfer.presentation.UserFacingErrorMapper
 import id.sendrift.com.features.update.UpdateChecker
 import id.sendrift.com.features.update.UpdateGuide
 import id.sendrift.com.features.update.UpdatePlatform
@@ -172,7 +173,7 @@ fun UpdateSheet(
                             when (val result = state.result) {
                                 is UpdateResult.UpToDate -> "v${result.latestVersion}"
                                 is UpdateResult.Available -> "v${result.latestVersion}"
-                                is UpdateResult.Failed -> "—"
+                                is UpdateResult.Failed -> "Unavailable"
                             }
                     }
 
@@ -204,7 +205,7 @@ fun UpdateSheet(
                             verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             Text(
-                                text = "Latest release",
+                                text = "Latest version",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -231,7 +232,7 @@ fun UpdateSheet(
                                 color = palette.terracotta,
                             )
                             Text(
-                                text = "Checking GitHub Releases…",
+                                text = "Checking for updates…",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -257,7 +258,7 @@ fun UpdateSheet(
                                     contentPadding = 14.dp,
                                 ) {
                                     Text(
-                                        text = result.reason,
+                                        text = UserFacingErrorMapper.updateCheckError(result.reason),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
@@ -280,7 +281,7 @@ fun UpdateSheet(
                                 if (result.notes.isNotBlank()) {
                                     SendriftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 14.dp) {
                                         Text(
-                                            text = "Release notes",
+                                            text = "What’s new",
                                             style = MaterialTheme.typography.labelLarge,
                                             color = MaterialTheme.colorScheme.onSurface,
                                         )
@@ -343,7 +344,7 @@ fun UpdateSheet(
                             modifier = Modifier.weight(1f),
                         )
                         PillActionButton(
-                            label = "Open release page",
+                            label = "Open downloads",
                             icon = SendriftIcons.ExternalLink,
                             background = palette.terracotta,
                             foreground = palette.onTerracotta,

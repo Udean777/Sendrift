@@ -13,7 +13,7 @@ import { ArrowUpRightIcon, DownloadSimpleIcon } from '@phosphor-icons/react/ssr'
   <div class="relative z-10 mx-auto max-w-5xl text-center">
     <div class="sr-shimmer-pill mx-auto inline-flex items-center gap-2 rounded-full border border-[var(--sr-border)] bg-[var(--sr-surface)]/95 px-3.5 py-1.5 font-mono text-[11px] font-medium tracking-wide text-[var(--sr-muted)]">
       <span class="h-1.5 w-1.5 rounded-full bg-[var(--sr-secondary)] shadow-[0_0_8px_var(--sr-secondary)]"></span>
-      <span>M-DNS + WEBRTC · ZERO CLOUD STORAGE</span>
+      <span>SAME WI-FI &amp; BROWSER · NO CLOUD STORAGE</span>
     </div>
 
     <h1 class="sr-hero-title mx-auto mt-5 max-w-3xl text-[clamp(2.35rem,5.8vw,4.5rem)] leading-[1.04] font-bold tracking-[-0.04em]">
@@ -21,7 +21,7 @@ import { ArrowUpRightIcon, DownloadSimpleIcon } from '@phosphor-icons/react/ssr'
     </h1>
 
     <p class="mx-auto mt-5 max-w-xl text-base leading-relaxed text-balance text-[var(--sr-muted)] sm:text-lg">
-      Direct LAN TCP &amp; encrypted WebRTC with 2-way 4-digit verification across Android, macOS, Windows, Linux, and Web.
+      Send files directly on the same Wi-Fi or across networks with a 4-digit confirmation code.
     </p>
 
     <div class="mt-7 flex flex-wrap justify-center gap-3.5 font-semibold">
@@ -29,7 +29,7 @@ import { ArrowUpRightIcon, DownloadSimpleIcon } from '@phosphor-icons/react/ssr'
         href="/app"
         class="group sr-btn-glossy sr-btn-pulse inline-flex min-h-11 items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-[var(--sr-on-primary)] no-underline"
       >
-        <span>Open Web Workspace</span>
+        <span>Open Sendrift Web</span>
         <ArrowUpRightIcon size={17} aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
       </a>
       <a
@@ -37,12 +37,11 @@ import { ArrowUpRightIcon, DownloadSimpleIcon } from '@phosphor-icons/react/ssr'
         class="group sr-btn-glossy-ghost inline-flex min-h-11 items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-[var(--sr-ink)] no-underline"
       >
         <DownloadSimpleIcon size={17} aria-hidden="true" className="transition-transform duration-200 group-hover:translate-y-0.5" />
-        <span>Download Native</span>
+        <span>Download the app</span>
       </a>
     </div>
   </div>
 
-  <!-- Interactive Spatial Radar Window -->
   <div class="sr-glass-shell relative z-10 mx-auto mt-10 max-w-4xl">
     <div class="overflow-hidden rounded-[15px] bg-[var(--sr-surface)]">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sr-border)] bg-[var(--sr-surface-variant)]/55 px-4 py-2.5 font-mono text-[11px]">
@@ -52,18 +51,17 @@ import { ArrowUpRightIcon, DownloadSimpleIcon } from '@phosphor-icons/react/ssr'
           <span class="h-2.5 w-2.5 rounded-full bg-[#55E5BB]/80"></span>
         </div>
         <span class="text-[var(--sr-muted)]">sendrift://spatial-radar</span>
-        <span id="radar-conn-badge" class="font-semibold text-[var(--sr-secondary)]">● LAN DIRECT</span>
+        <span id="radar-conn-badge" class="font-semibold text-[var(--sr-secondary)]">● SAME WI-FI</span>
       </div>
 
       <div class="grid md:grid-cols-[1.05fr_0.95fr]">
-        <!-- Left: Spatial Proximity Radar -->
         <div
           class="relative flex flex-col justify-between overflow-hidden border-b border-[var(--sr-border)] p-4 md:border-r md:border-b-0 sm:p-5"
           style="background: radial-gradient(circle at 50% 54%, color-mix(in srgb, var(--sr-secondary) 9%, transparent) 0%, transparent 66%);"
         >
           <div class="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-[var(--sr-muted)]">
             <span>Spatial Proximity</span>
-            <span>3 nearby · click peer</span>
+            <span>3 nearby · click device</span>
           </div>
 
           <div class="relative mx-auto my-2 grid h-52 w-full max-w-[20rem] place-items-center">
@@ -99,7 +97,7 @@ import { ArrowUpRightIcon, DownloadSimpleIcon } from '@phosphor-icons/react/ssr'
               type="button"
               data-radar-peer
               data-name="MacBook Pro"
-              data-proto="LAN TCP"
+              data-proto="Same Wi-Fi"
               data-speed="142.8"
               data-code="8429"
               data-x="246"
@@ -115,7 +113,7 @@ import { ArrowUpRightIcon, DownloadSimpleIcon } from '@phosphor-icons/react/ssr'
               type="button"
               data-radar-peer
               data-name="Pixel 9 Pro"
-              data-proto="WebRTC"
+              data-proto="Browser"
               data-speed="64.2"
               data-code="3194"
               data-x="68"
@@ -131,7 +129,7 @@ import { ArrowUpRightIcon, DownloadSimpleIcon } from '@phosphor-icons/react/ssr'
               type="button"
               data-radar-peer
               data-name="Ubuntu Desk"
-              data-proto="Relay v2"
+              data-proto="Private room"
               data-speed="28.5"
               data-code="5072"
               data-x="232"
@@ -145,11 +143,10 @@ import { ArrowUpRightIcon, DownloadSimpleIcon } from '@phosphor-icons/react/ssr'
           </div>
         </div>
 
-        <!-- Right: Live Telemetry & 2-Way Verification -->
         <div class="flex flex-col justify-between gap-3 p-4 sm:p-5">
           <div class="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-[var(--sr-muted)]">
             <span id="radar-target-lbl">Target: MacBook Pro</span>
-            <span id="radar-proto-lbl">LAN TCP</span>
+            <span id="radar-proto-lbl">Same Wi-Fi</span>
           </div>
 
           <div class="space-y-2.5 rounded-xl border border-[var(--sr-border)] bg-[var(--sr-surface-variant)]/50 p-3.5">
@@ -277,7 +274,7 @@ import { ArrowUpRightIcon, DownloadSimpleIcon } from '@phosphor-icons/react/ssr'
         btn.setAttribute('aria-pressed', 'true');
 
         const name = btn.dataset.name ?? 'Peer';
-        const proto = btn.dataset.proto ?? 'LAN TCP';
+        const proto = btn.dataset.proto ?? 'Same Wi-Fi';
         baseSpeed = parseFloat(btn.dataset.speed ?? '142.8');
         const code = btn.dataset.code ?? '8429';
         const x = btn.dataset.x ?? '246';

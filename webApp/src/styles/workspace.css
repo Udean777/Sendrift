@@ -778,7 +778,6 @@
   margin-top: 8px;
 }
 
-/* Nearby Peers */
 .sr-peer-list {
   display: flex;
   gap: 12px;
@@ -891,7 +890,6 @@
   outline-color: var(--sr-on-primary);
 }
 
-/* 2x2 Send Tray */
 .sr-tray {
   display: grid;
   gap: 12px;
@@ -1003,7 +1001,6 @@
   padding-inline: 18px;
 }
 
-/* Mobile Docked Transfer Strip & Desktop Inverse Card */
 .sr-transfer-strip {
   display: grid;
   gap: 8px;
@@ -1087,7 +1084,6 @@
   background: var(--sr-inverse-accent);
 }
 
-/* Custom Branded Modals, Sheets & Confirmation */
 .sr-modal-root {
   position: fixed;
   top: var(--sr-vv-top, 0px);
@@ -1185,7 +1181,6 @@
   flex: none;
 }
 
-/* Unified Modal Shell (Header / Body / Footer) */
 .sr-modal-shell {
   display: flex;
   flex-direction: column;
@@ -1271,7 +1266,6 @@
   grid-column: 1 / -1;
 }
 
-/* Segmented Tabs inside Modals */
 .sr-segmented {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1309,7 +1303,6 @@
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.08), inset 0 1px 0 color-mix(in srgb, #ffffff 22%, transparent);
 }
 
-/* Settings & Connection Step Panels */
 .sr-step-panel {
   display: flex;
   flex-direction: column;
@@ -1485,7 +1478,6 @@
   padding-top: 4px;
 }
 
-/* QR Scanner Viewport */
 .sr-qr-viewport {
   position: relative;
   overflow: hidden;
@@ -1762,7 +1754,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Spatial Radar for workspace empty/discovering state */
 .sr-workspace-radar {
   position: relative;
   width: 128px;
@@ -1928,7 +1919,6 @@
   background: var(--sr-surface-variant);
 }
 
-/* Inputs & Toasts */
 .sr-workspace :where(input:not([type="file"]), textarea, select),
 .sr-modal-root :where(input:not([type="file"]), textarea, select) {
   width: 100%;
@@ -2073,7 +2063,6 @@
   }
 }
 
-/* Active Transfer Card */
 .sr-transfer-card {
   display: grid;
   gap: 16px;
@@ -2214,7 +2203,6 @@
   padding: 16px;
 }
 
-/* History Panel */
 .sr-history {
   display: grid;
   gap: 12px;
@@ -2617,12 +2605,6 @@
   margin: 0;
 }
 
-/* ==========================================================================
-   Tablet Layout (768px - 1023px)
-   Hideable left sidebar (224px) + adaptive workspace:
-   - Sidebar open: 1-column stacked (3-col peers + send tray above active transfers)
-   - Sidebar hidden: 12-col split view (7-col left pane / 5-col right pane)
-   ========================================================================== */
 @media (min-width: 768px) {
   .sr-workspace {
     flex-direction: row;
@@ -2880,7 +2862,6 @@
     align-self: center;
   }
 
-  /* When sidebar is hidden on tablet, switch to 12-col split view */
   .sr-workspace[data-sidebar-open="false"] .sr-nearby-layout {
     grid-template-columns: repeat(12, minmax(0, 1fr));
   }
@@ -3125,10 +3106,6 @@
   }
 }
 
-/* ==========================================================================
-   Desktop Layout (>= 1024px)
-   Hideable 256px sidebar + persistent 12-col split view (7-col / 5-col)
-   ========================================================================== */
 @media (min-width: 1024px) {
   .sr-sidebar {
     width: 232px;

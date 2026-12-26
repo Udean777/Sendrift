@@ -130,7 +130,6 @@ function setupScrollSpy(nav: HTMLElement): () => void {
 function initSiteScroll(): () => void {
   const cleanups: Array<() => void> = [];
 
-  // 1. Universal spring-smoothed reading progress trail
   const trail = document.querySelector<HTMLElement>('.reading-trail');
   if (trail) {
     const position = springValue<number>(0, { stiffness: 200, damping: 28 });
@@ -146,7 +145,7 @@ function initSiteScroll(): () => void {
     });
   }
 
-  // 2. Cosmic space backdrop parallax (stars and orbital arcs; astronaut floats independently)
+  // Astronaut tracks its own scroll momentum in SpaceBackdrop.
   const backdrop = document.querySelector<HTMLElement>('[data-space-backdrop]');
   if (backdrop && document.documentElement.dataset.effects !== 'light') {
     const stars = backdrop.querySelector<HTMLElement>('[data-space-stars]');
@@ -173,7 +172,6 @@ function initSiteScroll(): () => void {
     });
   }
 
-  // 3. Staggered entrance for hero / page intro header
   const introTargets = document.querySelectorAll<HTMLElement>(
     'main > .launch > div > *, main > article > header > *, main > section > .guide-intro > *, main > section > header > *',
   );
@@ -185,7 +183,6 @@ function initSiteScroll(): () => void {
     );
   }
 
-  // 4. Universal inView scroll reveals across all public pages
   const revealSelector = [
     'main .sr-spotlight-card',
     'main .flight-plan > div',
@@ -220,7 +217,6 @@ function initSiteScroll(): () => void {
   );
   cleanups.push(stopReveal);
 
-  // 5. Scroll-spy sliding indicator for sticky section navs
   for (const nav of document.querySelectorAll<HTMLElement>('[data-scrollspy-nav]')) {
     cleanups.push(setupScrollSpy(nav));
   }

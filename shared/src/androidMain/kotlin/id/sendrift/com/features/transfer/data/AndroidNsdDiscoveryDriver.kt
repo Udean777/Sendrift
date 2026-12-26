@@ -60,7 +60,7 @@ class AndroidNsdDiscoveryDriver(
         callbackFlow {
             val nsdManager = context.getSystemService(Context.NSD_SERVICE) as? NsdManager
             if (nsdManager == null) {
-                close(IllegalStateException("NsdManager service unavailable on this device"))
+                close(IllegalStateException("Nearby device search isn’t available on this device."))
                 return@callbackFlow
             }
 

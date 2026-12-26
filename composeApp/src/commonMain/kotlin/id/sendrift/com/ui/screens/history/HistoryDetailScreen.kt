@@ -248,7 +248,7 @@ internal fun AndroidHistoryDetailScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = "${activeItem.mimeType.ifBlank { "application/octet-stream" }} · ${formatBytes(
+                                text = "${friendlyFileTypeLabel(activeItem.itemKind, activeItem.mimeType)} · ${formatBytes(
                                     activeItem.sizeBytes,
                                 )}",
                                 style = MaterialTheme.typography.bodySmall,
@@ -301,7 +301,7 @@ internal fun AndroidHistoryDetailScreen(
                                     if (!activeItem.savedUri.isNullOrBlank()) {
                                         "Preview is only available for image files. Tap Open file to view it."
                                     } else {
-                                        "File reference is no longer available."
+                                        "This file is no longer available on this device."
                                     },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -342,8 +342,31 @@ private fun MetadataTile(
     }
 }
 
+private fun friendlyFileTypeLabel(
+    kind: TransferItemKind,
+    mimeType: String,
+): String {
+    val mime = mimeType.lowercase()
+    return when {
+        kind == TransferItemKind.LINK -> "Web link"
+        kind == TransferItemKind.TEXT -> "Note"
+        mime.startsWith("image/") -> "Photo"
+        mime.startsWith("video/") -> "Video"
+        mime.startsWith("audio/") -> "Audio"
+        mime == "application/pdf" -> "PDF document"
+        mime.contains("zip") ||
+            mime.contains("compressed") ||
+            mime.contains("archive") ||
+            mime.contains("tar") ||
+            mime.contains("rar") ||
+            mime.contains("7z") -> "Archive"
+        mime.startsWith("text/") -> "Text file"
+        else -> "File"
+    }
+}
+
 private fun formatDurationMs(durationMs: Long): String {
-    if (durationMs <= 0L) return "—"
+    if (durationMs <= 0L) return "-"
     if (durationMs < 1000L) return "< 1s"
     val totalSeconds = durationMs / 1000L
     val minutes = totalSeconds / 60L
@@ -355,7 +378,7 @@ private fun formatAverageSpeed(
     totalBytes: Long,
     durationMs: Long,
 ): String {
-    if (totalBytes <= 0L || durationMs <= 0L) return "—"
+    if (totalBytes <= 0L || durationMs <= 0L) return "-"
     val bytesPerSec = (totalBytes.toDouble() * 1000.0 / durationMs.toDouble()).toLong().coerceAtLeast(1L)
     return "${formatBytes(bytesPerSec)}/s"
 }

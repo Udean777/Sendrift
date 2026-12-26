@@ -28,8 +28,8 @@ export const PLATFORMS: PlatformEntry[] = [
     name: 'Web',
     badge: 'Runs in your browser',
     summary:
-      'Send files, notes, and links from your browser without installing an app.',
-    requirements: 'Chromium, Firefox, or Safari',
+      'Send files, notes, and links straight from your browser without installing anything.',
+    requirements: 'Works in Chrome, Edge, Firefox, or Safari',
     primaryAction: {
       label: 'Open Sendrift Web',
       href: '/app',
@@ -37,44 +37,43 @@ export const PLATFORMS: PlatformEntry[] = [
     },
     commands: [],
     notes: [
-      'Find devices on the same network or share a private invitation across networks.',
-      'Your transfer history stays in this browser.',
+      'Find devices on the same Wi-Fi, or share a private invitation to connect across different networks.',
+      'Your transfer history stays only in this browser.',
     ],
   },
   {
     id: 'android',
     name: 'Android',
-    badge: 'APK installer',
+    badge: 'Direct download',
     summary:
-      'Send from the Android share menu or open Sendrift to find devices on your Wi-Fi.',
-    requirements: 'Android 7.0 (API 24) or newer',
+      'Share from Android or open Sendrift to find nearby devices on your Wi-Fi.',
+    requirements: 'Android 7.0 or newer',
     primaryAction: {
-      label: 'Download Sendrift-latest.apk',
+      label: 'Download for Android',
       href: 'https://github.com/Udean777/Sendrift/releases/latest/download/Sendrift-latest.apk',
       external: true,
     },
     commands: [],
     notes: [
-      'If Android asks, allow your browser or file manager to install the APK.',
-      'Allow Nearby devices or Wi-Fi access when Sendrift asks so it can find other devices.',
-      'GitHub Releases also has signed Android App Bundles (.aab).',
+      'If Android asks, allow your browser or file manager to install the downloaded app file.',
+      'Allow Nearby devices or Wi-Fi access when asked so Sendrift can find other devices.',
     ],
   },
   {
     id: 'macos',
     name: 'macOS',
-    badge: 'Apple Silicon arm64 · .dmg / Homebrew',
+    badge: 'Apple Silicon Macs (M1 or newer)',
     summary:
-      'Drag files into Sendrift to share them with a device on your network.',
-    requirements: 'Apple Silicon (arm64) · macOS 13 Ventura or newer',
+      'Drag files into Sendrift to share them with a device on your Wi-Fi.',
+    requirements: 'Mac with Apple chip (M1 or newer) · macOS 13 Ventura or newer',
     primaryAction: {
-      label: 'Find the macOS DMG on GitHub',
+      label: 'Download for macOS',
       href: 'https://github.com/Udean777/Sendrift/releases',
       external: true,
     },
     commands: [
       {
-        label: 'Install from Terminal (checks SHA-256 and clears quarantine)',
+        label: 'Install with one Terminal command',
         command: 'curl -fsSL https://raw.githubusercontent.com/Udean777/Sendrift/main/scripts/install-macos.sh | bash',
       },
       {
@@ -82,7 +81,7 @@ export const PLATFORMS: PlatformEntry[] = [
         command: 'brew tap Udean777/sendrift https://github.com/Udean777/Sendrift.git && brew install --cask Udean777/sendrift/sendrift-app',
       },
       {
-        label: 'If macOS blocks the app after a manual install',
+        label: 'If macOS blocks the app after downloading',
         command: 'xattr -cr /Applications/Sendrift.app',
       },
     ],
@@ -93,53 +92,53 @@ export const PLATFORMS: PlatformEntry[] = [
   {
     id: 'windows',
     name: 'Windows',
-    badge: 'x64 · EXE installer',
+    badge: 'Windows installer',
     summary:
-      'Use the same installer for a first install or an update.',
-    requirements: 'Windows 10 / 11 (x64)',
+      'Download once to install Sendrift, or run the latest file again to update.',
+    requirements: 'Windows 10 or Windows 11 (64-bit)',
     primaryAction: {
-      label: 'Find the Windows EXE on GitHub',
+      label: 'Download for Windows',
       href: 'https://github.com/Udean777/Sendrift/releases',
       external: true,
     },
     commands: [],
     notes: [
-      'If Windows Defender SmartScreen appears, choose More info, then Run anyway.',
-      'When Windows Firewall asks, allow access on private networks.',
+      'If Windows SmartScreen appears, choose More info, then Run anyway.',
+      'When Windows Firewall asks, allow access on your home or private Wi-Fi.',
     ],
   },
   {
     id: 'linux',
     name: 'Linux',
-    badge: 'Debian / Ubuntu x64 · .deb',
+    badge: 'Debian & Ubuntu package',
     summary:
-      'Install the Debian package with apt to pull in any dependencies.',
-    requirements: 'Debian / Ubuntu x86_64',
+      'Download the installer package for Debian or Ubuntu.',
+    requirements: 'Debian or Ubuntu (64-bit)',
     primaryAction: {
-      label: 'Find the Linux DEB on GitHub',
+      label: 'Download for Linux',
       href: 'https://github.com/Udean777/Sendrift/releases',
       external: true,
     },
     commands: [
       {
-        label: 'Install from Terminal (checks SHA-256 and runs apt-get)',
+        label: 'Install with one Terminal command',
         command: 'curl -fsSL https://raw.githubusercontent.com/Udean777/Sendrift/main/scripts/install-linux.sh | bash',
       },
       {
-        label: 'Install a downloaded DEB',
+        label: 'Install a downloaded package file',
         command: 'sudo apt install ./Sendrift-v<version>-Linux-x64.deb',
       },
     ],
     notes: [
-      'On your local network, allow mDNS on UDP port 5353 and transfers on TCP port 53317.',
+      'If your firewall blocks nearby devices, allow local network discovery and Sendrift transfers in your firewall settings.',
     ],
   },
   {
     id: 'ios',
     name: 'iOS & iPadOS',
-    badge: 'Native app not yet stable',
-    summary: 'We recommend Sendrift Web on iPhone and iPad. Open it in your browser without installing an app.',
-    requirements: 'Web version recommended',
+    badge: 'Use in browser for now',
+    summary: 'Use Sendrift Web in Safari on your iPhone or iPad. No download needed while the iPhone and iPad app is still in progress.',
+    requirements: 'Works in Safari (no install needed)',
     primaryAction: {
       label: 'Open Sendrift Web',
       href: '/app',
@@ -169,26 +168,26 @@ export const LANDING_FAQS: FaqEntry[] = [
   {
     question: 'How do I use Sendrift on an iPhone or iPad?',
     answer:
-      'The native app for iOS and iPadOS is not yet stable. We recommend opening Sendrift Web in your browser. No installation is required.',
+      'The iPhone and iPad app is still in progress, so we recommend opening Sendrift Web in Safari. You can also add it to your Home Screen like an app.',
   },
   {
     question: 'Does Sendrift store my files in the cloud?',
     answer:
-      'Sendrift connects devices directly when it can. Some transfers go through a relay that forwards the files to the recipient without keeping a copy.',
+      'No. Sendrift sends files directly between your devices whenever it can. When devices are on different networks, files pass through an encrypted connection that forwards them without keeping a copy.',
   },
   {
     question: 'What is the 4-digit code for?',
     answer:
-      'Compare the code on both screens to make sure you have the right device. The recipient can review the sender and items, then has 45 seconds to accept.',
+      'Compare the code on both screens to make sure you are sending to the right device. The other person can review the files and has 45 seconds to accept.',
   },
   {
     question: 'Can I send files without installing the app?',
     answer:
-      'Yes. Open Sendrift Web in your browser. If the other device is on a different network, create a private invitation and share it with the other device. Legacy deployments may also support 6-character room codes.',
+      'Yes. Open Sendrift Web in your browser. If the other device is on a different network, create a private invitation link or QR code and share it.',
   },
   {
     question: 'Do I need an account?',
     answer:
-      'You can send and receive files without signing up. Open Sendrift on both devices to start.',
+      'No. You can send and receive files right away without signing up. Just open Sendrift on both devices.',
   },
 ];

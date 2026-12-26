@@ -1,9 +1,9 @@
 package id.sendrift.com.features.transfer.application
 
-import id.sendrift.com.features.transfer.domain.DiscoveryPermissionDeniedException
 import id.sendrift.com.features.transfer.domain.DiscoveryStatus
 import id.sendrift.com.features.transfer.domain.LocalDiscoveryDriver
 import id.sendrift.com.features.transfer.domain.PeerDevice
+import id.sendrift.com.features.transfer.presentation.UserFacingErrorMapper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,18 +63,14 @@ internal class DiscoveryCoordinator(
                     .discoverPeers()
                     .catch { e ->
                         stateMutex.withLock {
-                            val msg = e.message ?: "Discovery failed"
-                            val denied =
-                                e is DiscoveryPermissionDeniedException ||
-                                    msg.contains("permission", ignoreCase = true) ||
-                                    msg.contains("denied", ignoreCase = true)
+                            val mapped = UserFacingErrorMapper.discoveryError(e)
                             _discoveryStatus.value =
-                                if (denied) {
-                                    DiscoveryStatus.PermissionDenied(msg)
+                                if (mapped.isPermissionDenied) {
+                                    DiscoveryStatus.PermissionDenied(mapped.userMessage)
                                 } else {
-                                    DiscoveryStatus.Error(msg, retryable = true)
+                                    DiscoveryStatus.Error(mapped.userMessage, retryable = true)
                                 }
-                            onDiscoveryError(msg)
+                            onDiscoveryError(mapped.userMessage)
                         }
                     }.collect { peers ->
                         stateMutex.withLock {

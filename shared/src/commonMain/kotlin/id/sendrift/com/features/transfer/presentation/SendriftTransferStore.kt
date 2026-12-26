@@ -232,7 +232,7 @@ class SendriftTransferStore(
                 }
 
                 is SyncResult.Failed -> {
-                    val message = result.error.message ?: "Sync failed"
+                    val message = UserFacingErrorMapper.syncError(result.error)
                     syncState.value =
                         SyncUiState.Failed(
                             message = message,

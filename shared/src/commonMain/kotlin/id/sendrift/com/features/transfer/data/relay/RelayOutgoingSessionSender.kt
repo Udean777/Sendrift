@@ -97,7 +97,7 @@ internal class RelayOutgoingSessionSender(
             val remotePeerId =
                 WebRelayProtocol.extractRelayPeerId(session.peer.host)
                     ?: run {
-                        emit(OutgoingTransferEvent.Terminated(PeerOfferOutcome.Failed("Invalid Web peer address")))
+                        emit(OutgoingTransferEvent.Terminated(PeerOfferOutcome.Failed("Couldn’t reach that device.")))
                         return@flow
                     }
 
@@ -158,10 +158,10 @@ internal class RelayOutgoingSessionSender(
             } catch (err: Throwable) {
                 withContext(NonCancellable) {
                     withTimeoutOrNull(CANCEL_TIMEOUT_MS.milliseconds) {
-                        cancelAndNotify(session.sessionId, err.message ?: "Relay transfer failed")
+                        cancelAndNotify(session.sessionId, "Transfer interrupted")
                     }
                 }
-                emit(OutgoingTransferEvent.Terminated(PeerOfferOutcome.Failed(err.message ?: "Relay transfer failed")))
+                emit(OutgoingTransferEvent.Terminated(PeerOfferOutcome.Failed(err.message ?: "Transfer couldn’t finish.")))
             } finally {
                 cleanupSessionState(session.sessionId)
             }

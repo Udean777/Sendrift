@@ -457,7 +457,7 @@ class TransferStateMachineTest {
             scope.advanceUntilIdle()
 
             assertIs<TransferState.Idle>(machine.state.value)
-            assertEquals("Declined by recipient", machine.messages.first())
+            assertEquals("MacBook Air declined the transfer.", machine.messages.first())
             assertEquals(TransferEndKind.DECLINED, machine.transferEndNotice.value?.kind)
             assertEquals(
                 TransferRecordStatus.CANCELLED,
@@ -780,7 +780,7 @@ class TransferStateMachineTest {
 
             val error = assertIs<TransferState.Error>(machine.state.value)
             assertTrue(error.retryable)
-            assertEquals("Socket closed", error.message)
+            assertEquals("Connection lost during the transfer. Check your network and try again.", error.message)
             assertEquals(
                 TransferRecordStatus.FAILED,
                 history.saved.value
@@ -1072,6 +1072,6 @@ class TransferStateMachineTest {
             scope.advanceUntilIdle()
 
             val denied = assertIs<DiscoveryStatus.PermissionDenied>(machine.discoveryStatus.value)
-            assertEquals("Local network blocked", denied.message)
+            assertEquals("Allow local network access so Sendrift can find nearby devices.", denied.message)
         }
 }

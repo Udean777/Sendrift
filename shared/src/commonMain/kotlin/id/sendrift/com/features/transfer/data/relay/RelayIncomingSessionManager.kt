@@ -308,7 +308,7 @@ internal class RelayIncomingSessionManager(
         abortSessionItems(active)
         incomingEventsFlow.tryEmit(IncomingServerEvent.ReceiveFailed(active.session.sessionId, reason))
         try {
-            val cancel = WebWireCancel(sessionId = active.session.sessionId, reason = reason)
+            val cancel = WebWireCancel(sessionId = active.session.sessionId, reason = "Transfer interrupted")
             transport.sendControl(active.remotePeerId, json.encodeToJsonElement(cancel).jsonObject)
         } catch (ce: CancellationException) {
             throw ce
@@ -425,7 +425,7 @@ internal class RelayIncomingSessionManager(
     }
 
     suspend fun failDisconnected(peerId: String?) {
-        val reason = if (peerId == null) "Relay connection lost" else "The other device disconnected"
+        val reason = if (peerId == null) "Connection lost. Please try again." else "The other device disconnected"
         val abandoned =
             sessionMutex.withLock {
                 incomingSession

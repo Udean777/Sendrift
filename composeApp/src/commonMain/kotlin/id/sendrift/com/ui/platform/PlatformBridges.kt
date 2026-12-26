@@ -7,10 +7,6 @@ import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.TransferSession
 import id.sendrift.com.features.transfer.domain.isSafeHttpLink
 
-/**
- * Picks files, media, or folders from the host platform and converts them into
- * [TransferItem] drafts ready for [id.sendrift.com.features.transfer.presentation.SendriftTransferStore].
- */
 interface FilePickerBridge {
     val supportsMediaPicker: Boolean
     val supportsFolderPicker: Boolean
@@ -22,9 +18,6 @@ interface FilePickerBridge {
     suspend fun pickFolder(): List<TransferItem> = emptyList()
 }
 
-/**
- * Copies text snippets, room codes, or invite links to the host clipboard.
- */
 interface ClipboardBridge {
     fun copyText(
         label: String,
@@ -32,9 +25,6 @@ interface ClipboardBridge {
     ): Boolean
 }
 
-/**
- * Launches host-native actions for received items or external links.
- */
 interface ExternalActionBridge {
     val supportsOpenFile: Boolean
     val supportsShare: Boolean

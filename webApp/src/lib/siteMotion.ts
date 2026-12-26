@@ -55,7 +55,6 @@ function interactions() {
   const options = { signal: controller.signal, capture: true };
   const cleanups: Array<() => void> = [];
 
-  // 1. Pointer spotlight beam on luminous cards & glossy buttons
   let lit: HTMLElement | null = null;
   let frame = 0;
   let pointerX = 0;
@@ -88,7 +87,6 @@ function interactions() {
   );
   document.documentElement.addEventListener('pointerleave', () => illuminate(null), options);
 
-  // 2. Motion spring press & hover gestures (inspired by motion.dev/examples)
   cleanups.push(
     press('.sr-btn-glossy, .sr-btn-glossy-ghost, a.sr-spotlight-card', (element) => {
       animate(element, { scale: 0.96 }, snappySpring);
@@ -107,7 +105,6 @@ function interactions() {
     }),
   );
 
-  // 3. Subtle magnetic pull on primary glossy CTA buttons in page content
   for (const btn of document.querySelectorAll<HTMLElement>('main .sr-btn-glossy')) {
     btn.addEventListener(
       'pointermove',
@@ -129,7 +126,6 @@ function interactions() {
     );
   }
 
-  // 4. Playful astronaut badge zero-G hop on hover
   cleanups.push(
     hover('[data-astronaut-badge]', (element) => {
       const icon = element.querySelector('img');
@@ -140,7 +136,6 @@ function interactions() {
     }),
   );
 
-  // 5. Icon micro-wiggle on focus/hover for interactive controls
   function highlight(event: Event) {
     if (!(event.target instanceof Element)) return;
     const control = event.target.closest(action);
@@ -164,7 +159,6 @@ function interactions() {
     options,
   );
 
-  // 6. Click feedback: cosmic star signal burst + theme toggle spin + mobile drawer stagger
   document.addEventListener(
     'click',
     (event) => {
@@ -192,7 +186,6 @@ function interactions() {
     options,
   );
 
-  // 7. onChange feedback for checkboxes, radios, selects (e.g. StackOrbit play/pause)
   document.addEventListener(
     'change',
     (event) => {
@@ -208,7 +201,6 @@ function interactions() {
     options,
   );
 
-  // 8. Details / FAQ accordion toggle animation (paragraphs, command blocks, walkthroughs)
   document.addEventListener(
     'toggle',
     (event) => {
@@ -226,7 +218,6 @@ function interactions() {
     options,
   );
 
-  // 9. CopyCommand state-change confirmation pulse
   document.addEventListener(
     'sr:copied',
     (event) => {

@@ -41,15 +41,15 @@ object UpdateGuide {
                 UpdatePlatform.MACOS ->
                     listOf(
                         UpdateStep(
-                            title = "Run the one-line CLI installer (recommended)",
+                            title = "Update with one Terminal command (recommended)",
                             command = MACOS_INSTALL_SCRIPT,
                         ),
                         UpdateStep(
-                            title = "Or install/update via Homebrew Cask",
+                            title = "Or update using Homebrew",
                             command = HOMEBREW_INSTALL_CMD,
                         ),
                         UpdateStep(
-                            title = "Or download the .dmg and clear Gatekeeper if warned",
+                            title = "Or download the Mac installer directly",
                             command = "xattr -cr /Applications/Sendrift.app",
                             url = assetUrl ?: RELEASES_URL,
                         ),
@@ -58,25 +58,25 @@ object UpdateGuide {
                 UpdatePlatform.WINDOWS ->
                     listOf(
                         UpdateStep(
-                            title = "Download Sendrift-v$versionPlaceholder-Windows-x64.exe",
+                            title = "Download the latest Windows installer",
                             url = assetUrl ?: RELEASES_URL,
                         ),
                         UpdateStep(
-                            title = "Run the installer to update your existing Sendrift copy",
+                            title = "Run the installer to update Sendrift",
                         ),
                         UpdateStep(
-                            title = "If SmartScreen appears, click More info → Run anyway",
+                            title = "If Windows SmartScreen appears, choose More info, then Run anyway",
                         ),
                     )
 
                 UpdatePlatform.LINUX ->
                     listOf(
                         UpdateStep(
-                            title = "Run the one-line CLI installer (recommended)",
+                            title = "Update with one Terminal command (recommended)",
                             command = LINUX_INSTALL_SCRIPT,
                         ),
                         UpdateStep(
-                            title = "Or download the .deb and install via apt",
+                            title = "Or download the Debian or Ubuntu package and install it",
                             command = "sudo apt install ./Sendrift-v$versionPlaceholder-Linux-x64.deb",
                             url = assetUrl ?: RELEASES_URL,
                         ),
@@ -85,11 +85,11 @@ object UpdateGuide {
                 UpdatePlatform.ANDROID ->
                     listOf(
                         UpdateStep(
-                            title = "Download Sendrift-latest.apk from GitHub Releases",
+                            title = "Download the latest Android installer",
                             url = assetUrl ?: ANDROID_LATEST_APK_URL,
                         ),
                         UpdateStep(
-                            title = "Open the .apk and allow Install unknown apps if prompted",
+                            title = "Open the downloaded file and allow installing apps if asked",
                         ),
                         UpdateStep(
                             title = "Tap Install to update Sendrift",
@@ -99,21 +99,21 @@ object UpdateGuide {
                 UpdatePlatform.IOS ->
                     listOf(
                         UpdateStep(
-                            title = "Pull the latest source code on macOS",
+                            title = "Get the latest code on your Mac",
                             command = "git pull origin main",
                         ),
                         UpdateStep(
                             title = "Open iosApp/iosApp.xcodeproj in Xcode 16+",
                         ),
                         UpdateStep(
-                            title = "Select the iosApp scheme and Run on Simulator or your device",
+                            title = "Choose the iosApp scheme and run it on your device",
                         ),
                     )
 
                 UpdatePlatform.WEB ->
                     listOf(
                         UpdateStep(
-                            title = "Refresh this browser tab to load the latest web release",
+                            title = "Refresh this browser tab to use the latest version",
                         ),
                     )
             }

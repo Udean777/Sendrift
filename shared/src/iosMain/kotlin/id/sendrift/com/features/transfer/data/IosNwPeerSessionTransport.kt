@@ -71,7 +71,7 @@ internal class IosNwPeerSessionTransport(
         val listener =
             nw_listener_create_with_port(preferredPort.toString(), params)
                 ?: nw_listener_create_with_port("0", params)
-                ?: throw IllegalStateException("Unable to create NWListener")
+                ?: throw IllegalStateException("Couldn’t get this device ready to receive files.")
 
         stopping = false
         activeListener = listener
@@ -90,7 +90,7 @@ internal class IosNwPeerSessionTransport(
 
                 nw_listener_state_failed -> {
                     if (!readyDeferred.isCompleted) {
-                        readyDeferred.completeExceptionally(IllegalStateException("Local network listener failed"))
+                        readyDeferred.completeExceptionally(IllegalStateException("Couldn’t connect on your local Wi-Fi."))
                     }
                 }
 

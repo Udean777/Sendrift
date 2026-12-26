@@ -40,6 +40,7 @@ import id.sendrift.com.features.transfer.domain.TransferHistoryRecord
 import id.sendrift.com.features.transfer.domain.TransferRecordStatus
 import id.sendrift.com.features.transfer.domain.TransferState
 import id.sendrift.com.features.transfer.presentation.SendriftAction
+import id.sendrift.com.features.transfer.presentation.UserFacingErrorMapper
 import id.sendrift.com.features.transfer.presentation.formatBytes
 import id.sendrift.com.ui.components.copyTextWithFeedback
 import id.sendrift.com.ui.platform.LocalPlatformBridges
@@ -159,8 +160,21 @@ internal fun ActiveTransferContent(
                     color = MaterialTheme.colorScheme.onBackground,
                 )
                 if (hasActive) {
+                    val activePeer =
+                        when (transferState) {
+                            is TransferState.WaitingForPeerApproval -> transferState.session.peer
+                            is TransferState.Transferring -> transferState.session.peer
+                            is TransferState.Paused -> transferState.session.peer
+                            is TransferState.Completed -> transferState.session.peer
+                            TransferState.Idle,
+                            is TransferState.Discovering,
+                            is TransferState.ConfirmingSend,
+                            is TransferState.AwaitingApproval,
+                            is TransferState.Error,
+                            -> null
+                        }
                     StatusPill(
-                        label = "LAN · P2P",
+                        label = if (activePeer?.isRelay == true) "Connected" else "Same Wi-Fi",
                         containerColor = palette.sageContainer,
                         contentColor = palette.onSageContainer,
                     )
@@ -268,7 +282,11 @@ internal fun ActiveTransferContent(
 
                     is TransferState.Error -> {
                         TransferErrorCard(
-                            message = state.message,
+                            message =
+                                UserFacingErrorMapper.transferError(
+                                    rawReason = state.message,
+                                    isIncoming = state.session?.isIncoming == true,
+                                ),
                             retryable = state.retryable,
                             onDismiss = { onAction(SendriftAction.DismissCompletedOrError) },
                         )

@@ -89,7 +89,7 @@ internal class WebRelayBridge(
     }
 
     private suspend fun failDisconnectedSessions(peerId: String?) {
-        val reason = if (peerId == null) "Relay connection lost" else "The other device disconnected"
+        val reason = if (peerId == null) "Connection lost. Please try again." else "The other device disconnected"
         sessionMutex.withLock {
             outgoingSender.failDisconnectedLocked(peerId, reason)
         }
