@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 
 class UserFacingErrorMapperTest {
     @Test
-    fun `discoveryError maps permission, wifi, unavailable, and unknown errors without leaking details`() {
+    fun `discoveryError maps permission wifi unavailable and unknown errors without leaking details`() {
         val permission = UserFacingErrorMapper.discoveryError(DiscoveryPermissionDeniedException("Local network denied (-65555)"))
         assertTrue(permission.isPermissionDenied)
         assertEquals("Allow local network access so Sendrift can find nearby devices.", permission.userMessage)
