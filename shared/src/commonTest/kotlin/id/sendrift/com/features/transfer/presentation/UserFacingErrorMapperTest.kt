@@ -30,7 +30,7 @@ class UserFacingErrorMapperTest {
     }
 
     @Test
-    fun `receiveSetupError maps permission, busy port, and generic errors`() {
+    fun `receiveSetupError maps permission busy port and generic errors`() {
         assertEquals(
             "Allow local network access so this device can receive transfers.",
             UserFacingErrorMapper.receiveSetupError(DiscoveryPermissionDeniedException("denied")),
@@ -172,10 +172,10 @@ class UserFacingErrorMapperTest {
     }
 
     @Test
-    fun `filePickerError maps permission, missing file, and unknown errors`() {
+    fun `filePickerError maps permission missing file and unknown errors`() {
         assertEquals(
             "Sendrift doesn’t have permission to read the selected files.",
-            UserFacingErrorMapper.filePickerError(SecurityException("Permission Denial")),
+            UserFacingErrorMapper.filePickerError(IllegalStateException("Permission Denial")),
         )
         assertEquals(
             "One of the selected files couldn’t be found.",
