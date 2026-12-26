@@ -150,7 +150,6 @@ fun SendriftLogoMark(
             style = Stroke(width = 2.0f * sx),
         )
 
-        // Ear pods
         val earFill = Color(0xFFE6E0FF)
         drawRoundRect(
             color = earFill,
@@ -221,7 +220,6 @@ fun SendriftLogoMark(
             style = Stroke(width = 2.4f * sx),
         )
 
-        // Visor gloss
         val glossPath =
             Path().apply {
                 moveTo(35.8f * sx, 52.8f * sy)

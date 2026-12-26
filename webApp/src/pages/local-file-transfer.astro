@@ -7,17 +7,17 @@ const faqs: FaqEntry[] = [
   {
     question: 'Does local file transfer with Sendrift work without internet?',
     answer:
-      'Yes. Native Sendrift apps on Android, macOS, Windows, and Linux discover each other over local Wi-Fi or Ethernet via mDNS (_sendrift._tcp) and stream files directly over TCP with no internet connection or cloud storage.',
+      'Yes. Installed Sendrift apps on Android, macOS, Windows, and Linux find each other automatically on the same Wi-Fi or wired network and send files directly, with no internet connection or cloud storage needed.',
   },
   {
     question: 'Is there a file size limit for local Wi-Fi transfers?',
     answer:
-      'No. Direct TCP transfers between native apps on the same local network have no file size limit. Browser-to-browser WebRTC transfers also run peer-to-peer without a relay cap on most networks.',
+      'No. Direct transfers between installed apps on the same Wi-Fi have no file size limit. Browser-to-browser transfers also run directly with no size cap on most networks.',
   },
   {
-    question: 'How does Sendrift prevent accidental transfers to the wrong device?',
+    question: 'How does Sendrift prevent sending files to the wrong device?',
     answer:
-      'Before any file streams, both devices display the same 4-digit verification code. The recipient sees the sender name and item list and has 45 seconds to accept or decline.',
+      'Before any file is sent, both devices display the same 4-digit code. The recipient sees who is sending and what is included, then has 45 seconds to accept or decline.',
   },
 ];
 
@@ -34,8 +34,8 @@ const schemas = [
 ---
 
 <BaseLayout
-  title="Local File Transfer Over Wi-Fi — No Cloud, No Size Limit | Sendrift"
-  description="Transfer files locally over Wi-Fi or Ethernet between Android, macOS, Windows, Linux, and browsers. Direct peer-to-peer TCP and WebRTC with 4-digit verification."
+  title="Local File Transfer Over Wi-Fi | No Cloud, No Size Limit | Sendrift"
+  description="Send files directly over Wi-Fi between Android, macOS, Windows, Linux, and browsers with a 4-digit confirmation code and no cloud uploads."
   jsonLd={schemas}
 >
   <article class="mx-auto max-w-5xl px-4 py-9 sm:px-6 sm:py-14 lg:py-16">
@@ -44,14 +44,14 @@ const schemas = [
         Local file transfer over Wi-Fi
       </h1>
       <p class="text-xl leading-snug text-pretty text-[var(--sr-muted)]">
-        Send photos, videos, folders, and notes directly between devices on the same network—without uploading files to a cloud server or creating an account.
+        Send photos, videos, folders, and notes straight between devices on the same Wi-Fi, without uploading to the cloud or creating an account.
       </p>
       <div class="flex flex-wrap gap-3 pt-2">
         <a
           href="/download"
           class="sr-btn-glossy inline-flex min-h-11 items-center rounded-xl px-5 py-2.5 text-sm font-bold text-[var(--sr-on-primary)] no-underline"
         >
-          Download native apps
+          Download the app
         </a>
         <a
           href="/app"
@@ -64,32 +64,32 @@ const schemas = [
 
     <div class="mt-8 space-y-5">
       <section class="sr-spotlight-card grid gap-4 rounded-2xl p-6 sm:p-8 md:grid-cols-[1fr_2fr] md:gap-12">
-        <h2 class="text-2xl font-bold tracking-tight">How does local discovery work?</h2>
+        <h2 class="text-2xl font-bold tracking-tight">How devices find each other</h2>
         <p class="text-lg leading-relaxed text-[var(--sr-muted)]">
-          Installed apps on Android, macOS, Windows, and Linux announce themselves on your local Wi-Fi or Ethernet network using mDNS (<code class="font-mono text-sm text-[var(--sr-ink)]">_sendrift._tcp</code>). Devices appear automatically as soon as Sendrift is open on both screens, even when the router has no internet access.
+          Installed apps on Android, macOS, Windows, and Linux find each other automatically on the same Wi-Fi or wired network. Open Sendrift on both devices and they appear right away, even when your router has no internet connection.
         </p>
       </section>
 
       <section class="sr-spotlight-card grid gap-4 rounded-2xl p-6 sm:p-8 md:grid-cols-[1fr_2fr] md:gap-12">
-        <h2 class="text-2xl font-bold tracking-tight">What transport does Sendrift use?</h2>
+        <h2 class="text-2xl font-bold tracking-tight">How your files travel</h2>
         <div class="space-y-4 text-lg leading-relaxed text-[var(--sr-muted)]">
           <p>
-            <strong class="text-[var(--sr-ink)]">Native app to native app:</strong> Direct local TCP streaming at full LAN speed with no file size limit.
+            <strong class="text-[var(--sr-ink)]">Installed app to installed app:</strong> Files travel directly across your Wi-Fi at full network speed with no file size limit.
           </p>
           <p>
-            <strong class="text-[var(--sr-ink)]">Browser to browser:</strong> Encrypted WebRTC data channels via <a href="/app" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2">Sendrift Web</a> without installing software.
+            <strong class="text-[var(--sr-ink)]">Browser to browser:</strong> Files travel directly between browsers in <a href="/app" class="font-semibold text-[var(--sr-primary)] underline underline-offset-2">Sendrift Web</a> without installing an app.
           </p>
           <p>
-            <strong class="text-[var(--sr-ink)]">Web to native or across networks:</strong> Zero-storage WebSocket relay (up to 64 MiB and 2,048 frames per room) with end-to-end encryption for private invitations.
+            <strong class="text-[var(--sr-ink)]">Browser to app, or across different networks:</strong> Files go through an encrypted connection (up to 64 MB per session) that forwards your transfer without saving a copy.
           </p>
         </div>
       </section>
 
       <section class="sr-spotlight-card grid gap-4 rounded-2xl p-6 sm:p-8 md:grid-cols-[1fr_2fr] md:gap-12">
-        <h2 class="text-2xl font-bold tracking-tight">Compare local transfer tools</h2>
+        <h2 class="text-2xl font-bold tracking-tight">Compare file-sharing tools</h2>
         <div class="space-y-4 text-lg leading-relaxed text-[var(--sr-muted)]">
           <p>
-            Evaluating Sendrift against AirDrop, LocalSend, or Snapdrop? Read our technical side-by-side breakdowns:
+            Comparing Sendrift with AirDrop, LocalSend, or Snapdrop? See how they stack up side by side:
           </p>
           <ul class="flex flex-wrap gap-x-6 gap-y-2 text-base font-semibold text-[var(--sr-primary)]">
             <li><a href="/compare/sendrift-vs-airdrop" class="underline underline-offset-4 hover:text-[var(--sr-ink)]">Sendrift vs AirDrop</a></li>

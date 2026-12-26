@@ -109,7 +109,7 @@ internal fun PayloadReviewRow(item: TransferItem) {
             }
             Spacer(Modifier.width(8.dp))
             Text(
-                text = if (item.kind == TransferItemKind.LINK) "URL" else formatBytes(item.sizeBytes),
+                text = if (item.kind == TransferItemKind.LINK) "Link" else formatBytes(item.sizeBytes),
                 style = SendriftThemeExtras.monoDigitStyle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -183,7 +183,7 @@ internal fun VerificationDetails(
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             StatusPill(
-                label = "Local LAN · Direct P2P",
+                label = "No cloud storage",
                 containerColor = palette.sageContainer,
                 contentColor = palette.onSageContainer,
                 leading = {

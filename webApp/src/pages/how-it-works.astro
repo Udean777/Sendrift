@@ -16,8 +16,8 @@ const schemas = [
 ---
 
 <BaseLayout
-  title="How Sendrift Works — Peer-to-Peer Local File Transfer & 4-Digit Verification"
-  description="Learn how Sendrift discovers devices on local Wi-Fi via mDNS or WebRTC, verifies transfers with a 4-digit code, and sends files without cloud storage."
+  title="How Sendrift Works | Direct File Sharing & 4-Digit Code"
+  description="See how Sendrift finds nearby devices on your Wi-Fi, confirms transfers with a 4-digit code, and sends files without cloud storage."
   jsonLd={schemas}
   activeNav="how-it-works"
 >
@@ -27,10 +27,10 @@ const schemas = [
         How a Sendrift transfer works
       </h1>
       <p class="max-w-2xl text-xl leading-snug text-pretty text-[var(--sr-muted)]">
-        Open Sendrift on both devices. In Sendrift Web, choose files or paste text first, then select the recipient. On the other device, open Receive to check your device name. If you’re on different networks, share a private invitation when your signaling server supports it.
+        Open Sendrift on both devices. Pick the files, photos, or text you want to send, then choose the other device. If you are on different networks, create a private invitation link or QR code to connect.
       </p>
       <p>
-        The native app for iOS and iPadOS is not yet stable. On iPhone and iPad, we recommend
+        The iPhone and iPad app is still in progress. On iPhone and iPad, we recommend
         <a class="font-semibold text-[var(--sr-primary)] underline underline-offset-2" href="/app">Sendrift Web</a>.
       </p>
     </header>
@@ -52,15 +52,15 @@ const schemas = [
           <h2 class="text-3xl font-semibold leading-tight tracking-tight">1. Find the other device</h2>
           <div class="space-y-5">
             <div class="min-w-0">
-              <h3 class="text-lg font-semibold text-[var(--sr-ink)]">Android, desktop, and experimental iOS and iPadOS apps</h3>
+              <h3 class="text-lg font-semibold text-[var(--sr-ink)]">Android, macOS, Windows, and Linux apps</h3>
               <p class="mt-2 text-lg leading-relaxed text-[var(--sr-muted)]">
-                While Sendrift is open, native apps announce themselves as <code class="font-mono text-xs text-[var(--sr-ink)]">_sendrift._tcp</code> over mDNS or Bonjour. They can find each other on the same Wi-Fi or Ethernet network without internet access.
+                While Sendrift is open, installed apps automatically look for each other on the same Wi-Fi or wired network. They can find each other and transfer files even when your router has no internet connection.
               </p>
             </div>
             <div class="min-w-0">
               <h3 class="text-lg font-semibold text-[var(--sr-ink)]">Sendrift Web</h3>
               <p class="mt-2 text-lg leading-relaxed text-[var(--sr-muted)]">
-                Sendrift Web uses a discovery service to find devices. It can group devices on the same network using a daily hash of their public IP information. To connect across networks, create a private invitation in connection settings and share its link, invitation code, or QR code. Deployments with legacy rooms enabled also accept 6-character room codes.
+                Sendrift Web automatically finds other devices sharing the same Wi-Fi network. To connect with someone on a different network, open Connection settings, create a private invitation, and share the link, code, or QR code.
               </p>
             </div>
           </div>
@@ -70,13 +70,13 @@ const schemas = [
           <h2 class="text-3xl font-semibold leading-tight tracking-tight">2. Compare the 4-digit code</h2>
           <ol class="list-decimal space-y-2.5 pl-5 text-lg leading-relaxed text-[var(--sr-muted)]">
             <li>
-              Choose what to send and check the destination before you send the request.
+              Choose what to send and check the recipient before sending the request.
             </li>
             <li>
-              Both devices show the same code. The recipient can check who sent the request and what it contains. The request expires after 45 seconds.
+              Both devices show the same 4-digit code. The recipient can review who sent the request and what is included, then has 45 seconds to accept.
             </li>
             <li>
-              If a transfer is already running, Sendrift declines new requests.
+              If a transfer is already running, Sendrift declines new requests until it finishes.
             </li>
           </ol>
         </section>
@@ -84,7 +84,7 @@ const schemas = [
         <section id="streaming" tabindex="-1" class="sr-spotlight-card scroll-mt-24 space-y-4 rounded-2xl p-6 sm:p-7">
           <h2 class="text-3xl font-semibold leading-tight tracking-tight">3. Follow the transfer</h2>
           <p class="text-lg leading-relaxed text-[var(--sr-muted)]">
-            Once the recipient accepts, both devices can see the progress or cancel the transfer. Native apps can send directly over the local network using TCP. Two browsers can connect over an encrypted WebRTC data channel. Transfers between a browser and an installed app use a WebSocket relay. The relay forwards the contents without saving a copy. Private invitations protect relayed contents with end-to-end encryption. Legacy rooms use separate TLS connections to the relay.
+            Once the recipient accepts, both devices show live progress and let you cancel at any time. Two installed apps on the same Wi-Fi transfer directly across your network, and two browsers connect directly whenever your network allows it. When a browser connects to an installed app or devices are on different networks, files pass through an encrypted connection that forwards them without ever saving a copy.
           </p>
         </section>
 
@@ -92,13 +92,13 @@ const schemas = [
           <h2 class="text-3xl font-semibold leading-tight tracking-tight">Transfer limits</h2>
           <ul class="list-disc space-y-2 pl-5 text-lg leading-relaxed text-[var(--sr-muted)]">
             <li>
-              <strong class="text-[var(--sr-ink)]">Native apps on the same Wi-Fi:</strong> Direct local transfer over TCP with no file size limit.
+              <strong class="text-[var(--sr-ink)]">Installed apps on the same Wi-Fi:</strong> Direct local transfer with no file size limit.
             </li>
             <li>
-              <strong class="text-[var(--sr-ink)]">Browser to browser:</strong> Direct peer-to-peer WebRTC transfer without a relay size limit on most networks.
+              <strong class="text-[var(--sr-ink)]">Browser to browser:</strong> Direct transfer with no size cap on most networks.
             </li>
             <li>
-              <strong class="text-[var(--sr-ink)]">Web to native or restricted networks:</strong> The relay allows up to 64 MiB and 2,048 frames per room, including protocol overhead. Additional rate limits apply. For larger transfers, use a direct connection between native apps on the same Wi-Fi or between two browsers.
+              <strong class="text-[var(--sr-ink)]">Browser to installed app, or across different networks:</strong> Transfers up to 64 MB per session. For larger files, use the installed app on both devices on the same Wi-Fi, or open Sendrift Web in both browsers.
             </li>
           </ul>
         </section>

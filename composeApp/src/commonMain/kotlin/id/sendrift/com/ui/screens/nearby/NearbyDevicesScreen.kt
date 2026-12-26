@@ -73,6 +73,7 @@ import id.sendrift.com.features.transfer.domain.TransferItem
 import id.sendrift.com.features.transfer.domain.createTextTransferItem
 import id.sendrift.com.features.transfer.presentation.SendriftAction
 import id.sendrift.com.features.transfer.presentation.SendriftUiState
+import id.sendrift.com.features.transfer.presentation.UserFacingErrorMapper
 import id.sendrift.com.features.transfer.presentation.formatBytes
 import id.sendrift.com.ui.components.CircleIconButton
 import id.sendrift.com.ui.components.PillActionButton
@@ -98,7 +99,6 @@ private enum class DispatchMode(
 ) {
     FILES("Send files"),
     TEXT("Text or link"),
-    RECEIVE("Receive"),
 }
 
 @Composable
@@ -144,7 +144,7 @@ internal fun NearbyDevicesScreen(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (t: Throwable) {
-                    errorMessage = t.message?.takeIf { it.isNotBlank() } ?: "Couldn’t read the selected files."
+                    errorMessage = UserFacingErrorMapper.filePickerError(t)
                 } finally {
                     reading = false
                 }
@@ -165,7 +165,6 @@ internal fun NearbyDevicesScreen(
         when (mode) {
             DispatchMode.FILES -> stagedItems.isNotEmpty() && !reading
             DispatchMode.TEXT -> draftText.trim().isNotEmpty()
-            DispatchMode.RECEIVE -> false
         }
 
     fun reviewWithPeer(peer: PeerDevice) {
@@ -212,6 +211,8 @@ internal fun NearbyDevicesScreen(
         }
         val onRefreshDiscovery = { onAction(SendriftAction.RefreshDiscovery) }
 
+        val inCustomRoom = state.relayInvite != null || !state.relayRoomCode.isNullOrBlank()
+
         StationIdentityBar(
             deviceName = deviceName,
             networkLabel = networkLabel,
@@ -220,7 +221,6 @@ internal fun NearbyDevicesScreen(
             onOpenConnectionSettings = { onOpenSettings(SettingsTab.CONNECTION) },
         )
 
-        // Dispatch Card (.dispatch)
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(28.dp),
@@ -251,8 +251,6 @@ internal fun NearbyDevicesScreen(
                             DispatchStageContent(
                                 mode = mode,
                                 isWide = true,
-                                online = online,
-                                paused = state.isAutoDiscoveryPaused,
                                 reading = reading,
                                 stagedItems = stagedItems,
                                 draftText = draftText,
@@ -278,10 +276,10 @@ internal fun NearbyDevicesScreen(
                                     .padding(28.dp),
                         ) {
                             DispatchRecipientsAside(
-                                mode = mode,
                                 peers = state.discoveredPeers,
                                 online = online,
                                 paused = state.isAutoDiscoveryPaused,
+                                inCustomRoom = inCustomRoom,
                                 discoveryLabel = discoveryLabel,
                                 ready = ready,
                                 busy = isTransferActive,
@@ -298,8 +296,6 @@ internal fun NearbyDevicesScreen(
                             DispatchStageContent(
                                 mode = mode,
                                 isWide = false,
-                                online = online,
-                                paused = state.isAutoDiscoveryPaused,
                                 reading = reading,
                                 stagedItems = stagedItems,
                                 draftText = draftText,
@@ -317,10 +313,10 @@ internal fun NearbyDevicesScreen(
                         HorizontalDivider(color = palette.border)
                         Box(modifier = Modifier.fillMaxWidth().padding(18.dp)) {
                             DispatchRecipientsAside(
-                                mode = mode,
                                 peers = state.discoveredPeers,
                                 online = online,
                                 paused = state.isAutoDiscoveryPaused,
+                                inCustomRoom = inCustomRoom,
                                 discoveryLabel = discoveryLabel,
                                 ready = ready,
                                 busy = isTransferActive,
@@ -413,8 +409,6 @@ private fun DispatchModeBar(
 private fun DispatchStageContent(
     mode: DispatchMode,
     isWide: Boolean,
-    online: Boolean,
-    paused: Boolean,
     reading: Boolean,
     stagedItems: List<TransferItem>,
     draftText: String,
@@ -585,7 +579,7 @@ private fun DispatchStageContent(
                             onValueChange = onDraftTextChange,
                             placeholder = {
                                 Text(
-                                    text = "Write a note or paste a URL",
+                                    text = "Write a note or paste a link",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             },
@@ -600,39 +594,6 @@ private fun DispatchStageContent(
                                     unfocusedBorderColor = palette.controlBorder,
                                 ),
                             modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-
-                DispatchMode.RECEIVE -> {
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = if (isWide) 320.dp else 230.dp)
-                                .padding(horizontal = 12.dp, vertical = 20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
-                    ) {
-                        CourierAstronautIllustration(
-                            size = if (isWide) 200.dp else 135.dp,
-                        )
-                        Text(
-                            text =
-                                when {
-                                    online -> "Ready to receive"
-                                    paused -> "Discovery paused"
-                                    else -> "Waiting for connection"
-                                },
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.Center,
-                        )
-                        Text(
-                            text = "Choose this device on the sender’s screen. Check the request here before accepting.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
                         )
                     }
                 }
@@ -651,10 +612,10 @@ private fun DispatchStageContent(
 
 @Composable
 private fun DispatchRecipientsAside(
-    mode: DispatchMode,
     peers: List<PeerDevice>,
     online: Boolean,
     paused: Boolean,
+    inCustomRoom: Boolean,
     discoveryLabel: String,
     ready: Boolean,
     busy: Boolean,
@@ -671,7 +632,7 @@ private fun DispatchRecipientsAside(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = if (mode == DispatchMode.RECEIVE) "Nearby devices" else "Choose a recipient",
+            text = "Choose a recipient",
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
@@ -709,7 +670,7 @@ private fun DispatchRecipientsAside(
             )
             CircleIconButton(
                 icon = SendriftIcons.Refresh,
-                contentDescription = "Refresh discovery",
+                contentDescription = "Refresh nearby devices",
                 size = 38.dp,
                 iconSize = 16.dp,
                 enabled = !busy,
@@ -719,12 +680,11 @@ private fun DispatchRecipientsAside(
         Text(
             text =
                 when {
-                    paused -> "Resume discovery above to find devices."
-                    !online -> "Check your connection or refresh discovery."
-                    peers.isEmpty() -> "Open Sendrift on another device on this network, or invite someone to a room."
-                    mode == DispatchMode.RECEIVE -> "These devices can find you."
+                    paused -> "Turn device search back on above to find nearby devices."
+                    !online -> "Check your connection or tap refresh to search again."
+                    peers.isEmpty() -> "Open Sendrift on another device on the same Wi-Fi, or invite someone with a link."
                     ready -> "Select a device to review before sending."
-                    else -> "Add content first, then select a device."
+                    else -> "Choose files or write a note first, then pick a device."
                 },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -736,11 +696,14 @@ private fun DispatchRecipientsAside(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 peers.forEach { peer ->
-                    val isReceive = mode == DispatchMode.RECEIVE
-                    val isReady = !isReceive && !busy && ready
+                    val isReady = !busy && ready
                     val interactionSource = remember { MutableInteractionSource() }
                     val transportLabel =
-                        if (peer.isRelay) "Relay" else "LAN"
+                        when {
+                            !peer.isRelay -> "Same Wi-Fi"
+                            inCustomRoom -> "Private room"
+                            else -> "Online"
+                        }
                     val cardShape = RoundedCornerShape(14.dp)
 
                     val containerColor =
@@ -748,7 +711,7 @@ private fun DispatchRecipientsAside(
                             isReady -> MaterialTheme.colorScheme.surface
                             else -> palette.tonalSurface
                         }
-                    val cardAlpha = if (!isReady && !isReceive) 0.62f else 1f
+                    val cardAlpha = if (!isReady) 0.62f else 1f
                     val dashBorderColor = palette.border
 
                     Surface(
@@ -759,7 +722,7 @@ private fun DispatchRecipientsAside(
                                 .focusRing(interactionSource = interactionSource, shape = cardShape)
                                 .clip(cardShape)
                                 .then(
-                                    if (!isReady && !isReceive) {
+                                    if (!isReady) {
                                         Modifier.drawBehind {
                                             drawRoundRect(
                                                 color = dashBorderColor,
@@ -786,7 +749,6 @@ private fun DispatchRecipientsAside(
                         border =
                             when {
                                 isReady -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-                                isReceive -> BorderStroke(1.dp, palette.border)
                                 else -> null
                             },
                     ) {
@@ -803,7 +765,6 @@ private fun DispatchRecipientsAside(
                                         .background(
                                             when {
                                                 isReady -> MaterialTheme.colorScheme.primaryContainer
-                                                isReceive -> MaterialTheme.colorScheme.surface
                                                 else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.65f)
                                             },
                                         ),
@@ -815,7 +776,6 @@ private fun DispatchRecipientsAside(
                                     tint =
                                         when {
                                             isReady -> MaterialTheme.colorScheme.onPrimaryContainer
-                                            isReceive -> MaterialTheme.colorScheme.onSurface
                                             else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                                         },
                                     modifier = Modifier.size(20.dp),
@@ -827,7 +787,7 @@ private fun DispatchRecipientsAside(
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                     color =
                                         MaterialTheme.colorScheme.onSurface.copy(
-                                            alpha = if (isReady || isReceive) 1f else 0.65f,
+                                            alpha = if (isReady) 1f else 0.65f,
                                         ),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -837,7 +797,7 @@ private fun DispatchRecipientsAside(
                                     style = MaterialTheme.typography.bodySmall,
                                     color =
                                         MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                                            alpha = if (isReady || isReceive) 1f else 0.75f,
+                                            alpha = if (isReady) 1f else 0.75f,
                                         ),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -866,23 +826,6 @@ private fun DispatchRecipientsAside(
                                             modifier = Modifier.size(14.dp),
                                         )
                                     }
-                                }
-
-                                isReceive -> {
-                                    StatusPill(
-                                        label = "Online",
-                                        containerColor = palette.sageContainer,
-                                        contentColor = palette.onSageContainer,
-                                        leading = {
-                                            Box(
-                                                modifier =
-                                                    Modifier
-                                                        .size(6.dp)
-                                                        .clip(CircleShape)
-                                                        .background(palette.sage),
-                                            )
-                                        },
-                                    )
                                 }
 
                                 else -> {

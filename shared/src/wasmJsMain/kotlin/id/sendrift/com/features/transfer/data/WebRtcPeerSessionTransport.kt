@@ -26,7 +26,7 @@ internal class WebRtcPeerSessionTransport : PeerSessionTransport {
         approvalTimeoutMs: Long,
         chunkSizeBytes: Int,
     ): Flow<OutgoingTransferEvent> =
-        flowOf(OutgoingTransferEvent.Terminated(PeerOfferOutcome.Failed("Direct LAN sockets are unavailable in browser")))
+        flowOf(OutgoingTransferEvent.Terminated(PeerOfferOutcome.Failed("This device can’t be reached directly from a browser.")))
 
     override suspend fun respondToOffer(
         sessionId: String,

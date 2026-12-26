@@ -133,7 +133,7 @@ class UpdateChecker(
     ): UpdateResult {
         val parsedInstalled =
             Version.parse(installedVersion)
-                ?: return UpdateResult.Failed("Installed version is unknown ($installedVersion).")
+                ?: return UpdateResult.Failed("Couldn’t read the installed app version.")
 
         val response =
             try {
@@ -143,12 +143,12 @@ class UpdateChecker(
                 }
             } catch (ce: CancellationException) {
                 throw ce
-            } catch (e: Throwable) {
-                return UpdateResult.Failed(e.message ?: "Unable to reach GitHub Releases.")
+            } catch (_: Throwable) {
+                return UpdateResult.Failed("Couldn’t check for updates right now.")
             }
 
         if (!response.status.isSuccess()) {
-            return UpdateResult.Failed("GitHub returned HTTP ${response.status.value}.")
+            return UpdateResult.Failed("The update server couldn’t be reached right now. Try again later.")
         }
 
         val release =
@@ -156,8 +156,8 @@ class UpdateChecker(
                 json.decodeFromString(GitHubReleaseDto.serializer(), response.bodyAsText())
             } catch (ce: CancellationException) {
                 throw ce
-            } catch (e: Throwable) {
-                return UpdateResult.Failed("Failed to parse release metadata: ${e.message ?: "invalid JSON"}")
+            } catch (_: Throwable) {
+                return UpdateResult.Failed("Couldn’t read the update details right now.")
             }
 
         val latestClean =
@@ -166,7 +166,7 @@ class UpdateChecker(
                 .removePrefix("v")
                 .removePrefix("V")
         if (Version.parse(latestClean) == null) {
-            return UpdateResult.Failed("Invalid release version tag: ${release.tagName}")
+            return UpdateResult.Failed("Couldn’t read the latest version number.")
         }
 
         return if (Version.isNewer(candidate = latestClean, current = installedVersion)) {

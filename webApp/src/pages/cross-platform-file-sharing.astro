@@ -7,17 +7,17 @@ const faqs: FaqEntry[] = [
   {
     question: 'How do I transfer files from Android to macOS or Windows?',
     answer:
-      'Install Sendrift on both devices and connect them to the same Wi-Fi network. Select the files on Android, choose your Mac or Windows PC, and confirm the matching 4-digit code.',
+      'Install Sendrift on both devices and connect them to the same Wi-Fi network. Pick the files on Android, choose your Mac or Windows PC, and check that the 4-digit code matches.',
   },
   {
     question: 'How do I send files to or from an iPhone or iPad?',
     answer:
-      'The native iOS and iPadOS app is not yet stable, so we recommend opening Sendrift Web in Safari on your iPhone or iPad. You can send and receive files with Android, Windows, macOS, Linux, or another browser.',
+      'The iPhone and iPad app is still in progress, so we recommend opening Sendrift Web in Safari on your iPhone or iPad. You can share files with Android, Windows, macOS, Linux, or another browser.',
   },
   {
     question: 'Do both devices need the app installed?',
     answer:
-      'No. You can install the native app on Android, macOS, Windows, and Linux for direct LAN TCP speed, or open Sendrift Web in any browser when you do not want to install anything.',
+      'No. Install Sendrift on Android, macOS, Windows, and Linux for direct Wi-Fi transfers with no size limit, or open Sendrift Web in any browser when you do not want to install anything.',
   },
 ];
 
@@ -34,8 +34,8 @@ const schemas = [
 ---
 
 <BaseLayout
-  title="Cross-Platform File Sharing — Android, Windows, macOS, Linux & Web | Sendrift"
-  description="Share files seamlessly between Android, Windows, macOS, Linux, and iPhone/iPad browsers. An open-source, peer-to-peer AirDrop alternative with no cloud storage."
+  title="Share Files Across Android, Windows, macOS, Linux & iPhone | Sendrift"
+  description="Send files directly between Android, Windows, macOS, Linux, and iPhone or iPad browsers. Free, open-source file sharing with no cloud storage."
   jsonLd={schemas}
 >
   <article class="mx-auto max-w-5xl px-4 py-9 sm:px-6 sm:py-14 lg:py-16">
@@ -44,7 +44,7 @@ const schemas = [
         Cross-platform file sharing
       </h1>
       <p class="text-xl leading-snug text-pretty text-[var(--sr-muted)]">
-        Move files, links, and notes between Android, macOS, Windows, Linux, and web browsers without ecosystem lock-in or cloud drives.
+        Move files, links, and notes between Android, macOS, Windows, Linux, and web browsers without being locked to one brand or uploading to the cloud.
       </p>
       <div class="flex flex-wrap gap-3 pt-2">
         <a
@@ -70,19 +70,19 @@ const schemas = [
         {[
           [
             'Android ↔ macOS & Windows',
-            'Use the native Sendrift apps on both devices for direct local Wi-Fi discovery via mDNS and high-speed TCP transfers with no file size cap.',
+            'Use the Sendrift app on both devices on the same Wi-Fi for fast, direct transfers with no file size limit.',
           ],
           [
             'Windows & Linux ↔ iPhone / iPad',
-            'Open Sendrift Web in Safari on iOS or iPadOS (recommended while the native iOS app is not yet stable) and pair with your PC or browser.',
+            'Open Sendrift Web in Safari on your iPhone or iPad (recommended while the iPhone and iPad app is still in progress) and connect with your PC or another browser.',
           ],
           [
-            'Browser ↔ Browser (any OS)',
-            'Open Sendrift Web on two laptops or phones to stream files directly over encrypted WebRTC data channels without installing software.',
+            'Browser ↔ Browser (any device)',
+            'Open Sendrift Web on two laptops or phones to send files directly from your browser without installing anything.',
           ],
           [
             'Across different networks',
-            'Create an expiring private invitation in Sendrift Web and share the link, code, or QR code to transfer with end-to-end encryption.',
+            'Create a one-time private invitation in Sendrift Web and share the link, code, or QR code to send files privately.',
           ],
         ].map(([heading, body]) => (
           <div class="sr-spotlight-card rounded-2xl p-6">

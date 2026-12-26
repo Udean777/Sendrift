@@ -105,7 +105,7 @@ internal class AndroidIncomingStorage(
                         }
                     resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, fallbackValues)
                 }
-                ?: throw IllegalStateException("Unable to create MediaStore download for $safeName")
+                ?: throw IllegalStateException("Couldn’t save $safeName to this device.")
 
         val out =
             try {
@@ -131,7 +131,7 @@ internal class AndroidIncomingStorage(
                                 put(MediaStore.MediaColumns.IS_PENDING, 0)
                             }
                         check(resolver.update(insertedUri, doneValues, null, null) == 1) {
-                            "Unable to publish MediaStore download for $safeName"
+                            "Couldn’t finish saving $safeName."
                         }
                         val displayName = MediaStore.MediaColumns.DISPLAY_NAME
                         val publishedName =

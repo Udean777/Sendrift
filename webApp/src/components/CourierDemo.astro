@@ -1,7 +1,7 @@
 ---
 import { readFileSync } from 'node:fs';
 
-// Inline the same local artwork used by Receive so its layers can move independently.
+// Inline the SVG so its layers can animate independently.
 const artwork = readFileSync('public/courier.svg', 'utf8');
 ---
 <figure class="courier" aria-label="File transfer demo">

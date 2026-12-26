@@ -191,7 +191,7 @@ private suspend fun readBlobBytes(blob: JsAny): ByteArray =
             },
             onError = {
                 if (cont.isActive) {
-                    cont.resumeWithException(IllegalStateException("Browser FileReader error"))
+                    cont.resumeWithException(IllegalStateException("Couldn’t read the selected file in your browser."))
                 }
             },
         )

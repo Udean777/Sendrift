@@ -276,13 +276,12 @@ class IosNwDiscoveryDriver internal constructor(
                     nw_browser_state_waiting -> {
                         val code = error?.let { nw_error_get_error_code(it) } ?: 0
                         if (code == -65555) {
-                            close(DiscoveryPermissionDeniedException("Local network permission denied ($code)"))
+                            close(DiscoveryPermissionDeniedException("Local network permission denied"))
                         }
                     }
 
                     nw_browser_state_failed -> {
-                        val code = error?.let { nw_error_get_error_code(it) } ?: -1
-                        close(IllegalStateException("NWBrowser failed (error $code)"))
+                        close(IllegalStateException("Couldn’t search for nearby devices."))
                     }
 
                     else -> Unit

@@ -46,7 +46,6 @@ const stars = [
     )}
   </div>
 
-  <!-- Free-floating articulated Sendrift astronaut with zero-G multi-pose animation -->
   <div class="sr-space-astronaut" data-space-astronaut>
     <svg
       class="sr-astronaut-svg"
@@ -77,12 +76,10 @@ const stars = [
         </radialGradient>
       </defs>
 
-      <!-- Subtle glowing aura & click sonar pulse ring -->
       <circle cx="270" cy="235" r="126" fill="var(--sr-primary)" opacity="0.09" />
       <circle data-bg-pulse cx="270" cy="225" r="46" stroke="#76f7db" stroke-width="6" opacity="0" />
 
       <g data-bg-pilot>
-        <!-- Zero-G micro-thruster puffs from the backpack -->
         <g data-bg-thruster opacity="0.28">
           <circle cx="204" cy="312" r="22" fill="url(#sr-bg-thruster-grad)" />
           <circle cx="188" cy="336" r="14" fill="url(#sr-bg-thruster-grad)" />
@@ -90,15 +87,11 @@ const stars = [
         </g>
 
         <g stroke="#1a1238" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
-          <!-- Backpack -->
           <rect x="188" y="196" width="152" height="108" rx="25" fill="#8574df" />
           <path d="M203 215v46" stroke="#c8bdff" stroke-width="9" />
 
-          <!-- Left (trailing) articulated leg: hip (238, 308) + knee (226, 356) -->
           <g data-bg-left-leg>
-            <!-- Upper leg (thigh) -->
             <path d="M214 302q2 32-8 56l44 8q10-26 10-60Z" fill="url(#sr-bg-suit)" />
-            <!-- Lower leg + boot pivoting around knee (226, 356) -->
             <g data-bg-left-shin>
               <path d="M206 349q18-10 42 4l-6 31-43-7Z" fill="url(#sr-bg-suit)" />
               <path d="M203 356l45 7-3 17-45-7Z" fill="#7761df" />
@@ -107,11 +100,8 @@ const stars = [
             </g>
           </g>
 
-          <!-- Right (leading) articulated leg: hip (298, 308) + knee (312, 356) -->
           <g data-bg-right-leg>
-            <!-- Upper leg (thigh) -->
             <path d="M276 306q10 30 14 58l44-7q-4-32-20-60Z" fill="url(#sr-bg-suit)" />
-            <!-- Lower leg + boot pivoting around knee (312, 356) -->
             <g data-bg-right-shin>
               <path d="M289 354q22-12 45-2l5 31-44 7Z" fill="url(#sr-bg-suit)" />
               <path d="M291 362l45-7 3 17-45 7Z" fill="#7761df" />
@@ -120,7 +110,6 @@ const stars = [
             </g>
           </g>
 
-          <!-- Left arm pivoting around left shoulder (220, 226) -->
           <g data-bg-left-arm>
             <path
               d="M226 212q-22-8-46 14-20 18-32 42l31 20q14-20 28-32l24-12q10-6 6-20-3-8-11-12Z"
@@ -131,7 +120,6 @@ const stars = [
             <path d="M142 282l14 4m-11 8 11 3" stroke="#9c91cd" stroke-width="4" />
           </g>
 
-          <!-- Right arm pivoting around right shoulder (320, 226) -->
           <g data-bg-right-arm>
             <path
               d="M314 212q22-8 46 14 20 18 32 42l-31 20q-14-20-28-32l-24-12q-10-6-6-20 3-8 11-12Z"
@@ -142,17 +130,14 @@ const stars = [
             <path d="M398 282l-14 4m11 8-11 3" stroke="#9c91cd" stroke-width="4" />
           </g>
 
-          <!-- Torso -->
           <path d="M210 248q-2-44 44-48h32q44 4 44 48l-8 61q-8 26-52 26t-52-26Z" fill="url(#sr-bg-suit)" />
           <path d="M222 301q47 13 96 0" stroke="#7160cd" stroke-width="14" />
-          <!-- Chest mission patch -->
           <rect x="249" y="241" width="42" height="28" rx="9" fill="#e6e0ff" stroke-width="5" />
           <circle cx="262" cy="255" r="4.5" fill="#64F7DE" stroke="none" />
           <path d="M273 255h10" stroke="#7761df" stroke-width="5" />
           <rect x="230" y="186" width="80" height="35" rx="16" fill="#9d91e2" />
         </g>
 
-        <!-- Head / Helmet pivoting around neck (270, 194) -->
         <g data-bg-head>
           <g transform="translate(128 -29) scale(3.1)">
             <g data-bg-waves>
@@ -187,7 +172,6 @@ const stars = [
           </g>
         </g>
 
-        <!-- Zero-G floating golden Sendrift folder orbiting near the astronaut -->
         <g data-bg-folder stroke="#1a1238" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round">
           <g transform="scale(0.62)">
             <path d="M-66 -44q0-7 7-7h40l14 12h63q8 0 8 8l-5 60H-61Z" fill="#ffac46" />
@@ -199,7 +183,7 @@ const stars = [
     </svg>
   </div>
 
-  <!-- Synchronously restore last known position before first paint to prevent any flash or reset on navigation -->
+  <!-- Restore position before first paint to avoid a navigation jump. -->
   <script is:inline>
     (() => {
       try {
@@ -236,26 +220,19 @@ const stars = [
     name: string;
     bodyTilt: number;
     headTilt: number;
-    /** Angle for the arm currently holding the folder (mirrored automatically for left vs right) */
     holdArm: number;
-    /** Angle for the free arm (mirrored automatically for left vs right) */
     freeArm: number;
-    /** Base hip angle for left/right legs before swimming kick oscillation */
     leftLeg: number;
     rightLeg: number;
-    /** Swimming flutter-kick hip & knee amplitudes */
     kickAmp: number;
     kneeAmp: number;
-    /** Free-arm waving/swimming oscillation amplitude */
     waveAmp: number;
     thruster: number;
     spinRate: number;
   }
 
-  // Distinct zero-gravity poses; holding hand switches dynamically with float direction
   const POSES: readonly FloatingPose[] = [
     {
-      // Weightless stargazer back-float with relaxed swimming flutter
       name: 'drift',
       bodyTilt: -16,
       headTilt: 9,
@@ -270,7 +247,6 @@ const stars = [
       spinRate: 0,
     },
     {
-      // Playful zero-G wave with the free hand while holding the folder in the other
       name: 'wave',
       bodyTilt: 6,
       headTilt: -8,
@@ -285,7 +261,6 @@ const stars = [
       spinRate: 0,
     },
     {
-      // Active space-swim courier glide with strong flutter kick & thruster glow
       name: 'glide',
       bodyTilt: 28,
       headTilt: -15,
@@ -300,7 +275,6 @@ const stars = [
       spinRate: 0,
     },
     {
-      // Carefree zero-G slow tumble with lively swimming kicks
       name: 'tumble',
       bodyTilt: -8,
       headTilt: 6,
@@ -427,7 +401,6 @@ const stars = [
         }
       };
 
-      // Full-viewport zero-G roaming bounds
       const getBounds = () => {
         const rect = wrapper.getBoundingClientRect();
         const w = rect.width || 110;
@@ -529,12 +502,10 @@ const stars = [
       const syncArmTargets = () => {
         const p = POSES[poseIndex];
         if (holdSide === 'left') {
-          // Left hand holds the folder; right hand is free to wave/swim
           sLeftArm.set(-p.holdArm);
           sRightArm.set(p.freeArm);
           handBlend.set(0);
         } else {
-          // Right hand holds the folder; left hand is free to wave/swim (mirrored sign)
           sLeftArm.set(-p.freeArm);
           sRightArm.set(p.holdArm);
           handBlend.set(1);
@@ -618,7 +589,6 @@ const stars = [
           x += vx * dt;
           y += vy * dt;
 
-          // Soft cosmic cushion at viewport edges
           if (x < bounds.minX) {
             x = bounds.minX;
             vx = Math.abs(vx) * 0.75 + 14;
@@ -634,15 +604,13 @@ const stars = [
             vy = -Math.abs(vy) * 0.75 - 12;
           }
 
-          // Switch which hand holds the folder based on horizontal drift direction (with hysteresis)
+          // Hysteresis deadband prevents rapid hand-switching near zero horizontal velocity.
           if (vx > 16) setHoldSide('right');
           else if (vx < -16) setHoldSide('left');
 
-          // Speed-responsive swimming flutter-kick cadence
           const swimRate = 3.1 + Math.min(3.8, speed * 0.032) + hop.get() * 5.2;
           swimPhase += dt * swimRate;
 
-          // Continuous gentle tumble spin when in tumble pose, smoothly unwinding otherwise
           const activeSpinRate = POSES[poseIndex].spinRate;
           if (activeSpinRate > 0) {
             spinAngle = (spinAngle + activeSpinRate * dt) % 360;
@@ -679,7 +647,6 @@ const stars = [
           `rotate(${(sHeadTilt.get() + driftSin * 4 + gazeX.get() * 6).toFixed(2)} 270 194)`,
         );
 
-        // Free arm gets lively waving/swimming oscillation; holding arm gets gentle steady bob
         const leftArmOsc = holdSide === 'left' ? driftSin * 5 : -waveOsc + driftCos * 6;
         const rightArmOsc = holdSide === 'right' ? -driftSin * 5 : waveOsc - driftCos * 6;
         const leftArmDeg = sLeftArm.get() + leftArmOsc - boost * 18;
@@ -688,14 +655,13 @@ const stars = [
         leftArm.setAttribute('transform', `rotate(${leftArmDeg.toFixed(2)} 220 226)`);
         rightArm.setAttribute('transform', `rotate(${rightArmDeg.toFixed(2)} 320 226)`);
 
-        // Dynamic two-segment swimming flutter kick (alternating hips + phase-lagged knees)
         const kickAmp = isReduced ? 0 : sKickAmp.get() + Math.min(10, speed * 0.08) + boost * 16;
         const kneeAmp = isReduced ? 0 : sKneeAmp.get() + Math.min(12, speed * 0.09) + boost * 14;
 
         const leftHipDeg = sLeftLeg.get() + Math.sin(swimPhase) * kickAmp;
         const rightHipDeg = sRightLeg.get() + Math.sin(swimPhase + Math.PI) * kickAmp;
 
-        // Knees trail behind hips by ~1.25 rad for natural fluid swimming motion
+        // Lag knees behind hips by 1.25 rad.
         const leftKneeDeg = isReduced ? 12 : 10 + (Math.sin(swimPhase - 1.25) * 0.5 + 0.5) * kneeAmp;
         const rightKneeDeg = isReduced ? -12 : -10 - (Math.sin(swimPhase + Math.PI - 1.25) * 0.5 + 0.5) * kneeAmp;
 
@@ -704,7 +670,7 @@ const stars = [
         rightLeg.setAttribute('transform', `rotate(${rightHipDeg.toFixed(2)} 298 308)`);
         rightShin.setAttribute('transform', `rotate(${rightKneeDeg.toFixed(2)} 312 356)`);
 
-        // Compute exact glove anchor positions via forward kinematics so the folder stays held in hand
+        // Forward kinematics for each glove anchor in SVG space.
         const lRad = (leftArmDeg * Math.PI) / 180;
         const lGloveX = 220 + (-68 * Math.cos(lRad) - 56 * Math.sin(lRad));
         const lGloveY = 226 + (-68 * Math.sin(lRad) + 56 * Math.cos(lRad));
@@ -713,7 +679,6 @@ const stars = [
         const rGloveX = 320 + (68 * Math.cos(rRad) - 56 * Math.sin(rRad));
         const rGloveY = 226 + (68 * Math.sin(rRad) + 56 * Math.cos(rRad));
 
-        // Smooth hand-to-hand transfer arc when switching holding hand
         const t = Math.max(0, Math.min(1, handBlend.get()));
         const tossArc = Math.sin(t * Math.PI) * 26;
         const fx = lGloveX + (rGloveX - lGloveX) * t;
@@ -724,13 +689,11 @@ const stars = [
 
         folder.setAttribute('transform', `translate(${fx.toFixed(1)} ${fy.toFixed(1)}) rotate(${frot.toFixed(1)})`);
 
-        // Eyes & smile follow pointer smoothly
         face.setAttribute(
           'transform',
           `translate(${(gazeX.get() * 2.6).toFixed(2)} ${(gazeY.get() * 2.0 - boost * 1.8).toFixed(2)})`,
         );
 
-        // Antenna signal waves & micro-thruster glow
         const waveOpacity = 0.48 + 0.45 * Math.abs(Math.sin(elapsed * 1.8)) + boost * 0.35;
         waves.style.opacity = String(Math.min(1, waveOpacity));
 
@@ -743,7 +706,6 @@ const stars = [
         );
       };
 
-      // Set eyes transform-origin for clean blink scaling
       eyes.style.transformOrigin = '50px 55px';
 
       let rafId = 0;
@@ -774,7 +736,6 @@ const stars = [
         }
       };
 
-      // Pointer gaze tracking relative to the astronaut's live position
       window.addEventListener(
         'pointermove',
         (event) => {
@@ -795,7 +756,6 @@ const stars = [
         gazeY.set(0);
       });
 
-      // Subtle zero-G scroll momentum nudge
       let lastScrollY = window.scrollY;
       window.addEventListener(
         'scroll',
@@ -809,7 +769,6 @@ const stars = [
         { passive: true },
       );
 
-      // Click / tap: thruster boost, pose switch, sonar ring & launch to a new side
       svg.addEventListener('click', () => {
         if (reduced.matches) return;
         if (lightEffects()) {

@@ -110,7 +110,6 @@ private fun ConfirmationTransferPrompt(
     Column(
         modifier = Modifier.fillMaxWidth(),
     ) {
-        // Contextual Task Header
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -159,7 +158,7 @@ private fun ConfirmationTransferPrompt(
                     .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // Participants Card (stacked on compact mobile so icons & names never get squeezed)
+            // Stack participants on compact screens so names do not clip.
             SendriftCard(
                 modifier = Modifier.fillMaxWidth(),
                 containerColor = palette.tonalSurface,
@@ -361,7 +360,6 @@ private fun ConfirmationTransferPrompt(
                 }
             }
 
-            // 4-Digit Verification Code Card
             if (verificationCode.isNotBlank()) {
                 SendriftCard(modifier = Modifier.fillMaxWidth(), contentPadding = 20.dp) {
                     Column(
@@ -385,7 +383,6 @@ private fun ConfirmationTransferPrompt(
                 }
             }
 
-            // Payload Review List
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -416,7 +413,6 @@ private fun ConfirmationTransferPrompt(
             }
         }
 
-        // Two-Way Decision Footer
         HorizontalDivider(color = palette.border)
         Surface(
             color = MaterialTheme.colorScheme.surface,

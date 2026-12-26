@@ -111,7 +111,6 @@ internal fun SettingsSheet(
     ) {
         val palette = SendriftThemeExtras.palette
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Header
             Row(
                 modifier =
                     Modifier
@@ -146,7 +145,6 @@ internal fun SettingsSheet(
 
             HorizontalDivider(color = palette.border)
 
-            // Segmented Tabs
             SettingsSegmentedTabs(
                 activeTab = activeTab,
                 onSelectTab = { next ->
@@ -158,7 +156,6 @@ internal fun SettingsSheet(
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
             )
 
-            // Body
             Column(
                 modifier =
                     Modifier
@@ -260,7 +257,6 @@ internal fun SettingsSheet(
                                 }
                             }
                         } else {
-                            // Status Banner
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
@@ -404,8 +400,8 @@ internal fun SettingsSheet(
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     SettingsActionRow(
                                         icon = SendriftIcons.Wifi,
-                                        title = "Switch to Local Wi-Fi",
-                                        subtitle = "Leave room and discover nearby devices",
+                                        title = "Switch to local Wi-Fi",
+                                        subtitle = "Leave this room and find nearby devices",
                                         enabled = !busy,
                                         onClick = { onAction(SendriftAction.SetRelayRoom(null)) },
                                     )
@@ -456,7 +452,7 @@ internal fun SettingsSheet(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = "Shown to nearby devices when discovering or sending.",
+                                text = "Shown to other devices when connecting or sending.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -530,7 +526,7 @@ internal fun SettingsSheet(
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
-                                    text = "Check for a newer Sendrift release",
+                                    text = "Check for a newer version of Sendrift",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

@@ -17,6 +17,7 @@ import id.sendrift.com.features.transfer.domain.TransferRecordStatus
 import id.sendrift.com.features.transfer.domain.TransferSession
 import id.sendrift.com.features.transfer.domain.TransferState
 import id.sendrift.com.features.transfer.domain.generateVerificationCode
+import id.sendrift.com.features.transfer.presentation.UserFacingErrorMapper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -459,7 +460,13 @@ class TransferStateMachine(
         if (interruption == null) {
             finishWithNotice(notice)
         } else {
-            setTransferState(TransferState.Error(interruption, retryable = true, session = session))
+            setTransferState(
+                TransferState.Error(
+                    UserFacingErrorMapper.transferError(rawReason = interruption, isIncoming = session.isIncoming),
+                    retryable = true,
+                    session = session,
+                ),
+            )
         }
 
         scope.launch {

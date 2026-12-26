@@ -24,7 +24,7 @@ const schemas = [
 ---
 
 <BaseLayout
-  title="Sendrift — Local File Transfer Across Devices | P2P & Web"
+  title="Sendrift | Share Files Directly Across Devices"
   description={DEFAULT_DESCRIPTION}
   jsonLd={schemas}
   activeNav="home"
@@ -32,7 +32,7 @@ const schemas = [
   <section class="launch">
     <div>
       <h1>Send files<br/>across <em>devices.</em></h1>
-      <p>Move photos, folders and notes straight from one device to another. No account or cloud storage required.</p>
+      <p>Move photos, folders, and notes straight from one device to another. No account or cloud storage needed.</p>
       <div class="launch-actions">
         <a href="/app" class="sr-btn-glossy">Start sharing <ArrowUpRightIcon size={22} aria-hidden="true" /></a>
         <a href="/download" class="sr-btn-glossy-ghost"><DownloadSimpleIcon size={20} aria-hidden="true" /> Get the app</a>
@@ -43,9 +43,9 @@ const schemas = [
   <div class="mx-auto max-w-6xl px-4 sm:px-6">
     <section class="flight-plan" aria-label="How to share">
       {[
-        ['Pick your files', 'Drop a folder, choose photos or paste a link in Sendrift Web.'],
-        ['Find your device', 'Open Sendrift on the other device. Use the same network or share a room invite.'],
-        ['Confirm the transfer', 'Check the recipient and approve the request on the receiving device.'],
+        ['Pick your files', 'Drop a folder, choose photos, or paste a link in Sendrift.'],
+        ['Find your device', 'Open Sendrift on the other device. Use the same Wi-Fi or share a private invite.'],
+        ['Confirm the transfer', 'Check the 4-digit code and tap Accept on the receiving device.'],
       ].map(([title, description], index) => (
         <div>
           <span aria-hidden="true">0{index + 1}</span>
@@ -58,8 +58,8 @@ const schemas = [
       <figcaption id="showcase-caption" class="mb-5 text-center">
         <h2 class="text-2xl font-semibold tracking-tight sm:text-3xl">From browser to iPhone to Mac</h2>
         <p class="mt-2 text-[var(--sr-muted)]">
-          Watch a note arrive on an iPhone simulator, then follow a photo to a Mac over Wi-Fi.
-          The tour ends with history, sharing options, and settings.
+          Watch a note arrive on an iPhone screen, then follow a photo to a Mac over Wi-Fi.
+          The clip ends with transfer history, sharing options, and settings.
         </p>
       </figcaption>
       <video
@@ -81,7 +81,7 @@ const schemas = [
       <div>
         <h2 id="platform-heading" class="text-3xl font-semibold tracking-tight sm:text-4xl">Where Sendrift runs</h2>
         <p class="mt-3 text-lg leading-relaxed text-[var(--sr-muted)]">
-          The installed apps share a Kotlin Multiplatform core. You can also send files directly from your browser.
+          Install Sendrift on your phone or computer, or open it straight in your browser.
         </p>
         <nav aria-label="Platforms" class="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {PLATFORMS.map(({ id, name, badge, primaryAction }) => (
@@ -113,7 +113,7 @@ const schemas = [
           Install Sendrift Web as an app
         </h2>
         <p class="mt-3 text-lg leading-relaxed text-[var(--sr-muted)]">
-          No App Store or APK needed. Add Sendrift Web to your Home Screen or Dock to launch it in its own window without browser bars.
+          No store download needed. Add Sendrift Web to your Home Screen or Dock so it opens in its own window like an app.
         </p>
       </div>
       <div class="mt-10 grid items-start gap-6 md:grid-cols-3 md:gap-8">
@@ -122,7 +122,7 @@ const schemas = [
             <PlatformIcon id="android" />
             <div>
               <h3 class="text-xl font-semibold tracking-tight">Android</h3>
-              <p class="text-sm text-[var(--sr-muted)]">Chrome · Install Web App</p>
+              <p class="text-sm text-[var(--sr-muted)]">Chrome · Install app</p>
             </div>
           </div>
           <ol class="mt-4 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-[var(--sr-muted)]">
@@ -135,7 +135,7 @@ const schemas = [
               preload="none"
               playsinline
               poster="/media/install-android-pwa-poster.jpg"
-              aria-label="Video walkthrough showing how to install Sendrift Web on Android Chrome and open it as a standalone app"
+              aria-label="Video walkthrough showing how to install Sendrift Web on Android Chrome and open it in its own app window"
               class="w-full rounded-[15px] bg-black"
             >
               <source src="/media/install-android-pwa.mp4" type="video/mp4" />
@@ -161,7 +161,7 @@ const schemas = [
               preload="none"
               playsinline
               poster="/media/install-iphone-pwa-poster.jpg"
-              aria-label="Video walkthrough showing how to install Sendrift Web on iPhone and compare browser vs standalone app"
+              aria-label="Video walkthrough showing how to install Sendrift Web on iPhone and compare the browser view with its own app window"
               class="w-full rounded-[15px] bg-black"
             >
               <source src="/media/install-iphone-pwa.mp4" type="video/mp4" />
@@ -187,7 +187,7 @@ const schemas = [
               preload="none"
               playsinline
               poster="/media/install-macos-pwa-poster.jpg"
-              aria-label="Video walkthrough showing how to install Sendrift Web to the macOS Dock and compare browser vs standalone app"
+              aria-label="Video walkthrough showing how to add Sendrift Web to the macOS Dock and compare the browser view with its own app window"
               class="w-full rounded-[15px] bg-black"
             >
               <source src="/media/install-macos-pwa.mp4" type="video/mp4" />
@@ -217,17 +217,17 @@ const schemas = [
     <section aria-label="Get started" class="sr-cv-auto pb-16 sm:pb-24">
       <div class="sr-glass-shell">
         <div class="sr-spotlight-card rounded-[15px] px-6 py-10 text-center sm:px-10 sm:py-14">
-          <span class="font-mono text-[11px] font-semibold tracking-wider text-[var(--sr-primary)]">START TRANSFERRING</span>
+          <span class="font-mono text-[11px] font-semibold tracking-wider text-[var(--sr-primary)]">READY TO SHARE</span>
           <h2 class="mt-2 text-2xl font-bold tracking-tight sm:text-4xl">Drop files without the cloud.</h2>
           <p class="mx-auto mt-3 max-w-lg text-sm leading-relaxed text-[var(--sr-muted)] sm:text-base">
-            Launch Sendrift Web instantly in any browser or install the native app for automatic local discovery.
+            Open Sendrift in your browser right away, or install the app on your device to find nearby devices on your Wi-Fi automatically.
           </p>
           <div class="mt-7 flex flex-wrap justify-center gap-3.5 font-semibold">
             <a
               href="/app"
               class="group sr-btn-glossy sr-btn-pulse inline-flex min-h-11 items-center gap-2 rounded-xl px-6 py-2.5 text-sm font-bold text-[var(--sr-on-primary)] no-underline"
             >
-              <span>Open Web Workspace</span>
+              <span>Open Sendrift Web</span>
               <ArrowUpRightIcon size={17} aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
             </a>
             <a
@@ -235,7 +235,7 @@ const schemas = [
               class="group sr-btn-glossy-ghost inline-flex min-h-11 items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-[var(--sr-ink)] no-underline"
             >
               <DownloadSimpleIcon size={17} aria-hidden="true" className="transition-transform duration-200 group-hover:translate-y-0.5" />
-              <span>Download Native</span>
+              <span>Download the app</span>
             </a>
           </div>
         </div>

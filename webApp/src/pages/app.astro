@@ -16,8 +16,8 @@ const signalingUrl = import.meta.env.PUBLIC_SIGNALING_URL || 'ws://localhost:878
 ---
 
 <BaseLayout
-  title="Sendrift Web — Browser File Transfer Without Installing an App"
-  description="Send and receive files, links, and notes directly in your browser over encrypted WebRTC or private invitations. No sign-up or cloud storage."
+  title="Sendrift Web | Share Files in Your Browser"
+  description="Send and receive files, links, and notes straight from your browser with no sign-up and no cloud storage."
   jsonLd={breadcrumbSchema}
   workspace
 >
@@ -25,7 +25,7 @@ const signalingUrl = import.meta.env.PUBLIC_SIGNALING_URL || 'ws://localhost:878
 
   <noscript>
     <div class="mx-auto my-8 max-w-3xl rounded-2xl border border-[var(--sr-border)] bg-[var(--sr-surface)] p-6 text-sm text-[var(--sr-ink)]">
-      Enable JavaScript and WebAssembly in a modern browser to use Sendrift Web. You can also <a href="/download" class="font-semibold text-[var(--sr-primary)] underline">get the Sendrift app</a>.
+      Sendrift Web needs an up-to-date browser with scripts turned on. You can also <a href="/download" class="font-semibold text-[var(--sr-primary)] underline">download the Sendrift app</a>.
     </div>
   </noscript>
 
@@ -57,13 +57,13 @@ const signalingUrl = import.meta.env.PUBLIC_SIGNALING_URL || 'ws://localhost:878
         </div>
 
         <p class="font-mono text-[11px] font-medium tracking-[0.08em] text-[var(--sr-primary)] uppercase">
-          Initializing WebAssembly
+          Starting up
         </p>
         <h2 class="mt-1.5 text-lg font-semibold tracking-tight text-[var(--sr-ink)]">
           Opening Sendrift Web
         </h2>
         <p class="mt-1 text-xs leading-relaxed text-[var(--sr-muted)]">
-          Local-first encrypted transfer workspace. No sign-up or cloud storage.
+          Preparing your browser to send and receive files privately. No account needed.
         </p>
 
         <div class="mt-5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--sr-primary-container)]">
@@ -71,7 +71,7 @@ const signalingUrl = import.meta.env.PUBLIC_SIGNALING_URL || 'ws://localhost:878
         </div>
 
         <div id="sendrift-app-error" class="mt-4 hidden rounded-xl border border-[var(--sr-danger)]/30 bg-[var(--sr-danger-container)] p-3 text-xs text-[var(--sr-on-danger-container)]">
-          Failed to load the WebAssembly runtime.
+          Sendrift couldn’t finish loading.
           <button
             id="sendrift-reload-btn"
             type="button"

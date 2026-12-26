@@ -179,7 +179,6 @@ internal fun HistoryContent(
                 .padding(top = if (isWide) 20.dp else 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Search Bar + Single Filter Trigger Button
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -236,7 +235,6 @@ internal fun HistoryContent(
             )
         }
 
-        // Compact Active Filter Summary (only visible when a filter is active)
         if (activeFilterCount > 0) {
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),

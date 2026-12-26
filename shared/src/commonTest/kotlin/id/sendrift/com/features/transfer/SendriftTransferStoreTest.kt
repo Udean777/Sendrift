@@ -58,10 +58,10 @@ class SendriftTransferStoreTest {
         val connected = SendriftUiState(relayConnectionStatus = RelayConnectionStatus.CONNECTED)
         val relayPeer = peerMac.copy(id = "relay-peer", isRelay = true)
 
-        assertEquals("Relay connected. Waiting for devices…", connected.relayStatusText)
-        assertEquals("Relay connected. Waiting for devices…", connected.copy(discoveredPeers = listOf(peerMac)).relayStatusText)
-        assertEquals("Relay connected", connected.copy(discoveredPeers = listOf(relayPeer)).relayStatusText)
-        assertEquals("Relay connected", connected.copy(discoveredPeers = listOf(peerMac, relayPeer)).relayStatusText)
+        assertEquals("Connected. Waiting for devices…", connected.relayStatusText)
+        assertEquals("Connected. Waiting for devices…", connected.copy(discoveredPeers = listOf(peerMac)).relayStatusText)
+        assertEquals("Connected", connected.copy(discoveredPeers = listOf(relayPeer)).relayStatusText)
+        assertEquals("Connected", connected.copy(discoveredPeers = listOf(peerMac, relayPeer)).relayStatusText)
     }
 
     private class FakeHistoryRepo : TransferHistoryRepository {
@@ -330,9 +330,12 @@ class SendriftTransferStoreTest {
             scope.advanceUntilIdle()
 
             val failed = assertIs<SyncUiState.Failed>(store.uiState.value.syncState)
-            assertEquals("Offline", failed.message)
+            assertEquals("You appear to be offline. Your history will sync when you’re back online.", failed.message)
             assertEquals(1, failed.pendingCount)
-            assertEquals(SendriftUiEvent.Message("Offline"), store.events.first())
+            assertEquals(
+                SendriftUiEvent.Message("You appear to be offline. Your history will sync when you’re back online."),
+                store.events.first(),
+            )
 
             collector.cancel()
             store.clear()

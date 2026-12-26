@@ -164,7 +164,7 @@ internal fun HistoryRecordRow(
             ) {
                 val countLabel = if (group.isFolder) "${group.items.size} items · " else ""
                 Text(
-                    text = "$countLabel${formatBytes(group.totalBytes)} · LAN",
+                    text = "$countLabel${formatBytes(group.totalBytes)}",
                     style = SendriftThemeExtras.monoDigitStyle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

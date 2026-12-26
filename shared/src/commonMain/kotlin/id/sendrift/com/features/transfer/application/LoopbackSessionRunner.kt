@@ -4,6 +4,7 @@ import id.sendrift.com.features.transfer.domain.ChunkStreamTransport
 import id.sendrift.com.features.transfer.domain.TransferRecordStatus
 import id.sendrift.com.features.transfer.domain.TransferSession
 import id.sendrift.com.features.transfer.domain.TransferState
+import id.sendrift.com.features.transfer.presentation.UserFacingErrorMapper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
@@ -28,7 +29,17 @@ internal class LoopbackSessionRunner(
                                 host.activeSession?.takeIf { it.sessionId == session.sessionId } ?: session
                             val duration = host.computeDurationMs(host.sessionStartMs)
                             host.sessionStartMs = null
-                            host.setState(TransferState.Error(e.message ?: "Transfer failed", retryable = true, session = current))
+                            host.setState(
+                                TransferState.Error(
+                                    UserFacingErrorMapper.transferError(
+                                        rawReason = e.message,
+                                        isIncoming = current.isIncoming,
+                                        error = e,
+                                    ),
+                                    retryable = true,
+                                    session = current,
+                                ),
+                            )
                             current to duration
                         }
                     historyRecorder.persistSessionRecords(failedSession, TransferRecordStatus.FAILED, durationMs)

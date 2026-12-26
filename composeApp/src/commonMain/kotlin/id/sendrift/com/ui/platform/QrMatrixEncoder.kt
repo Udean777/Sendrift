@@ -76,7 +76,7 @@ fun QrCodeCanvas(
  * Self-contained QR Code encoder (Byte mode, ECC Level M, Versions 1..10, up to 213 UTF-8 bytes).
  */
 object QrMatrixEncoder {
-    private const val ECC_LEVEL_M_FORMAT_ID = 0 // ECC M = 00
+    private const val ECC_LEVEL_M_FORMAT_ID = 0
 
     private data class VersionSpec(
         val version: Int,
@@ -210,7 +210,6 @@ object QrMatrixEncoder {
             isFunction[idx] = true
         }
 
-        // Finder patterns + separators
         drawFinderPattern(0, 0, size, ::setFunction)
         drawFinderPattern(size - 7, 0, size, ::setFunction)
         drawFinderPattern(0, size - 7, size, ::setFunction)
@@ -222,7 +221,6 @@ object QrMatrixEncoder {
             setFunction(i, 6, dark)
         }
 
-        // Alignment patterns
         val centers = spec.alignmentCenters
         for (cy in centers) {
             for (cx in centers) {
@@ -249,7 +247,6 @@ object QrMatrixEncoder {
         }
         setFunction(8, size - 8, true) // Dark module
 
-        // Version info (versions >= 7)
         if (spec.version >= 7) {
             drawVersionInfo(spec.version, size, ::setFunction)
         }

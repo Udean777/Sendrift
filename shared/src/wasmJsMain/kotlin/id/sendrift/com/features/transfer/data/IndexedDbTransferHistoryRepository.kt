@@ -177,9 +177,6 @@ private external fun idbDeleteById(
 )
 private external fun idbClearAll(onDone: () -> Unit)
 
-/**
- * Browser [TransferHistoryRepository] backed by IndexedDB with reactive in-memory state.
- */
 class IndexedDbTransferHistoryRepository : TransferHistoryRepository {
     private val recordsFlow = MutableStateFlow<List<TransferHistoryRecord>>(emptyList())
     private var loaded = false
