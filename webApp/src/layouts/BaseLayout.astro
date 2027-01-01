@@ -90,7 +90,12 @@ const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN?.trim();
       <script is:inline type="application/ld+json" set:html={JSON.stringify(schema)} />
     ))}
   </head>
-  <body data-site={!workspace ? 'public' : 'workspace'} class="flex min-h-screen flex-col bg-[var(--sr-bg)] text-[var(--sr-ink)]">
+  <body
+    data-site={!workspace ? 'public' : 'workspace'}
+    class={workspace
+      ? 'flex h-[var(--sr-app-height,100dvh)] flex-col overflow-hidden bg-[var(--sr-bg)] text-[var(--sr-ink)]'
+      : 'flex min-h-screen flex-col bg-[var(--sr-bg)] text-[var(--sr-ink)]'}
+  >
     <a
       href="#main-content"
       class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-[var(--sr-primary)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[var(--sr-on-primary)]"
@@ -108,7 +113,12 @@ const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN?.trim();
     {!workspace && <SpaceBackdrop />}
     {!workspace && <div class="reading-trail" aria-hidden="true"></div>}
     {!workspace && <SiteHeader activeNav={activeNav} />}
-    <main id="main-content" class="relative z-10 flex-1">
+    <main
+      id="main-content"
+      class={workspace
+        ? 'relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden'
+        : 'relative z-10 flex-1'}
+    >
       <slot />
     </main>
     {!workspace && <SiteFooter landing={activeNav === 'home'} />}
