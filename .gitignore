@@ -29,6 +29,7 @@ captures/
 .idea/
 .vscode/
 .serena/
+.codex/
 *.iml
 
 # iOS & Xcode

@@ -3,9 +3,13 @@ package id.sendrift.com.ui
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
@@ -247,15 +251,11 @@ internal fun SendriftAppContent(
         Scaffold(
             modifier = modifier,
             containerColor = MaterialTheme.colorScheme.background,
-        ) { innerPadding ->
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        ) { _ ->
             SelectionContainer {
                 BoxWithConstraints(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .padding(
-                                bottom = innerPadding.calculateBottomPadding(),
-                            ),
+                    modifier = Modifier.fillMaxSize(),
                 ) {
                     val isWide = maxWidth >= 800.dp
 
@@ -369,7 +369,7 @@ internal fun SendriftAppContent(
                         modifier =
                             Modifier
                                 .align(Alignment.BottomCenter)
-                                .imePadding()
+                                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
                                 .padding(horizontal = 16.dp, vertical = 16.dp),
                     ) {
                         DisableSelection {
